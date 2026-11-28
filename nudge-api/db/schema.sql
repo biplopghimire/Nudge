@@ -40,10 +40,10 @@ create table materials (
   id          uuid primary key default gen_random_uuid(),
   course_id   uuid not null references courses(id),
   title       text not null,
-  kind        text not null check (kind in ('slides', 'notes', 'homework', 'syllabus', 'photo', 'other')),
+  kind        text not null check (kind in ('slides', 'notes', 'homework', 'practice', 'syllabus', 'solution_key', 'photo', 'other')),
   size_bytes  integer not null,
   storage_path text not null,             -- path in Google Cloud Storage
-  restricted  boolean not null default false,   -- solution keys and rubrics
+  restricted  boolean not null default false,   -- true exactly when kind = 'solution_key'
   status      text not null default 'processing' check (status in ('processing', 'ready', 'failed')),
   error       text,                       -- added: why processing failed, shown to the teacher
   progress    integer not null default 0, -- added: 0-100 while processing

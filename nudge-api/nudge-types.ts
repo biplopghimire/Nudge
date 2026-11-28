@@ -79,7 +79,20 @@ export interface CourseSettings {
   deadlineReminders: boolean; // turns reminders on for every student in the course
 }
 
-export type MaterialKind = 'slides' | 'notes' | 'homework' | 'syllabus' | 'photo' | 'other';
+// What a file is decides what Nudge may do with it:
+//   syllabus                       answered directly, even with hints only on
+//   slides, notes, practice, ...   explained fully ('practice' = practice exams and their solutions)
+//   homework                       graded problems: hints only when that setting is on
+//   solution_key                   graded keys and rubrics: only used to check work, never shown or linked
+export type MaterialKind =
+  | 'slides'
+  | 'notes'
+  | 'homework'
+  | 'practice'
+  | 'syllabus'
+  | 'solution_key'
+  | 'photo'
+  | 'other';
 
 export type MaterialStatus = 'processing' | 'ready' | 'failed';
 
@@ -89,7 +102,7 @@ export interface Material {
   title: string;
   kind: MaterialKind;
   sizeBytes: number;
-  restricted: boolean; // solution keys and rubrics; never sent to students
+  restricted: boolean; // true exactly when kind is 'solution_key'; never sent to students
   status: MaterialStatus;
   progress: number; // 0-100 while processing, 100 when ready
   stage: string | null; // while processing, e.g. "Reading page 16 of 40"
@@ -363,7 +376,7 @@ export interface UpdateCourseSettingsResponse {
 export interface UploadMaterialRequest {
   file: UploadFile;
   kind: MaterialKind;
-  restricted: boolean;
+  restricted?: boolean; // older clients: true is the same as kind 'solution_key'
 }
 export interface UploadMaterialResponse {
   material: Material; // starts as "processing"

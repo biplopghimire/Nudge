@@ -7,32 +7,63 @@ import type { IconName } from "@/components/ui/icon";
 
 export type PickedFile = UploadFile & { size: number; kind: MaterialKind; restricted: boolean };
 
-const SOLUTION = /solution|answer[ _-]?key|\bkey\b|rubric/i;
+// Practice exams, solutions included, are study material, so they're checked before solution keys.
+const PRACTICE = /practice|sample[ _-]?(exam|midterm|final|quiz|test)|mock[ _-]?(exam|midterm|final)/i;
+const SOLUTION = /solution|answer[ _-]?key|rubric/i;
+
+function tagged(kind: MaterialKind) {
+  return { kind, restricted: kind === "solution_key" };
+}
 
 /** Guess what a file is from its name, so teachers don't have to tag each one. */
 export function guessKind(name: string, mime: string): { kind: MaterialKind; restricted: boolean } {
-  if (SOLUTION.test(name)) return { kind: "other", restricted: true };
-  if (/syllabus/i.test(name)) return { kind: "syllabus", restricted: false };
-  if (/\b(hw|homework|problem[ _-]?set|ps[ _-]?\d|lab|assignment)/i.test(name)) return { kind: "homework", restricted: false };
-  if (/lecture|slides?|deck/i.test(name)) return { kind: "slides", restricted: false };
-  if (mime.startsWith("image/")) return { kind: "photo", restricted: false };
-  return { kind: "notes", restricted: false };
+  if (PRACTICE.test(name)) return tagged("practice");
+  if (SOLUTION.test(name)) return tagged("solution_key");
+  if (/syllabus/i.test(name)) return tagged("syllabus");
+  if (/\b(hw|homework|problem[ _-]?set|ps[ _-]?\d|lab|assignment)/i.test(name)) return tagged("homework");
+  if (/lecture|slides?|deck/i.test(name)) return tagged("slides");
+  if (mime.startsWith("image/")) return tagged("photo");
+  return tagged("notes");
+}
+
+/** A file with a different kind; solution keys are hidden from students. */
+export function withKind<T extends { kind: MaterialKind; restricted: boolean }>(file: T, kind: MaterialKind): T {
+  return { ...file, ...tagged(kind) };
 }
 
 export const KIND_LABEL: Record<MaterialKind, string> = {
   slides: "Slides",
   notes: "Notes",
   homework: "Homework",
+  practice: "Practice exam",
   syllabus: "Syllabus",
+  solution_key: "Solution key",
   photo: "Photo",
   other: "Other",
 };
+
+/** What Nudge does with each kind, shown when a teacher picks one. */
+export const KIND_DETAIL: Record<MaterialKind, string> = {
+  syllabus: "Dates and policies, answered directly",
+  slides: "Explained freely and linked",
+  notes: "Explained freely and linked",
+  practice: "Practice exams and their solutions, shared freely",
+  homework: "Graded problems, hints only",
+  solution_key: "Only used to check work, never shown",
+  photo: "Explained freely and linked",
+  other: "Explained freely and linked",
+};
+
+/** The kinds a teacher can pick, in the order they're listed. */
+export const KIND_ORDER: MaterialKind[] = ["slides", "notes", "homework", "practice", "syllabus", "solution_key", "photo", "other"];
 
 export const KIND_ICON: Record<MaterialKind, IconName> = {
   slides: "doc",
   notes: "doc",
   homework: "doc",
+  practice: "doc",
   syllabus: "book",
+  solution_key: "lock",
   photo: "photo",
   other: "file",
 };

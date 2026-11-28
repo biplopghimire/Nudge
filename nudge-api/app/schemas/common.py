@@ -58,7 +58,7 @@ class MaterialOut(CamelModel):
     id: str
     course_id: str
     title: str
-    kind: Literal["slides", "notes", "homework", "syllabus", "photo", "other"]
+    kind: Literal["slides", "notes", "homework", "practice", "syllabus", "solution_key", "photo", "other"]
     size_bytes: int
     restricted: bool
     status: Literal["processing", "ready", "failed"]

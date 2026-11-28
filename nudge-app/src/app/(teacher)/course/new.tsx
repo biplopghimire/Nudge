@@ -8,6 +8,7 @@ import Animated, { FadeInDown, FadeOut, LinearTransition } from "react-native-re
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AttachSheet, type AttachChoice } from "@/components/chat/attach-sheet";
+import { KindSheet } from "@/components/course/kind-sheet";
 import { Icon } from "@/components/ui/icon";
 import { Badge } from "@/components/ui/list";
 import { BackButton } from "@/components/ui/screen";
@@ -16,7 +17,7 @@ import { Tappable } from "@/components/ui/tappable";
 import { api, ApiError } from "@/lib/api";
 import { fileSize } from "@/lib/format";
 import { haptics } from "@/lib/haptics";
-import { KIND_ICON, KIND_LABEL, MATERIAL_SOURCES, pickMaterials, type PickedFile } from "@/lib/materials";
+import { KIND_ICON, KIND_LABEL, MATERIAL_SOURCES, pickMaterials, withKind, type PickedFile } from "@/lib/materials";
 import { layoutSpring, springs } from "@/lib/motion";
 import { keys } from "@/lib/queries";
 
@@ -34,6 +35,8 @@ export default function NewCourse() {
   const [step, setStep] = useState<Step>("idle");
   const [uploaded, setUploaded] = useState(0);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [kindFor, setKindFor] = useState<string | null>(null); // uri of the file whose kind is being picked
+  const kindFile = files.find((f) => f.uri === kindFor);
 
   const ready = code.trim().length >= 2 && section.trim().length > 0 && step === "idle";
 
@@ -129,14 +132,24 @@ export default function NewCourse() {
               <View className="h-10 w-10 items-center justify-center rounded-xl bg-surface-secondary">
                 <Icon name={KIND_ICON[file.kind]} size={17} color="accent" />
               </View>
-              <View className="flex-1">
+              <Tappable
+                className="flex-1"
+                onPress={() => setKindFor(file.uri)}
+                disabled={step !== "idle"}
+                accessibilityRole="button"
+                accessibilityLabel={`${file.name}, ${KIND_LABEL[file.kind]}. Change type`}
+                scale={0.99}
+              >
                 <Text className="text-[15px] font-semibold text-foreground" numberOfLines={1}>
                   {file.name}
                 </Text>
-                <Text className="text-[12px] text-muted">
-                  {file.restricted ? "Solution key, hidden from students" : KIND_LABEL[file.kind]} · {fileSize(file.size)}
-                </Text>
-              </View>
+                <View className="flex-row items-center gap-1">
+                  <Text className="text-[12px] text-muted">
+                    {file.restricted ? "Solution key, hidden from students" : KIND_LABEL[file.kind]} · {fileSize(file.size)}
+                  </Text>
+                  {step === "idle" ? <Icon name="chevronDown" size={9} color="muted" /> : null}
+                </View>
+              </Tappable>
               {step === "uploading" && index < uploaded ? (
                 <Icon name="checkCircle" size={18} color="success" />
               ) : step === "uploading" && index === uploaded ? (
@@ -166,6 +179,12 @@ export default function NewCourse() {
         </Button>
       </View>
       <AttachSheet isOpen={sheetOpen} onOpenChange={setSheetOpen} onChoose={addFiles} options={MATERIAL_SOURCES} />
+      <KindSheet
+        fileName={kindFile?.name ?? null}
+        current={kindFile?.kind}
+        onChoose={(kind) => setFiles((current) => current.map((f) => (f.uri === kindFor ? withKind(f, kind) : f)))}
+        onClose={() => setKindFor(null)}
+      />
     </View>
   );
 }

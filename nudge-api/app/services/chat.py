@@ -10,7 +10,7 @@ messages go to the AI with it.
 
 from dataclasses import dataclass, replace
 
-from app.domain import Chunk, Citation, Course, Message, Thread
+from app.domain import Chunk, Citation, Course, MaterialKind, Message, Thread
 from app.errors import ApiError
 from app.integrations.ai import HISTORY_TURNS, TITLE_WORDS, AIClient, AIUnavailable, ReplyRequest, Source, Turn
 from app.repositories.base import Repository
@@ -153,13 +153,22 @@ class ChatService:
         return "\n\n".join(c.content for c in chunks) or None
 
     def _sources(self, chunks: list[Chunk]) -> list[Source]:
-        titles: dict[str, str] = {}
+        files: dict[str, tuple[str, MaterialKind]] = {}
         for chunk in chunks:
-            if chunk.material_id not in titles:
+            if chunk.material_id not in files:
                 material = self.repo.get_material(chunk.material_id)
-                titles[chunk.material_id] = citation_title(material.title) if material else "Course material"
+                files[chunk.material_id] = (
+                    (citation_title(material.title), material.kind) if material else ("Course material", "other")
+                )
         return [
-            Source(number=i, title=titles[c.material_id], page=c.page, content=c.content, restricted=c.restricted)
+            Source(
+                number=i,
+                title=files[c.material_id][0],
+                page=c.page,
+                content=c.content,
+                restricted=c.restricted,
+                kind="solution_key" if c.restricted else files[c.material_id][1],
+            )
             for i, c in enumerate(chunks, start=1)
         ]
 

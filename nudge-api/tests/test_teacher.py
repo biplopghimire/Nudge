@@ -95,10 +95,32 @@ def test_solution_key_upload_is_restricted(client, prof_h):
         f"/teacher/courses/{C272}/materials",
         headers=prof_h,
         files={"file": ("PS 5 Solutions.pdf", b"%PDF", "application/pdf")},
+        data={"kind": "solution_key"},
+    ).json()["material"]
+    assert material["restricted"] is True
+    assert material["kind"] == "solution_key"
+
+
+def test_old_restricted_flag_makes_a_solution_key(client, prof_h):
+    material = client.post(
+        f"/teacher/courses/{C272}/materials",
+        headers=prof_h,
+        files={"file": ("PS 5 Solutions.pdf", b"%PDF", "application/pdf")},
         data={"kind": "other", "restricted": "true"},
     ).json()["material"]
     assert material["restricted"] is True
-    assert material["kind"] == "other"
+    assert material["kind"] == "solution_key"
+
+
+def test_practice_exam_solutions_are_not_hidden(client, prof_h):
+    material = client.post(
+        f"/teacher/courses/{C272}/materials",
+        headers=prof_h,
+        files={"file": ("Practice Midterm Solutions.pdf", b"%PDF", "application/pdf")},
+        data={"kind": "practice"},
+    ).json()["material"]
+    assert material["restricted"] is False
+    assert material["kind"] == "practice"
 
 
 def test_upload_rejects_unknown_kind(client, prof_h):
@@ -106,7 +128,7 @@ def test_upload_rejects_unknown_kind(client, prof_h):
         f"/teacher/courses/{C272}/materials",
         headers=prof_h,
         files={"file": ("PS 5 Solutions.pdf", b"%PDF", "application/pdf")},
-        data={"kind": "solution_key"},
+        data={"kind": "answers"},
     )
     assert response.status_code == 400
     assert response.json()["error"] == "invalid_kind"

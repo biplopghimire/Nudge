@@ -80,7 +80,7 @@ def upload_material(
     background: BackgroundTasks,
     file: UploadFile = File(...),
     kind: str = Form("notes"),
-    restricted: bool = Form(False, description="Solution keys and rubrics: never shown to students"),
+    restricted: bool = Form(False, description="Older clients: same as kind=solution_key"),
     teacher: User = Teacher,
     service: TeacherService = Service,
     ingestion: IngestionService = Depends(get_ingestion_service),

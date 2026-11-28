@@ -203,6 +203,10 @@ class TeacherService:
         if len(data) > MAX_UPLOAD_BYTES:
             raise bad_request("file_too_large", "Files can be up to 50 MB.")
 
+        # The kind decides whether a file is hidden; the old flag still marks a solution key.
+        if restricted:
+            kind = "solution_key"
+        restricted = kind == "solution_key"
         material_id = new_id()
         folder = "restricted" if restricted else "materials"
         path = f"courses/{course.id}/{folder}/{material_id}/{filename}"

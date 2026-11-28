@@ -1,7 +1,7 @@
 import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
 
-import { guessKind, pickMaterials } from "../materials";
+import { guessKind, pickMaterials, withKind } from "../materials";
 
 jest.mock("expo-document-picker", () => ({ getDocumentAsync: jest.fn() }));
 jest.mock("expo-image-picker", () => ({
@@ -15,9 +15,13 @@ const images = jest.mocked(ImagePicker);
 
 describe("guessKind", () => {
   it.each([
-    ["HW3 Solutions.pdf", "other", true],
-    ["answer key - quiz 2.pdf", "other", true],
-    ["Grading rubric.pdf", "other", true],
+    ["HW3 Solutions.pdf", "solution_key", true],
+    ["answer key - quiz 2.pdf", "solution_key", true],
+    ["Grading rubric.pdf", "solution_key", true],
+    ["Practice Midterm Solutions.pdf", "practice", false],
+    ["Sample Exam 2 - answer key.pdf", "practice", false],
+    ["practice-final.pdf", "practice", false],
+    ["Key Concepts.pdf", "notes", false],
     ["Syllabus Fall 2025.pdf", "syllabus", false],
     ["hw4.pdf", "homework", false],
     ["Problem Set 2.pdf", "homework", false],
@@ -35,6 +39,25 @@ describe("guessKind", () => {
 
   it("doesn't match 'key' inside another word", () => {
     expect(guessKind("keyboard shortcuts.pdf", "application/pdf").restricted).toBe(false);
+  });
+});
+
+describe("withKind", () => {
+  const file = { name: "Week 3.pdf", kind: "notes" as const, restricted: false };
+
+  it("hides a file the teacher marks as a solution key", () => {
+    expect(withKind(file, "solution_key")).toEqual({
+      name: "Week 3.pdf",
+      kind: "solution_key",
+      restricted: true,
+    });
+  });
+
+  it("unhides a guessed solution key marked as a practice exam", () => {
+    expect(withKind(withKind(file, "solution_key"), "practice")).toMatchObject({
+      kind: "practice",
+      restricted: false,
+    });
   });
 });
 

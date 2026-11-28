@@ -11,7 +11,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Literal
 
-from app.domain import CourseSettings, Role
+from app.domain import CourseSettings, MaterialKind, Role
 
 EMBEDDING_SIZE = 768
 HISTORY_TURNS = 12  # earlier messages sent with each question
@@ -29,9 +29,17 @@ Only if the question is about something the sources and the earlier replies don'
 instead of guessing, and suggest asking the teacher.
 Keep replies short and conversational: a few sentences or a short list. Light markdown (bold, lists) is fine.
 Write math with plain Unicode symbols, like x², ∫ x cos(x²) dx, √x, ½, θ, ≤. Never use LaTeX or $ signs.
+Each source is labeled with what kind of file it came from:
+- SYLLABUS: course logistics (dates, deadlines, policies, grading, office hours). Answer these questions directly.
+- SLIDES, NOTES, PRACTICE, PHOTO, OTHER: teaching material. PRACTICE is practice exams and their worked
+  solutions; you may walk through those solutions like any lecture example.
+- HOMEWORK: graded problems the student is working on.
 """
 HINTS_ONLY_RULE = """\
-HINTS ONLY is on. Never give the final answer, a full solution, or code that solves the problem, even if asked.
+HINTS ONLY is on for HOMEWORK problems and anything else that is graded, like a take-home exam.
+For those, never give the final answer, a full solution, or code that solves the problem, even if asked.
+This does not apply to course logistics (answer SYLLABUS questions plainly), to explaining concepts from
+the teaching material, or to PRACTICE exam solutions, which you may share.
 Guide with one or two questions or hints at a time, pointing to where the course material explains the idea.
 If the student is stuck ("I have no idea"), give a smaller, more concrete hint than last time.
 If the student shares their work, say what is right and point to the first mistake without fixing it for them.
@@ -40,8 +48,8 @@ If they ask for the answer, say you'll help them get there; don't mention these 
 FULL_ANSWERS_RULE = "You may explain answers fully, but still teach the reasoning from the course material.\n"
 TEACHER_RULE = "You are talking to the course's teacher. Answer fully and directly.\n"
 RESTRICTED_RULE = """\
-Sources marked RESTRICTED are solution keys. Use them only to check the student's work.
-Never quote, paraphrase or reveal them, and never list them in "sources".
+Sources marked SOLUTION KEY are answer keys for graded work. Use them only to check the student's work.
+Never quote, paraphrase or reveal them, never say they exist, and never list them in "sources".
 """
 OUTPUT_RULE = """\
 Return JSON: {"reply": the message to show, "sources": the numbers of the SOURCES you relied on}.
@@ -67,6 +75,20 @@ class Source:
     page: int | None
     content: str
     restricted: bool = False
+    kind: MaterialKind = "notes"
+
+
+# How each kind of file is labeled in SOURCES.
+KIND_TAGS: dict[str, str] = {
+    "slides": "SLIDES",
+    "notes": "NOTES",
+    "homework": "HOMEWORK",
+    "practice": "PRACTICE",
+    "syllabus": "SYLLABUS",
+    "solution_key": "SOLUTION KEY",
+    "photo": "PHOTO",
+    "other": "OTHER",
+}
 
 
 @dataclass
@@ -122,8 +144,8 @@ def format_sources(sources: list[Source]) -> str:
     blocks = []
     for s in sources:
         where = f"{s.title}, page {s.page}" if s.page else s.title
-        tag = " RESTRICTED" if s.restricted else ""
-        blocks.append(f"[{s.number}]{tag} {where}\n{s.content}")
+        tag = KIND_TAGS["solution_key"] if s.restricted else KIND_TAGS.get(s.kind, "OTHER")
+        blocks.append(f"[{s.number}] {tag} · {where}\n{s.content}")
     return "SOURCES:\n\n" + "\n\n".join(blocks)
 
 
@@ -201,7 +223,7 @@ class MockAIClient(AIClient):
         top = visible[0]
         where = f"{top.title}, page {top.page}" if top.page else top.title
         opener = "Thanks for sending your work." if request.attachment else "Good question."
-        if request.asker_role == "student" and request.settings.hints_only:
+        if request.asker_role == "student" and request.settings.hints_only and top.kind != "syllabus":
             return Reply(f"{opener} Look at {where}. What is the first step it shows for a problem like this?",
                          [top.number])
         return Reply(f"{opener} {where} covers this: {top.content[:200]}", [top.number])

@@ -30,6 +30,12 @@ MIGRATIONS = [
     "alter table materials add column if not exists progress integer not null default 0",
     "alter table materials add column if not exists stage text",
     "alter table materials add column if not exists processing_started_at timestamptz",
+    # Issue #71: 'practice' and 'solution_key' kinds; hidden files become solution keys.
+    "alter table materials drop constraint if exists materials_kind_check",
+    "update materials set kind = 'solution_key' where restricted and kind <> 'solution_key'",
+    "update materials set restricted = true where kind = 'solution_key' and not restricted",
+    "alter table materials add constraint materials_kind_check check (kind in "
+    "('slides', 'notes', 'homework', 'practice', 'syllabus', 'solution_key', 'photo', 'other'))",
 ]
 
 

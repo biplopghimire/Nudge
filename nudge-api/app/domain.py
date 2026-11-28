@@ -9,7 +9,7 @@ from datetime import datetime
 from typing import Literal
 
 Role = Literal["student", "teacher"]
-MaterialKind = Literal["slides", "notes", "homework", "syllabus", "photo", "other"]
+MaterialKind = Literal["slides", "notes", "homework", "practice", "syllabus", "solution_key", "photo", "other"]
 MaterialStatus = Literal["processing", "ready", "failed"]
 MessageRole = Literal["student", "teacher", "nudge"]
 AttachmentType = Literal["image", "pdf"]

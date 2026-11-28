@@ -111,7 +111,7 @@ def default_seed(now: datetime | None = None) -> SeedData:
         _material(LECTURE_6, C272, "Lecture 6 - Substitution.pdf", "slides", 2_516_582),
         _material(PS4_FILE, C272, "Problem Set 4.pdf", "homework", 317_440),
         _material(SYLLABUS, C272, "Syllabus.pdf", "syllabus", 184_320),
-        _material(PS4_SOLUTIONS, C272, "PS 4 Solutions.pdf", "other", 402_112, restricted=True),
+        _material(PS4_SOLUTIONS, C272, "PS 4 Solutions.pdf", "solution_key", 402_112, restricted=True),
         _material("d0000000-0213-4000-8000-000000000005", C213, "Lab 3 Handout.pdf", "homework", 220_160),
         _material("d0000000-0a26-4000-8000-000000000001", C272_S26, "Lecture 1 - Limits.pdf", "slides", 1_830_400),
         _material("d0000000-0a26-4000-8000-000000000002", C272_S26, "Syllabus.pdf", "syllabus", 176_128),

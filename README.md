@@ -208,7 +208,7 @@ Notable columns:
 | `courses` | `section` | Section label shown with the course, e.g. `"Sec 1"` |
 | `courses` | `hints_only`, `use_solution_keys`, `cite_materials`, `deadline_reminders` | Course settings, changed with `PATCH /teacher/courses/{courseId}/settings` |
 | `assignments` | `short_title` | Short label for badges and cards, e.g. `"PS 4"` |
-| `materials` | `kind` | `slides` \| `notes` \| `homework` \| `syllabus` \| `photo` \| `other` |
+| `materials` | `kind` | `slides` \| `notes` \| `homework` \| `practice` \| `syllabus` \| `solution_key` \| `photo` \| `other`. Decides how Nudge uses the file: syllabus facts are answered directly, homework gets hints only, practice exams (and their solutions) are taught from like slides, and solution keys are only used to check work and are never shown, cited or linked. `restricted` is true exactly when `kind` is `solution_key` |
 | `materials` | `size_bytes` | File size shown in the materials list |
 | `threads` | `owner_role` | `student` \| `teacher`. Teacher threads are left out of dashboard counts and trending topics, and "hints only" applies to student threads only |
 | `messages` | `attachment_type` | `image` \| `pdf` (null when there is no attachment) |

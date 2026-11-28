@@ -1,12 +1,13 @@
 """The Nudge engine pieces: Gemini client, ingestion, retrieval and citations."""
 
 import json
+from datetime import UTC, datetime
 from pathlib import Path
 
 import httpx
 import pytest
 
-from app.domain import Chunk, CourseSettings, Material, Message
+from app.domain import Chunk, Course, CourseSettings, Material, Message, Thread
 from app.integrations.ai import (
     AIUnavailable,
     MockAIClient,
@@ -174,13 +175,72 @@ def test_instructions_follow_settings():
     teacher = build_instructions(request_for([], asker_role="teacher"))
     assert "HINTS ONLY" not in teacher and "teacher" in teacher
     restricted = build_instructions(request_for([Source(1, "Key", 1, "x", restricted=True)]))
-    assert "solution keys" in restricted
+    assert "SOLUTION KEY" in restricted
+
+
+def test_hints_only_is_for_graded_problems_not_logistics():
+    hints = build_instructions(request_for([]))
+    assert "HOMEWORK" in hints
+    assert "SYLLABUS questions plainly" in hints
+    assert "PRACTICE exam solutions" in hints
 
 
 def test_sources_are_numbered_and_tagged():
-    text = format_sources([Source(1, "Lecture 7", 2, "LIATE"), Source(2, "PS 4 Solutions", 1, "x", restricted=True)])
-    assert "[1] Lecture 7, page 2\nLIATE" in text
-    assert "[2] RESTRICTED PS 4 Solutions, page 1" in text
+    text = format_sources([
+        Source(1, "Lecture 7", 2, "LIATE", kind="slides"),
+        Source(2, "PS 4 Solutions", 1, "x", restricted=True),
+        Source(3, "Syllabus", 1, "Office hours", kind="syllabus"),
+        Source(4, "Practice Midterm Solutions", 2, "u = x²", kind="practice"),
+    ])
+    assert "[1] SLIDES · Lecture 7, page 2\nLIATE" in text
+    assert "[2] SOLUTION KEY · PS 4 Solutions, page 1" in text
+    assert "[3] SYLLABUS · Syllabus, page 1" in text
+    assert "[4] PRACTICE · Practice Midterm Solutions, page 2" in text
+
+
+# ---- file kinds in chat ----
+
+KINDS_COURSE = "course-with-every-kind"
+
+
+def chat_with(files: dict[str, tuple[str, str]]) -> tuple[ChatService, Course, Thread]:
+    """A course whose files are {kind: (title, text)}; solution keys are restricted."""
+    repo, ai = InMemoryRepository(), MockAIClient()
+    for kind, (title, text) in files.items():
+        restricted = kind == "solution_key"
+        repo.create_material(Material(kind, KINDS_COURSE, title, kind, 1, f"x/{kind}", restricted, "ready"))
+        repo.add_chunks([Chunk(f"chunk-{kind}", KINDS_COURSE, kind, text, page=1, restricted=restricted,
+                               embedding=ai.embed([text])[0])])
+    course = Course(KINDS_COURSE, "67-272", "Sec 1", "Fall 2026", "prof", "ABC123",
+                    settings=CourseSettings(hints_only=True, use_solution_keys=True))
+    thread = Thread("t", "sam", KINDS_COURSE, "Chat", datetime.now(UTC))
+    return ChatService(repo, ai), course, thread
+
+
+def test_sources_carry_their_file_kind():
+    chat, _, _ = chat_with({
+        "syllabus": ("Syllabus.pdf", "Office hours are Tuesday"),
+        "solution_key": ("PS 4 Solutions.pdf", "answer is 7"),
+    })
+    chunks = chat.retrieve(KINDS_COURSE, "office hours answer", include_restricted=True)
+    kinds = {s.title: s.kind for s in chat._sources(chunks)}
+    assert kinds == {"Syllabus": "syllabus", "PS 4": "solution_key"}
+
+
+def test_syllabus_questions_get_a_direct_answer_with_hints_only_on():
+    chat, course, thread = chat_with({"syllabus": ("Syllabus.pdf", "Office hours are Tuesday 4pm")})
+    answer = chat.answer(thread, course, "When are office hours?", [])
+    assert "Office hours are Tuesday 4pm" in answer.content
+    assert [c.title for c in answer.citations] == ["Syllabus"]
+
+
+def test_practice_exam_solutions_are_cited_but_homework_keys_never_are():
+    chat, course, thread = chat_with({
+        "practice": ("Practice Midterm Solutions.pdf", "integral substitution u equals x squared"),
+        "solution_key": ("PS 4 Solutions.pdf", "integral substitution u equals x squared answer"),
+    })
+    answer = chat.answer(thread, course, "integral substitution", [], attachment=b"img", attachment_mime="image/png")
+    assert [c.title for c in answer.citations] == ["Practice Midterm Solutions"]
 
 
 # ---- ingestion ----
