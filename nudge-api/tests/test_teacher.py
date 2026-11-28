@@ -231,7 +231,8 @@ def test_opening_a_report_marks_it_read(client, prof_h):
 
 def test_a_new_report_makes_it_unread_again(client, prof_h, alex):
     client.post(f"/teacher/reports/{FLAGGED_REPLY}/read", headers=prof_h)
-    client.post(f"/student/messages/{FLAGGED_REPLY}/flag", headers=alex, json={"reason": "other", "note": "Still wrong"})
+    report = {"reason": "other", "note": "Still wrong"}
+    client.post(f"/student/messages/{FLAGGED_REPLY}/flag", headers=alex, json=report)
     report = client.get("/teacher/reports", headers=prof_h).json()["reports"][0]
     assert report["unread"] is True
     assert report["flagCount"] == 3
