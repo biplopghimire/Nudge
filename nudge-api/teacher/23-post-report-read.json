@@ -1,0 +1,45 @@
+{
+  "method": "POST",
+  "path": "/teacher/reports/{messageId}/read",
+  "description": "Mark a reported reply as read when the teacher opens it. Replies in other teachers' courses, or with no reports, return 404.",
+  "usedOn": [
+    "Teacher · Report"
+  ],
+  "types": {
+    "request": null,
+    "response": "ReadReportResponse"
+  },
+  "request": {
+    "params": {
+      "messageId": "f0000000-0000-4000-8000-000000000099"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "report": {
+        "id": "f0000000-0000-4000-8000-000000000099",
+        "courseId": "c0000000-0272-4000-8000-000000000001",
+        "courseCode": "67-272",
+        "topic": "PS 4 · Q2",
+        "question": "Is the answer to Q2 sin(x^2)?",
+        "reply": "Yes, the answer is sin(x^2) + C.",
+        "reasons": [
+          {
+            "reason": "gave away answer",
+            "note": "It just told me the answer.",
+            "createdAt": "2026-10-04T15:20:00Z"
+          },
+          {
+            "reason": "wrong answer",
+            "note": "Missing the 1/2.",
+            "createdAt": "2026-10-04T16:20:00Z"
+          }
+        ],
+        "flagCount": 2,
+        "unread": false,
+        "createdAt": "2026-10-04T16:20:00Z"
+      }
+    }
+  }
+}

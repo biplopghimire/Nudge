@@ -25,6 +25,7 @@ from app.schemas.common import (
     MessageOut,
     TeacherCourseOut,
 )
+from app.schemas.teacher import ReportOut, ReportReasonOut
 from app.services.common import utc_now
 from app.services.help_levels import level_of
 from app.services.material_files import THUMBNAIL_TYPES, content_type_of, sign
@@ -178,12 +179,33 @@ class Views:
         )
 
     def _flag_topic(self, flag: Flag) -> str | None:
-        message = self.repo.get_message(flag.message_id)
+        return self._topic(self.repo.get_message(flag.message_id))
+
+    def _topic(self, message: Message | None) -> str | None:
+        """What a chat is about: its assignment, or else its title."""
         thread = self.repo.get_thread(message.thread_id) if message else None
         if not thread:
             return None
         assignment = self.repo.get_assignment(thread.assignment_id) if thread.assignment_id else None
         return (assignment.short_title or assignment.title) if assignment else thread.title
+
+    def report(self, course: Course, message: Message, flags: list[Flag]) -> ReportOut:
+        """A reported reply for the teacher's inbox. `flags` are its open flags, oldest first."""
+        earlier = self.repo.list_messages(message.thread_id)
+        before = [m for m in earlier if m.created_at <= message.created_at and m.id != message.id]
+        asked = next((m for m in reversed(before) if m.role != "nudge"), None)
+        return ReportOut(
+            id=message.id,
+            course_id=course.id,
+            course_code=course.code,
+            topic=self._topic(message),
+            question=asked.content if asked else None,
+            reply=message.content,
+            reasons=[ReportReasonOut(reason=f.reason, note=f.note, created_at=f.created_at) for f in flags],
+            flag_count=len(flags),
+            unread=any(not f.seen for f in flags),
+            created_at=flags[-1].created_at,
+        )
 
     def settings_out(self, course: Course) -> CourseSettingsOut:
         s = course.settings

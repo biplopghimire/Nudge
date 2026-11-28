@@ -199,6 +199,8 @@ Every request except login sends `Authorization: Bearer {token}`. After login, s
 | POST | `/teacher/courses/{courseId}/canvas/import` | Import the picked syllabus, files and deadlines, and link the course |
 | GET / PATCH / DELETE | `/teacher/courses/{courseId}/canvas` | The course's Canvas link and auto sync switch |
 | POST | `/teacher/courses/{courseId}/canvas/sync` | Sync with Canvas now (new files and deadlines, changed due dates) |
+| GET | `/teacher/reports` | Replies students reported, across your courses, with the unread count |
+| POST | `/teacher/reports/{messageId}/read` | Mark a reported reply as read |
 
 A deadline reminder is sent only when both switches are on: the course's `deadlineReminders` setting (set by the teacher) and the student's own `deadlineReminders` switch on `/student/me`.
 

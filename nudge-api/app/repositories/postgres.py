@@ -51,7 +51,7 @@ MESSAGE_COLUMNS = (
 CANVAS_LINK_COLUMNS = (
     "course_id, canvas_course_id, canvas_course_name, auto_sync, synced_at, items, syllabus_hash, last_error"
 )
-FLAG_COLUMNS = "id, message_id, course_id, reason, created_at, note, status, correction"
+FLAG_COLUMNS = "id, message_id, course_id, reason, created_at, note, status, correction, seen"
 
 
 def configure_connection(conn: Connection) -> None:
@@ -491,9 +491,9 @@ class PostgresRepository(Repository):
 
     def add_flag(self, flag: Flag) -> Flag:
         self._execute(
-            "insert into flags (id, message_id, course_id, reason, created_at, note, status, correction) "
+            "insert into flags (id, message_id, course_id, reason, created_at, note, status, correction, seen) "
             "values (%(id)s, %(message_id)s, %(course_id)s, %(reason)s, %(created_at)s, %(note)s, %(status)s, "
-            "%(correction)s)",
+            "%(correction)s, %(seen)s)",
             flag.__dict__,
         )
         return flag
@@ -513,6 +513,16 @@ class PostgresRepository(Repository):
             {"c": course_id},
         )
         return [Flag(**r) for r in rows]
+
+    def list_course_flags(self, course_id: str) -> list[Flag]:
+        rows = self._all(
+            f"select {FLAG_COLUMNS} from flags where course_id = %(c)s and status = 'open' order by created_at",
+            {"c": course_id},
+        )
+        return [Flag(**r) for r in rows]
+
+    def mark_flags_seen(self, message_id: str) -> None:
+        self._execute("update flags set seen = true where message_id = %(m)s", {"m": message_id})
 
     # ---- stats ----
 

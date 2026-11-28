@@ -130,6 +130,7 @@ class Flag:
     note: str | None = None
     status: FlagStatus = "open"
     correction: str | None = None
+    seen: bool = False  # the teacher has opened it in their Reports inbox
 
 
 @dataclass

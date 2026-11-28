@@ -256,3 +256,5 @@ Every request except login and sign-up sends `Authorization: Bearer {token}`. Af
 | PATCH | `/teacher/courses/{courseId}/canvas` | Turn auto sync on or off. | [18](teacher/18-patch-course-canvas.json) |
 | POST | `/teacher/courses/{courseId}/canvas/sync` | Sync with Canvas now. | [19](teacher/19-post-course-canvas-sync.json) |
 | DELETE | `/teacher/courses/{courseId}/canvas` | Unlink from Canvas (imported files stay). | [20](teacher/20-delete-course-canvas.json) |
+| GET | `/teacher/reports` | Replies students reported, across all your courses, newest first. Each reply appears once with every reason and note, plus `unread` and the total `unreadCount` for the Home badge. | [22](teacher/22-get-reports.json) |
+| POST | `/teacher/reports/{messageId}/read` | Mark a reported reply as read when the teacher opens it. | [23](teacher/23-post-report-read.json) |

@@ -21,6 +21,7 @@ import type {
   FlagMessageResponse,
   FlagReason,
   GetMaterialLinkResponse,
+  GetReportsResponse,
   GetStudentCourseResponse,
   GetStudentCoursesResponse,
   GetStudentMeResponse,
@@ -32,6 +33,7 @@ import type {
   GetThreadsResponse,
   JoinCourseResponse,
   LoginResponse,
+  ReadReportResponse,
   MaterialKind,
   RetryMaterialResponse,
   RetryReplyResponse,
@@ -203,6 +205,10 @@ export const api = {
 
   updateMaterial: (materialId: string, helpLevel: HelpLevel) =>
     request<UpdateMaterialResponse>("PATCH", `/teacher/materials/${materialId}`, { json: { helpLevel } }),
+
+  reports: () => request<GetReportsResponse>("GET", "/teacher/reports"),
+  readReport: (messageId: string) =>
+    request<ReadReportResponse>("POST", `/teacher/reports/${messageId}/read`),
   retryMaterial: (materialId: string) =>
     request<RetryMaterialResponse>("POST", `/teacher/materials/${materialId}/retry`),
   uploadMaterial: (courseId: string, upload: UploadFile, kind: MaterialKind, restricted = false) => {

@@ -15,6 +15,8 @@ from app.schemas.teacher import (
     DashboardResponse,
     MaterialResponse,
     NotificationsResponse,
+    ReportResponse,
+    ReportsResponse,
     SettingsResponse,
     TeacherCourseDetailResponse,
     TeacherCourseResponse,
@@ -148,3 +150,15 @@ def material_link(
 def dashboard(course_id: str, teacher: User = Teacher, service: TeacherService = Service):
     """Question count, active students, flagged count, trending topics and answers to review."""
     return service.dashboard(teacher, course_id)
+
+
+@router.get("/reports", response_model=ReportsResponse)
+def reports(teacher: User = Teacher, service: TeacherService = Service):
+    """Replies students reported, across all your courses, newest first, with how many are unread."""
+    return service.reports(teacher)
+
+
+@router.post("/reports/{message_id}/read", response_model=ReportResponse)
+def read_report(message_id: str, teacher: User = Teacher, service: TeacherService = Service):
+    """Mark a reported reply as read once the teacher opens it."""
+    return service.read_report(teacher, message_id)

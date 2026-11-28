@@ -204,3 +204,44 @@ def test_upload_labels_only_get_stricter(client, prof_h):
     assert _upload(client, prof_h, "Lecture 3.pdf", "slides", restricted=True)["helpLevel"] == "solution"
     # the teacher's own label wins when the name says nothing more specific
     assert _upload(client, prof_h, "Week 3.pdf", "homework")["helpLevel"] == "practice"
+
+
+FLAGGED_REPLY = "f0000000-0000-4000-8000-000000000099"
+
+
+def test_reports_inbox_groups_reports_on_a_reply(client, prof_h):
+    body = client.get("/teacher/reports", headers=prof_h).json()
+    assert body["unreadCount"] == 1
+    report = body["reports"][0]
+    assert report["id"] == FLAGGED_REPLY
+    assert report["courseCode"] == "67-272"
+    assert report["question"] == "Is the answer to Q2 sin(x^2)?"
+    assert [r["reason"] for r in report["reasons"]] == ["gave away answer", "wrong answer"]
+    assert report["flagCount"] == 2
+    assert report["unread"] is True
+
+
+def test_opening_a_report_marks_it_read(client, prof_h):
+    read = client.post(f"/teacher/reports/{FLAGGED_REPLY}/read", headers=prof_h).json()
+    assert read["report"]["unread"] is False
+    body = client.get("/teacher/reports", headers=prof_h).json()
+    assert body["unreadCount"] == 0
+    assert body["reports"][0]["unread"] is False
+
+
+def test_a_new_report_makes_it_unread_again(client, prof_h, alex):
+    client.post(f"/teacher/reports/{FLAGGED_REPLY}/read", headers=prof_h)
+    client.post(f"/student/messages/{FLAGGED_REPLY}/flag", headers=alex, json={"reason": "other", "note": "Still wrong"})
+    report = client.get("/teacher/reports", headers=prof_h).json()["reports"][0]
+    assert report["unread"] is True
+    assert report["flagCount"] == 3
+    assert report["reasons"][-1]["note"] == "Still wrong"
+
+
+def test_other_teachers_cannot_see_or_read_the_report(client, prof_k):
+    assert client.get("/teacher/reports", headers=prof_k).json() == {"reports": [], "unreadCount": 0}
+    assert client.post(f"/teacher/reports/{FLAGGED_REPLY}/read", headers=prof_k).status_code == 404
+
+
+def test_a_reply_with_no_reports_is_not_found(client, prof_h):
+    assert client.post("/teacher/reports/f0000000-0000-4000-8000-000000000011/read", headers=prof_h).status_code == 404

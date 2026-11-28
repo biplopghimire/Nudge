@@ -401,6 +401,34 @@ export interface GetDashboardResponse {
   needsReview: Flag[];
 }
 
+// GET /teacher/reports (the Reports inbox on teacher Home)
+export interface ReportReason {
+  reason: FlagReason;
+  note: string | null;
+  createdAt: string;
+}
+export interface Report {
+  id: string; // the reported reply's message id
+  courseId: string;
+  courseCode: string;
+  topic: string | null; // the assignment, or the chat's title
+  question: string | null; // what the student asked
+  reply: string;
+  reasons: ReportReason[]; // oldest first
+  flagCount: number;
+  unread: boolean; // not opened by the teacher yet
+  createdAt: string; // the latest report
+}
+export interface GetReportsResponse {
+  reports: Report[]; // newest first
+  unreadCount: number;
+}
+
+// POST /teacher/reports/{messageId}/read (the teacher opened a report)
+export interface ReadReportResponse {
+  report: Report; // unread is now false
+}
+
 // ---- Canvas ----
 
 // GET / PUT / DELETE /teacher/canvas (the teacher's own Canvas account)
