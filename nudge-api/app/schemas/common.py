@@ -111,6 +111,7 @@ class MessageOut(CamelModel):
     attachment: AttachmentOut | None = None
     citations: list[CitationOut]
     created_at: datetime
+    flagged: bool = False  # a Nudge reply someone has reported
 
 
 class FlagOut(CamelModel):

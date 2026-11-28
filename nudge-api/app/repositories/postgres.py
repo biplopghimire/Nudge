@@ -477,6 +477,16 @@ class PostgresRepository(Repository):
         )
         return message
 
+    def update_reply(self, message: Message) -> Message:
+        citations = [{"materialId": c.material_id, "title": c.title, "page": c.page} for c in message.citations]
+        self._execute(
+            "update messages set content = %(content)s, citations = %(citations)s::jsonb, "
+            "created_at = %(created_at)s where id = %(id)s",
+            {"id": message.id, "content": message.content, "created_at": message.created_at,
+             "citations": json.dumps(citations)},
+        )
+        return message
+
     # ---- flags ----
 
     def add_flag(self, flag: Flag) -> Flag:

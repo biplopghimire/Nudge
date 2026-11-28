@@ -299,6 +299,9 @@ class InMemoryRepository(Repository):
             self.messages[message.id] = message
             return message
 
+    def update_reply(self, message: Message) -> Message:
+        return self.add_message(message)
+
     # ---- flags ----
 
     def add_flag(self, flag: Flag) -> Flag:

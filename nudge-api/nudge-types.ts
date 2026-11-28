@@ -153,6 +153,7 @@ export interface Message {
   attachment: Attachment | null;
   citations: Citation[];
   createdAt: string;
+  flagged: boolean; // a Nudge reply someone has reported
 }
 
 // ---------------------------------------------------------------------------
@@ -265,6 +266,12 @@ export interface SendMessageResponse {
   reply: Message;
 }
 
+// POST /threads/{threadId}/messages/{messageId}/retry (only the latest reply)
+export interface RetryReplyResponse {
+  reply: Message;
+  replaced: boolean; // false when the old reply was reported: it stays and this one follows it
+}
+
 // ---------------------------------------------------------------------------
 // Student endpoints
 // ---------------------------------------------------------------------------
@@ -308,8 +315,10 @@ export interface GetStudentCourseResponse {
 export type GetMaterialLinkResponse = MaterialLink;
 
 // POST /student/messages/{messageId}/flag
+export type FlagReason = 'wrong answer' | 'gave away answer' | 'other';
+
 export interface FlagMessageRequest {
-  reason: string;
+  reason: FlagReason;
   note?: string;
 }
 export interface FlagMessageResponse {

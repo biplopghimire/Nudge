@@ -37,7 +37,8 @@
           "source": "camera"
         },
         "citations": [],
-        "createdAt": "2026-10-04T21:12:30Z"
+        "createdAt": "2026-10-04T21:12:30Z",
+        "flagged": false
       },
       "reply": {
         "id": "f0000000-0000-4000-8000-000000000004",
@@ -63,7 +64,8 @@
             "helpLevel": "learning"
           }
         ],
-        "createdAt": "2026-10-04T21:12:36Z"
+        "createdAt": "2026-10-04T21:12:36Z",
+        "flagged": false
       }
     }
   }

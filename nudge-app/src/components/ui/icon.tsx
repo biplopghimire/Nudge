@@ -23,6 +23,7 @@ const ICONS = {
   file: ["doc.fill", "document"],
   doc: ["doc.text.fill", "document-text"],
   flag: ["flag", "flag-outline"],
+  flagFilled: ["flag.fill", "flag"],
   retry: ["arrow.clockwise", "refresh"],
   copy: ["doc.on.doc", "copy"],
   share: ["square.and.arrow.up", "share-outline"],

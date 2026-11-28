@@ -5,12 +5,20 @@ Each thread records its owner's role: "hints only" applies to student threads
 only, and teacher threads are left out of dashboard counts.
 """
 
+from dataclasses import replace
+
 from app.domain import AttachmentSource, Course, Message, Thread, User
-from app.errors import bad_request, not_found
+from app.errors import ApiError, bad_request, not_found
 from app.integrations.ai import HISTORY_TURNS
 from app.integrations.storage import StorageClient
 from app.repositories.base import Repository
-from app.schemas.threads import SendMessageResponse, ThreadDetailResponse, ThreadResponse, ThreadsResponse
+from app.schemas.threads import (
+    RetryReplyResponse,
+    SendMessageResponse,
+    ThreadDetailResponse,
+    ThreadResponse,
+    ThreadsResponse,
+)
 from app.services.chat import ChatService, EarlierAttachment
 from app.services.common import new_id, utc_now
 from app.services.views import Views
@@ -47,15 +55,20 @@ class ThreadService:
             raise not_found("Course")
         return course
 
-    def _latest_attachment(self, history: list[Message]) -> EarlierAttachment | None:
-        """The last photo or PDF still within the history the AI sees, so "what about step 3?" works."""
-        message = next((m for m in reversed(history[-HISTORY_TURNS:]) if m.attachment_path), None)
-        if not message:
+    def _attachment_of(self, message: Message) -> tuple[bytes, str] | None:
+        """A sent photo or PDF, read back from storage."""
+        if not message.attachment_path:
             return None
         extension = message.attachment_path.rsplit(".", 1)[-1]
         mime_type = next((mime for mime, ext in ATTACHMENT_EXTENSIONS.items() if ext == extension), None)
         data = self.storage.download(message.attachment_path) if mime_type else b""
-        return EarlierAttachment(message.id, data, mime_type) if data else None
+        return (data, mime_type) if data else None
+
+    def _latest_attachment(self, history: list[Message]) -> EarlierAttachment | None:
+        """The last photo or PDF still within the history the AI sees, so "what about step 3?" works."""
+        message = next((m for m in reversed(history[-HISTORY_TURNS:]) if m.attachment_path), None)
+        attached = self._attachment_of(message) if message else None
+        return EarlierAttachment(message.id, *attached) if attached else None
 
     def _own_thread(self, user: User, thread_id: str) -> Thread:
         thread = self.repo.get_thread(thread_id)
@@ -163,3 +176,36 @@ class ThreadService:
                 self.repo.rename_thread(thread.id, title)
         self.repo.touch_thread(thread.id, reply.created_at)
         return SendMessageResponse(sent_message=self.views.message(sent), reply=self.views.message(reply))
+
+    def retry_reply(self, user: User, thread_id: str, message_id: str) -> RetryReplyResponse:
+        """Ask again for the chat's latest reply. A reported reply is kept, so the teacher still
+        sees what was flagged, and the new one comes after it; otherwise it is replaced."""
+        thread = self._own_thread(user, thread_id)
+        messages = self.repo.list_messages(thread.id)
+        if not messages or messages[-1].id != message_id or messages[-1].role != "nudge":
+            raise ApiError(409, "not_latest_reply", "Only the latest reply can be retried.")
+        old = messages[-1]
+        asked_index = next((i for i in range(len(messages) - 2, -1, -1) if messages[i].role != "nudge"), None)
+        if asked_index is None:
+            raise ApiError(409, "not_latest_reply", "Only the latest reply can be retried.")
+        question = messages[asked_index]
+        history = messages[:asked_index]
+        attached = self._attachment_of(question)
+        attachment, attachment_mime = attached if attached else (None, None)
+        earlier = None if attached else self._latest_attachment(history)
+
+        course = self.repo.get_course(thread.course_id)
+        answer = self.chat.answer(thread, course, question.content, history, attachment, attachment_mime, earlier)
+        if self.repo.count_flags_for_message(old.id):
+            reply = self.repo.add_message(
+                Message(id=new_id(), thread_id=thread.id, role="nudge", content=answer.content,
+                        created_at=utc_now(), citations=answer.citations)
+            )
+            replaced = False
+        else:
+            reply = self.repo.update_reply(
+                replace(old, content=answer.content, citations=answer.citations, created_at=utc_now())
+            )
+            replaced = True
+        self.repo.touch_thread(thread.id, reply.created_at)
+        return RetryReplyResponse(reply=self.views.message(reply), replaced=replaced)

@@ -9,6 +9,7 @@ from app.deps import current_user, get_thread_service
 from app.domain import User
 from app.schemas.threads import (
     CreateThreadRequest,
+    RetryReplyResponse,
     SendMessageResponse,
     ThreadDetailResponse,
     ThreadResponse,
@@ -63,3 +64,9 @@ def send_message(
         attachment.content_type if attachment else None,
         attachment_source,
     )
+
+
+@router.post("/{thread_id}/messages/{message_id}/retry", response_model=RetryReplyResponse)
+def retry_reply(thread_id: str, message_id: str, user: User = CurrentUser, service: ThreadService = Service):
+    """Ask Nudge again for the chat's latest reply. A reported reply stays and the new one follows it."""
+    return service.retry_reply(user, thread_id, message_id)

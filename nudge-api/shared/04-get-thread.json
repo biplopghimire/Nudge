@@ -35,7 +35,8 @@
           "content": "I'm stuck on the integral in #3",
           "attachment": null,
           "citations": [],
-          "createdAt": "2026-10-04T21:10:00Z"
+          "createdAt": "2026-10-04T21:10:00Z",
+          "flagged": false
         },
         {
           "id": "f0000000-0000-4000-8000-000000000002",
@@ -53,7 +54,8 @@
               "helpLevel": "learning"
             }
           ],
-          "createdAt": "2026-10-04T21:10:04Z"
+          "createdAt": "2026-10-04T21:10:04Z",
+          "flagged": false
         },
         {
           "id": "f0000000-0000-4000-8000-000000000003",
@@ -66,7 +68,8 @@
             "source": "camera"
           },
           "citations": [],
-          "createdAt": "2026-10-04T21:12:30Z"
+          "createdAt": "2026-10-04T21:12:30Z",
+          "flagged": false
         },
         {
           "id": "f0000000-0000-4000-8000-000000000004",
@@ -92,7 +95,8 @@
               "helpLevel": "learning"
             }
           ],
-          "createdAt": "2026-10-04T21:12:36Z"
+          "createdAt": "2026-10-04T21:12:36Z",
+          "flagged": false
         }
       ]
     }

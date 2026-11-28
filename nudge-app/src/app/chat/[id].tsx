@@ -1,4 +1,4 @@
-import type { GetThreadResponse, Message } from "@api";
+import type { FlagReason, GetThreadResponse, Message } from "@api";
 import type { LegendListRef } from "@legendapp/list/react-native";
 import { KeyboardAwareLegendList, useKeyboardChatComposerInset, useKeyboardScrollToEnd } from "@legendapp/list/keyboard";
 import { useQueryClient } from "@tanstack/react-query";
@@ -16,6 +16,7 @@ import { NudgeMark } from "@/components/brand/nudge-avatar";
 import { AttachSheet, type AttachChoice } from "@/components/chat/attach-sheet";
 import { ClassSwitcher } from "@/components/chat/class-switcher";
 import { Composer, ComposerBackdrop, type PendingAttachment } from "@/components/chat/composer";
+import { FlagSheet } from "@/components/chat/flag-sheet";
 import { NudgeReply, SentMessage } from "@/components/chat/messages";
 import { Thinking } from "@/components/chat/thinking";
 import { Badge } from "@/components/ui/list";
@@ -35,7 +36,7 @@ type Item =
 /** The message shown right away while the real one is sent. */
 function draftMessage(threadId: string, role: Message["role"], content: string): Message {
   const now = new Date();
-  return { id: `local-${now.getTime()}`, threadId, role, content, attachment: null, citations: [], createdAt: now.toISOString() };
+  return { id: `local-${now.getTime()}`, threadId, role, content, attachment: null, citations: [], createdAt: now.toISOString(), flagged: false };
 }
 
 const SUGGESTIONS = [
@@ -68,6 +69,8 @@ export default function Chat() {
   const [sending, setSending] = useState<{ message: Message; localUri?: string } | null>(null);
   const [revealId, setRevealId] = useState<string | null>(null);
   const [anchorIndex, setAnchorIndex] = useState<number | undefined>(undefined);
+  const [retryingId, setRetryingId] = useState<string | null>(null);
+  const [flagId, setFlagId] = useState<string | null>(null); // the reply being reported
 
   const listRef = useRef<LegendListRef>(null);
   const composerRef = useRef<ComponentRef<typeof View>>(null);
@@ -111,7 +114,7 @@ export default function Chat() {
 
   async function send(content = text) {
     const question = content.trim();
-    if ((!question && !attachment) || sending || !user) return;
+    if ((!question && !attachment) || sending || retryingId || !user) return;
     const outgoing = attachment;
     const optimistic = draftMessage(threadId ?? draftKey, user.role, question);
     setText("");
@@ -148,6 +151,55 @@ export default function Chat() {
     }
   }
 
+  /** Ask again for the latest reply. A reported reply stays, and the new one is added after it. */
+  async function retry(message: Message) {
+    if (!threadId || retryingId || sending) return;
+    haptics.press();
+    setRetryingId(message.id);
+    try {
+      const { reply, replaced } = await api.retryReply(threadId, message.id);
+      client.setQueryData<GetThreadResponse>(keys.thread(threadId), (old) =>
+        old
+          ? {
+              ...old,
+              messages: replaced ? old.messages.map((m) => (m.id === message.id ? reply : m)) : [...old.messages, reply],
+            }
+          : old,
+      );
+      setRevealId(null);
+      requestAnimationFrame(() => setRevealId(reply.id));
+      client.invalidateQueries({ queryKey: keys.threads });
+    } catch (error) {
+      haptics.error();
+      toast.show({
+        variant: "danger",
+        label: error instanceof ApiError && error.code === "nudge_busy" ? "Nudge is busy" : "Couldn't retry",
+        description: error instanceof ApiError ? error.message : "Try again in a moment.",
+      });
+    } finally {
+      setRetryingId(null);
+    }
+  }
+
+  async function report(reason: FlagReason, note: string) {
+    if (!flagId || !threadId) return;
+    try {
+      const { officeHours } = await api.flagMessage(flagId, reason, note || undefined);
+      haptics.success();
+      client.setQueryData<GetThreadResponse>(keys.thread(threadId), (old) =>
+        old ? { ...old, messages: old.messages.map((m) => (m.id === flagId ? { ...m, flagged: true } : m)) } : old,
+      );
+      toast.show({
+        label: "Thanks, your teacher will take a look",
+        description: officeHours ? `You can also bring it to office hours: ${officeHours}` : undefined,
+      });
+    } catch (error) {
+      haptics.error();
+      toast.show({ variant: "danger", label: "Couldn't send the report", description: error instanceof ApiError ? error.message : undefined });
+      throw error;
+    }
+  }
+
   async function choose(choice: AttachChoice) {
     if (choice === "canvas") return; // course materials only, never offered in chat
     if (choice === "camera") {
@@ -167,6 +219,8 @@ export default function Chat() {
 
   const thread = data?.thread ?? (threadId ? undefined : { title: chat.title, courseCode: chat.courseCode });
   const empty = !isLoading && items.length === 0;
+  const lastMessage = data?.messages.at(-1);
+  const latestReplyId = !sending && lastMessage?.role === "nudge" ? lastMessage.id : null;
 
   return (
     <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
@@ -235,7 +289,14 @@ export default function Chat() {
             item.kind === "thinking" ? (
               <Thinking withPhoto={item.withPhoto} />
             ) : item.message.role === "nudge" ? (
-              <NudgeReply message={item.message} reveal={item.message.id === revealId} viewerRole={user?.role ?? "student"} />
+              <NudgeReply
+                message={item.message}
+                reveal={item.message.id === revealId}
+                viewerRole={user?.role ?? "student"}
+                onRetry={item.message.id === latestReplyId ? () => retry(item.message) : undefined}
+                retrying={retryingId === item.message.id}
+                onFlag={user?.role === "student" ? () => setFlagId(item.message.id) : undefined}
+              />
             ) : (
               <SentMessage message={item.message} localUri={item.localUri} pending={item.pending} />
             )
@@ -265,12 +326,13 @@ export default function Chat() {
             onPlus={() => setSheetOpen(true)}
             attachment={attachment}
             onRemoveAttachment={() => setAttachment(null)}
-            busy={!!sending}
+            busy={!!sending || !!retryingId}
           />
         </View>
       </KeyboardStickyView>
 
       <AttachSheet isOpen={sheetOpen} onOpenChange={setSheetOpen} onChoose={choose} />
+      <FlagSheet isOpen={flagId !== null} onClose={() => setFlagId(null)} onSubmit={report} />
     </View>
   );
 }

@@ -18,6 +18,8 @@ import type {
   CreateThreadRequest,
   CreateThreadResponse,
   GetCanvasCoursesResponse,
+  FlagMessageResponse,
+  FlagReason,
   GetMaterialLinkResponse,
   GetStudentCourseResponse,
   GetStudentCoursesResponse,
@@ -32,6 +34,7 @@ import type {
   LoginResponse,
   MaterialKind,
   RetryMaterialResponse,
+  RetryReplyResponse,
   Role,
   SendMessageResponse,
   StudentNotifications,
@@ -138,6 +141,8 @@ export const api = {
     }
     return request<SendMessageResponse>("POST", `/threads/${threadId}/messages`, { form });
   },
+  retryReply: (threadId: string, messageId: string) =>
+    request<RetryReplyResponse>("POST", `/threads/${threadId}/messages/${messageId}/retry`),
 
   // ---- students ----
   studentMe: () => request<GetStudentMeResponse>("GET", "/student/me"),
@@ -147,6 +152,10 @@ export const api = {
   studentCourse: (id: string) => request<GetStudentCourseResponse>("GET", `/student/courses/${id}`),
   joinCourse: (joinCode: string) =>
     request<JoinCourseResponse>("POST", "/student/courses/join", { json: { joinCode } }),
+  flagMessage: (messageId: string, reason: FlagReason, note?: string) =>
+    request<FlagMessageResponse>("POST", `/student/messages/${messageId}/flag`, {
+      json: note ? { reason, note } : { reason },
+    }),
   materialLink: (materialId: string, page?: number | null) =>
     request<GetMaterialLinkResponse>(
       "GET",

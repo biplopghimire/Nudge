@@ -22,6 +22,22 @@ beforeEach(() => {
 });
 
 describe("api requests", () => {
+  it("retries a reply and reports one", async () => {
+    respond(200, { reply: { id: "r2" }, replaced: true });
+    await api.retryReply("t1", "r1");
+    expect(lastCall().url).toBe(`${API_URL}/threads/t1/messages/r1/retry`);
+    expect(lastCall().init.method).toBe("POST");
+
+    respond(201, { flag: {}, officeHours: null });
+    await api.flagMessage("r1", "wrong answer");
+    expect(lastCall().url).toBe(`${API_URL}/student/messages/r1/flag`);
+    expect(lastCall().init.body).toBe(JSON.stringify({ reason: "wrong answer" }));
+
+    respond(201, { flag: {}, officeHours: null });
+    await api.flagMessage("r1", "other", "Lecture used a different u");
+    expect(lastCall().init.body).toBe(JSON.stringify({ reason: "other", note: "Lecture used a different u" }));
+  });
+
   it("sends JSON to the API with no token when signed out", async () => {
     respond(200, { token: "t", user: {} });
     await api.login("a@b.edu", "pw");

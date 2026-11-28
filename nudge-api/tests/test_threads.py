@@ -157,3 +157,45 @@ def test_teacher_questions_are_not_in_dashboard_counts(client, prof_h):
     send(client, prof_h, PROF_H_THREAD, "Another question")
     after = client.get(f"/teacher/courses/{C272}/dashboard", headers=prof_h).json()["stats"]
     assert after == before
+
+
+# ---- retry ----
+
+LATEST_REPLY = "f0000000-0000-4000-8000-000000000004"
+
+
+def retry(client, headers, thread_id=PROBLEM_3, message_id=LATEST_REPLY):
+    return client.post(f"/threads/{thread_id}/messages/{message_id}/retry", headers=headers)
+
+
+def test_retry_replaces_the_latest_reply(client, sam):
+    response = retry(client, sam)
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["replaced"] is True
+    assert body["reply"]["id"] == LATEST_REPLY
+    messages = client.get(f"/threads/{PROBLEM_3}", headers=sam).json()["messages"]
+    assert messages[-1]["id"] == LATEST_REPLY
+    assert messages[-1]["content"] == body["reply"]["content"]
+    assert len([m for m in messages if m["role"] == "nudge"]) == 2
+
+
+def test_retry_keeps_a_reported_reply_and_adds_a_new_one(client, sam):
+    client.post(f"/student/messages/{LATEST_REPLY}/flag", headers=sam, json={"reason": "wrong answer"})
+    body = retry(client, sam).json()
+    assert body["replaced"] is False
+    assert body["reply"]["id"] != LATEST_REPLY
+    assert body["reply"]["flagged"] is False
+    messages = client.get(f"/threads/{PROBLEM_3}", headers=sam).json()["messages"]
+    assert [m["id"] for m in messages[-2:]] == [LATEST_REPLY, body["reply"]["id"]]
+    assert messages[-2]["flagged"] is True
+
+
+def test_only_the_latest_reply_can_be_retried(client, sam):
+    response = retry(client, sam, message_id="f0000000-0000-4000-8000-000000000002")
+    assert response.status_code == 409
+    assert response.json()["error"] == "not_latest_reply"
+
+
+def test_cannot_retry_someone_elses_chat(client, alex):
+    assert retry(client, alex).status_code == 404
