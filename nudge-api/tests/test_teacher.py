@@ -1,5 +1,7 @@
 import pytest
 
+from app.services.common import normalize_course_code
+
 C272 = "c0000000-0272-4000-8000-000000000001"
 C213 = "c0000000-0213-4000-8000-00000000000a"  # Prof. K's
 C272_S26 = "c0000000-0272-4000-8000-000000000a26"
@@ -25,6 +27,33 @@ def test_create_course_and_student_joins(client, prof_h, alex):
     client.post("/student/courses/join", headers=alex, json={"joinCode": course["joinCode"]})
     detail = client.get(f"/teacher/courses/{course['id']}", headers=prof_h).json()
     assert detail["course"]["studentCount"] == 1
+
+
+@pytest.mark.parametrize("raw", ["67-272", "67272", "67 - 272", " 67 272 ", "67.272", "67_272"])
+def test_normalize_course_code_accepts_cmu_codes(raw):
+    assert normalize_course_code(raw) == "67-272"
+
+
+@pytest.mark.parametrize("raw", ["", "67", "6727", "672722", "CS 101", "67-27a", "672-72"])
+def test_normalize_course_code_rejects_other_formats(raw):
+    with pytest.raises(ValueError):
+        normalize_course_code(raw)
+
+
+def test_create_course_normalizes_code(client, prof_h):
+    response = client.post(
+        "/teacher/courses", headers=prof_h, json={"code": "67 443", "section": "A", "semester": "Fall 2026"}
+    )
+    assert response.status_code == 201
+    assert response.json()["course"]["code"] == "67-443"
+
+
+def test_create_course_bad_code(client, prof_h):
+    response = client.post(
+        "/teacher/courses", headers=prof_h, json={"code": "CS 101", "section": "A", "semester": "Fall 2026"}
+    )
+    assert response.status_code == 400
+    assert response.json()["error"] == "invalid_course_code"
 
 
 def test_create_course_bad_semester(client, prof_h):
