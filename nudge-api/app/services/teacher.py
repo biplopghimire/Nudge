@@ -27,6 +27,7 @@ from app.schemas.teacher import (
     TeacherUserOut,
     TrendingTopicOut,
 )
+from app.services.canvas_items import label_upload
 from app.services.common import new_id, semester_sort_key, semester_start, utc_now
 from app.services.views import Views
 
@@ -202,6 +203,7 @@ class TeacherService:
         if len(data) > MAX_UPLOAD_BYTES:
             raise bad_request("file_too_large", "Files can be up to 50 MB.")
 
+        kind, restricted, help_level = label_upload(filename, content_type, kind, restricted)
         material_id = new_id()
         folder = "restricted" if restricted else "materials"
         path = f"courses/{course.id}/{folder}/{material_id}/{filename}"
@@ -217,6 +219,7 @@ class TeacherService:
                 restricted=restricted,
                 status="processing",
                 uploaded_at=utc_now(),
+                help_level=help_level,
             )
         )
         self.repo.start_processing(material.id)

@@ -1,0 +1,185 @@
+import type { HelpLevel, Material } from "@api";
+import { Image } from "expo-image";
+import * as WebBrowser from "expo-web-browser";
+import { BottomSheet, Spinner } from "heroui-native";
+import { Text, useWindowDimensions, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { TONE } from "@/components/course/canvas-items";
+import { timeLeft } from "@/components/course/material-row";
+import { Icon } from "@/components/ui/icon";
+import { Tappable } from "@/components/ui/tappable";
+import { API_URL } from "@/lib/config";
+import { fileSize } from "@/lib/format";
+import { haptics } from "@/lib/haptics";
+import { HELP_LEVEL, HELP_LEVELS, nudgeHelps } from "@/lib/help-levels";
+import { materialName } from "@/lib/material-folders";
+import { KIND_ICON, KIND_LABEL } from "@/lib/materials";
+
+export async function openMaterial(material: Material) {
+  if (!material.filePath) return;
+  haptics.tap();
+  await WebBrowser.openBrowserAsync(`${API_URL}${material.filePath}`, {
+    presentationStyle: WebBrowser.WebBrowserPresentationStyle.PAGE_SHEET,
+  });
+}
+
+/**
+ * Tap a file in a folder to see this: a big look at its first page (tap to open the whole
+ * file), what it is, and how Nudge helps with it as a row of chips. Only the chosen one
+ * explains itself, in one line.
+ */
+export function MaterialSheet({
+  material,
+  onClose,
+  onChangeLevel,
+  onRetry,
+  retrying = false,
+}: {
+  material: Material | null;
+  onClose: () => void;
+  onChangeLevel: (level: HelpLevel) => void;
+  onRetry: () => void;
+  retrying?: boolean;
+}) {
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const inner = width - 24 - 40;
+  const level = material ? HELP_LEVEL[material.helpLevel] : null;
+  return (
+    <BottomSheet isOpen={!!material} onOpenChange={(open) => !open && onClose()}>
+      <BottomSheet.Portal>
+        <BottomSheet.Overlay />
+        <BottomSheet.Content
+          detached
+          bottomInset={insets.bottom + 10}
+          className="mx-3"
+          backgroundClassName="rounded-[30px]"
+        >
+          {material && level ? (
+            <View className="gap-5 px-1 pb-1">
+              <Tappable
+                onPress={() => openMaterial(material)}
+                disabled={!material.filePath}
+                haptic="none"
+                scale={0.98}
+                className="overflow-hidden rounded-2xl border border-separator bg-white"
+                accessibilityRole="imagebutton"
+                accessibilityLabel={`Open ${material.title}`}
+              >
+                {material.thumbnailPath ? (
+                  <Image
+                    source={{
+                      uri: `${API_URL}${material.thumbnailPath}`,
+                      cacheKey: `material-${material.id}`,
+                    }}
+                    style={{ width: inner, height: Math.round(inner * 0.56) }}
+                    contentFit="cover"
+                    contentPosition="top"
+                    transition={150}
+                    cachePolicy="memory-disk"
+                    accessibilityIgnoresInvertColors
+                  />
+                ) : (
+                  <View
+                    style={{ width: inner, height: Math.round(inner * 0.4) }}
+                    className="items-center justify-center"
+                  >
+                    <Icon name={KIND_ICON[material.kind]} size={28} color="muted" />
+                  </View>
+                )}
+                {material.filePath ? (
+                  <View
+                    pointerEvents="none"
+                    className="absolute bottom-2.5 right-2.5 flex-row items-center gap-1 rounded-full bg-black/60 px-2.5 py-1"
+                  >
+                    <Icon name="search" size={10} color="#fff" />
+                    <Text className="text-[12px] font-semibold text-white">Open</Text>
+                  </View>
+                ) : null}
+              </Tappable>
+
+              <View className="gap-0.5">
+                <Text
+                  className="text-[18px] font-semibold leading-[23px] text-foreground"
+                  numberOfLines={2}
+                >
+                  {materialName(material.title)}
+                </Text>
+                <Text className="text-[13px] text-muted" numberOfLines={1}>
+                  {[KIND_LABEL[material.kind], fileSize(material.sizeBytes)].join(" · ")}
+                </Text>
+              </View>
+
+              {material.status === "processing" ? (
+                <View className="flex-row items-center gap-2 rounded-2xl bg-surface-secondary px-4 py-3">
+                  <Spinner size="sm" />
+                  <Text className="flex-1 text-[14px] text-muted" numberOfLines={1}>
+                    {[material.stage ?? "Nudge is reading it", timeLeft(material.etaSeconds)]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </Text>
+                </View>
+              ) : material.status === "failed" ? (
+                <View className="gap-2 rounded-2xl bg-blush px-4 py-3">
+                  <Text className="text-[14px] text-blush-foreground">
+                    {material.error ?? "Nudge couldn't read this file."}
+                  </Text>
+                  <Tappable
+                    onPress={onRetry}
+                    disabled={retrying}
+                    haptic="press"
+                    className="flex-row items-center gap-1.5 self-start"
+                    accessibilityRole="button"
+                  >
+                    {retrying ? (
+                      <Spinner size="sm" />
+                    ) : (
+                      <Icon name="retry" size={12} color="accent" />
+                    )}
+                    <Text className="text-[14px] font-semibold text-accent">Try again</Text>
+                  </Tappable>
+                </View>
+              ) : null}
+
+              <View className="gap-2.5">
+                <Text className="text-[13px] font-medium text-muted">How Nudge helps</Text>
+                <View className="flex-row flex-wrap gap-2">
+                  {HELP_LEVELS.map((option) => {
+                    const selected = option.level === material.helpLevel;
+                    const tone = TONE[option.level];
+                    return (
+                      <Tappable
+                        key={option.level}
+                        onPress={() => {
+                          if (selected) return;
+                          haptics.tap();
+                          onChangeLevel(option.level);
+                        }}
+                        haptic="none"
+                        scale={0.95}
+                        className={`rounded-full px-3 py-1.5 ${selected ? tone.bg : "bg-surface-secondary"}`}
+                        accessibilityRole="radio"
+                        accessibilityState={{ selected }}
+                        accessibilityLabel={option.title}
+                      >
+                        <Text
+                          className={`text-[14px] font-semibold ${selected ? tone.text : "text-foreground"}`}
+                        >
+                          {option.title}
+                        </Text>
+                      </Tappable>
+                    );
+                  })}
+                </View>
+                <Text className="text-[13px] text-muted" numberOfLines={2}>
+                  {nudgeHelps(material.helpLevel)}
+                </Text>
+              </View>
+            </View>
+          ) : null}
+        </BottomSheet.Content>
+      </BottomSheet.Portal>
+    </BottomSheet>
+  );
+}

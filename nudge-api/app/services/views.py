@@ -9,6 +9,7 @@ from zoneinfo import ZoneInfo
 
 from app.config import Settings
 from app.domain import Assignment, Course, Flag, Material, Message, Thread
+from app.integrations.secrets import SecretBox
 from app.integrations.storage import StorageClient
 from app.repositories.base import Repository
 from app.schemas.common import (
@@ -26,13 +27,15 @@ from app.schemas.common import (
 )
 from app.services.common import utc_now
 from app.services.help_levels import level_of
+from app.services.material_files import THUMBNAIL_TYPES, content_type_of, sign
 
 
 class Views:
-    def __init__(self, repo: Repository, storage: StorageClient, settings: Settings):
+    def __init__(self, repo: Repository, storage: StorageClient, settings: Settings, secrets: SecretBox | None = None):
         self.repo = repo
         self.storage = storage
         self.settings = settings
+        self.secrets = secrets
 
     def _teacher_name(self, course: Course) -> str:
         teacher = self.repo.get_user(course.teacher_id)
@@ -96,7 +99,19 @@ class Views:
             stage=material.stage if material.status == "processing" else None,
             eta_seconds=self._eta(material),
             error=material.error if material.status == "failed" else None,
+            **self._links(material),
         )
+
+    def _links(self, material: Material) -> dict:
+        """Signed links to the file's first page and the whole file (they expire in a few hours)."""
+        if not self.secrets:
+            return {}
+        token = sign(self.secrets, material.id)
+        pictured = content_type_of(material.storage_path) in THUMBNAIL_TYPES
+        return {
+            "thumbnail_path": f"/materials/thumbnails/{token}" if pictured else None,
+            "file_path": f"/materials/files/{token}",
+        }
 
     @staticmethod
     def _eta(material: Material) -> int | None:

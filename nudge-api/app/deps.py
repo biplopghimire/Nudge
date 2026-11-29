@@ -23,6 +23,7 @@ from app.services.auth import AuthService
 from app.services.canvas import CanvasService
 from app.services.chat import ChatService
 from app.services.ingestion import IngestionService
+from app.services.material_files import MaterialFiles
 from app.services.student import StudentService
 from app.services.teacher import TeacherService
 from app.services.threads import ThreadService
@@ -95,7 +96,7 @@ class Container:
 
     @property
     def views(self) -> Views:
-        return Views(self.repo, self.storage, self.settings)
+        return Views(self.repo, self.storage, self.settings, self.secrets)
 
     @property
     def auth(self) -> AuthService:
@@ -117,6 +118,10 @@ class Container:
     def ingestion(self) -> IngestionService:
         delay = self.settings.mock_processing_seconds if self.settings.ai == "mock" else 0.0
         return IngestionService(self.repo, self.ai, self.storage, mock_delay_seconds=delay)
+
+    @property
+    def material_files(self) -> MaterialFiles:
+        return MaterialFiles(self.repo, self.storage, self.secrets)
 
     @property
     def canvas_import(self) -> CanvasService:
@@ -147,6 +152,10 @@ def get_teacher_service(container: Container = Depends(get_container)) -> Teache
 
 def get_ingestion_service(container: Container = Depends(get_container)) -> IngestionService:
     return container.ingestion
+
+
+def get_material_files(container: Container = Depends(get_container)) -> MaterialFiles:
+    return container.material_files
 
 
 def get_canvas_service(container: Container = Depends(get_container)) -> CanvasService:

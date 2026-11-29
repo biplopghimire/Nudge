@@ -43,7 +43,12 @@ TAG_LEVEL: dict[str, HelpLevel] = {
 _SOLUTION = re.compile(r"solution|answer[\s_-]*key|rubric|\bkey\b|\banswers\b", re.IGNORECASE)
 _TAG_RULES: list[tuple[re.Pattern, Tag]] = [
     (re.compile(r"syllabus|course (info|policies|schedule)|office hours|\bpolicies\b|\bschedule\b", re.I), "syllabus"),
-    (re.compile(r"\bquiz|\bexam\b|\bexams\b|midterm|\bfinal\b|\btest\s*\d", re.I), "quiz"),
+    # "Final" and "Midterm" are exams unless they name something else: a final project, a midterm report
+    (re.compile(
+        r"\bquiz|\bexam\b|\bexams\b|\btest\s*\d"
+        r"|\b(midterm|final)s?\b(?![\s_-]*(project|report|paper|presentation|draft|version|demo|submission|review\s+session))",
+        re.I,
+    ), "quiz"),
     (re.compile(r"in[\s-]?class|activity|activities|worksheet|recitation|exercise|\bdrill", re.I), "activity"),
     (re.compile(r"homework|\bhw\s*\d|problem[\s_-]*set|\bps\s*\d|\blab\b|\blabs\b|assignment|project|phase\s*\d|sprint",
                 re.I), "homework"),
@@ -61,6 +66,29 @@ def guess_tag(name: str, folder: str | None = None, *, is_image: bool = False, d
             if pattern.search(text):
                 return tag
     return "photo" if is_image else default
+
+
+def label_upload(
+    filename: str, content_type: str, kind: MaterialKind, restricted: bool
+) -> tuple[MaterialKind, bool, HelpLevel | None]:
+    """A file a teacher uploads from their phone, labeled with the same rules as a Canvas import.
+
+    The phone guesses first; this only ever makes the guess more specific or stricter, never
+    looser: a quiz or exam is never "full help", and an answer key is always hidden.
+    Returns (kind, restricted, help level or None to follow from the kind).
+    """
+    tag = guess_tag(filename, is_image=content_type.startswith("image/"), default="other")
+    if tag == "solution":
+        return kind, True, None
+    if restricted:
+        return kind, True, None
+    if tag == "quiz":
+        return kind, False, "assessment"
+    if tag == "activity" and kind in ("notes", "other", "photo"):
+        return "homework", False, None
+    if kind in ("notes", "other") and tag in ("syllabus", "slides", "homework"):
+        return TAG_KIND[tag], False, None
+    return kind, False, None
 
 
 def assignment_tag(assignment: CanvasAssignment) -> Tag:

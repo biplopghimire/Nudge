@@ -69,6 +69,10 @@ class MaterialOut(CamelModel):
     stage: str | None = None  # "Reading page 16 of 40"
     eta_seconds: int | None = None  # rough time left while processing
     error: str | None = None  # why it failed, when status is "failed"
+    # Links that open without logging in, for a few hours: the first page as a JPEG
+    # (PDFs and photos only) and the whole file.
+    thumbnail_path: str | None = None
+    file_path: str | None = None
 
 
 class ChatThreadOut(CamelModel):

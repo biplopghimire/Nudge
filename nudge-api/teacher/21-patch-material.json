@@ -32,7 +32,9 @@
         "stage": "Waiting to start",
         "etaSeconds": null,
         "error": null,
-        "helpLevel": "learning"
+        "helpLevel": "learning",
+        "thumbnailPath": "/materials/thumbnails/gAAAAABm-example-signed-token",
+        "filePath": "/materials/files/gAAAAABm-example-signed-token"
       }
     }
   }

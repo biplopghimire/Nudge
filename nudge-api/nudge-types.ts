@@ -100,6 +100,9 @@ export interface Material {
   stage: string | null; // while processing, e.g. "Reading page 16 of 40"
   etaSeconds: number | null; // rough time left while processing
   error: string | null; // why it failed, when status is "failed"
+  // Signed links that open without logging in, for a few hours. Prefix with the API URL.
+  thumbnailPath: string | null; // a JPEG of the first page (PDFs and photos only)
+  filePath: string | null; // the whole file
 }
 
 export interface MaterialLink {

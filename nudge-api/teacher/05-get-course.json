@@ -48,7 +48,9 @@
           "stage": null,
           "etaSeconds": null,
           "error": null,
-          "helpLevel": "learning"
+          "helpLevel": "learning",
+          "thumbnailPath": "/materials/thumbnails/gAAAAABm-example-signed-token",
+          "filePath": "/materials/files/gAAAAABm-example-signed-token"
         },
         {
           "id": "d0000000-0004-4000-8000-000000000002",
@@ -62,7 +64,9 @@
           "stage": null,
           "etaSeconds": null,
           "error": null,
-          "helpLevel": "practice"
+          "helpLevel": "practice",
+          "thumbnailPath": "/materials/thumbnails/gAAAAABm-example-signed-token",
+          "filePath": "/materials/files/gAAAAABm-example-signed-token"
         },
         {
           "id": "d0000000-0001-4000-8000-000000000003",
@@ -76,7 +80,9 @@
           "stage": null,
           "etaSeconds": null,
           "error": null,
-          "helpLevel": "info"
+          "helpLevel": "info",
+          "thumbnailPath": "/materials/thumbnails/gAAAAABm-example-signed-token",
+          "filePath": "/materials/files/gAAAAABm-example-signed-token"
         },
         {
           "id": "d0000000-0004-4000-8000-000000000004",
@@ -90,7 +96,9 @@
           "stage": null,
           "etaSeconds": null,
           "error": null,
-          "helpLevel": "solution"
+          "helpLevel": "solution",
+          "thumbnailPath": "/materials/thumbnails/gAAAAABm-example-signed-token",
+          "filePath": "/materials/files/gAAAAABm-example-signed-token"
         }
       ]
     }
