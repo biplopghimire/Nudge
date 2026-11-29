@@ -8,7 +8,7 @@ from datetime import timedelta
 from zoneinfo import ZoneInfo
 
 from app.config import Settings
-from app.domain import Assignment, Course, Flag, Material, Message, Thread
+from app.domain import Assignment, Citation, Course, Flag, Material, Message, Thread
 from app.integrations.secrets import SecretBox
 from app.integrations.storage import StorageClient
 from app.repositories.base import Repository
@@ -102,6 +102,18 @@ class Views:
             **self._links(material),
         )
 
+    def _citation(self, citation: Citation) -> CitationOut:
+        """A source under a reply: its kind and a picture of the cited page. Answer keys get neither."""
+        material = self.repo.get_material(citation.material_id)
+        out = CitationOut(material_id=citation.material_id, title=citation.title, page=citation.page)
+        if not material or material.restricted:
+            return out
+        out.kind = material.kind
+        out.help_level = level_of(material)
+        if self.secrets and content_type_of(material.storage_path) in THUMBNAIL_TYPES:
+            out.thumbnail_path = f"/materials/thumbnails/{sign(self.secrets, material.id, citation.page)}"
+        return out
+
     def _links(self, material: Material) -> dict:
         """Signed links to the file's first page and the whole file (they expire in a few hours)."""
         if not self.secrets:
@@ -148,10 +160,7 @@ class Views:
             role=message.role,
             content=message.content,
             attachment=attachment,
-            citations=[
-                CitationOut(material_id=c.material_id, title=c.title, page=c.page)
-                for c in message.citations
-            ],
+            citations=[self._citation(c) for c in message.citations],
             created_at=message.created_at,
         )
 

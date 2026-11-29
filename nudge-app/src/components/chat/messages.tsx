@@ -1,20 +1,19 @@
-import type { Citation, Message, Role } from "@api";
+import type { Message, Role } from "@api";
 import * as Clipboard from "expo-clipboard";
 import { Image } from "expo-image";
-import * as WebBrowser from "expo-web-browser";
 import { Spinner, useToast } from "heroui-native";
 import { useEffect, useState } from "react";
 import { Text, View } from "react-native";
-import Animated, { FadeIn, FadeInDown, FadeInUp } from "react-native-reanimated";
+import Animated, { FadeIn, FadeInUp } from "react-native-reanimated";
 
 import { NudgeAvatar } from "@/components/brand/nudge-avatar";
 import { Icon } from "@/components/ui/icon";
 import { Tappable } from "@/components/ui/tappable";
-import { api, ApiError } from "@/lib/api";
 import { haptics } from "@/lib/haptics";
 import { springs } from "@/lib/motion";
 
 import { ReplyText } from "./reply-text";
+import { Sources } from "./sources";
 
 const SOURCE_LABEL = { camera: "Photo · sent from camera", library: "Photo · from your library", files: "File" };
 
@@ -63,7 +62,7 @@ export function SentMessage({ message, localUri, pending }: { message: Message; 
   );
 }
 
-/** Nudge's reply: avatar, text that reveals word by word, then citation chips. */
+/** Nudge's reply: avatar, text that reveals word by word, then the course files it used. */
 export function NudgeReply({ message, reveal, viewerRole }: { message: Message; reveal: boolean; viewerRole: Role }) {
   const shown = useReveal(message.content, reveal);
   const done = shown.length >= message.content.length;
@@ -78,13 +77,7 @@ export function NudgeReply({ message, reveal, viewerRole }: { message: Message; 
         <ReplyText text={shown} />
         {done ? (
           <>
-            {message.citations.length > 0 ? (
-              <View className="mt-3 flex-row flex-wrap gap-2">
-                {message.citations.map((citation, index) => (
-                  <CitationChip key={`${citation.materialId}-${citation.page}`} citation={citation} index={index} viewerRole={viewerRole} />
-                ))}
-              </View>
-            ) : null}
+            <Sources citations={message.citations} viewerRole={viewerRole} />
             <Animated.View entering={FadeIn.delay(180)} className="mt-2.5 flex-row gap-1">
               <Tappable
                 onPress={async () => {
@@ -100,45 +93,6 @@ export function NudgeReply({ message, reveal, viewerRole }: { message: Message; 
           </>
         ) : null}
       </View>
-    </Animated.View>
-  );
-}
-
-function CitationChip({ citation, index, viewerRole }: { citation: Citation; index: number; viewerRole: Role }) {
-  const [opening, setOpening] = useState(false);
-  const { toast } = useToast();
-  const label = citation.page ? `${citation.title} · p.${citation.page}` : citation.title;
-
-  async function open() {
-    if (opening) return;
-    setOpening(true);
-    try {
-      const link =
-        viewerRole === "teacher"
-          ? await api.teacherMaterialLink(citation.materialId, citation.page)
-          : await api.materialLink(citation.materialId, citation.page);
-      await WebBrowser.openBrowserAsync(link.page ? `${link.url}#page=${link.page}` : link.url, {
-        presentationStyle: WebBrowser.WebBrowserPresentationStyle.PAGE_SHEET,
-      });
-    } catch (error) {
-      haptics.error();
-      toast.show({ variant: "danger", label: "Couldn't open the file", description: error instanceof ApiError ? error.message : undefined });
-    } finally {
-      setOpening(false);
-    }
-  }
-
-  return (
-    <Animated.View entering={FadeInDown.delay(index * 70).springify().damping(springs.bouncy.damping)}>
-      <Tappable
-        onPress={open}
-        accessibilityRole="link"
-        accessibilityLabel={`Open ${label}`}
-        className="flex-row items-center gap-1.5 rounded-full bg-blush px-3 py-1.5"
-      >
-        {opening ? <Spinner size="sm" color="blush-foreground" /> : <Icon name="doc" size={12} color="blush-foreground" />}
-        <Text className="text-[13px] font-semibold text-blush-foreground">{label}</Text>
-      </Tappable>
     </Animated.View>
   );
 }

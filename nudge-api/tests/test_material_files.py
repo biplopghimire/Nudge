@@ -74,3 +74,47 @@ def test_many_pictures_at_once_dont_crash():
     with ThreadPoolExecutor(max_workers=8) as pool:
         pictures = list(pool.map(lambda _: render_thumbnail(PDF, "application/pdf"), range(16)))
     assert all(p and p[:2] == b"\xff\xd8" for p in pictures)
+
+
+def test_a_picture_of_any_page(client, prof_h):
+    from app.integrations.thumbnails import render_thumbnail
+
+    first = render_thumbnail(PDF, "application/pdf")
+    second = render_thumbnail(PDF, "application/pdf", page=2)
+    beyond = render_thumbnail(PDF, "application/pdf", page=999)  # past the end: the last page
+    assert first and second and beyond and first != second
+
+
+def test_citations_show_the_cited_page():
+    from app.config import Settings
+    from app.domain import Citation, Material
+    from app.integrations.secrets import SecretBox
+    from app.repositories.memory import InMemoryRepository
+    from app.services.views import Views
+
+    repo = InMemoryRepository()
+    lecture = Material(id="m-lec", course_id=C272, title="Lecture 7.pdf", kind="slides", size_bytes=10,
+                       storage_path=f"courses/{C272}/materials/m-lec/Lecture 7.pdf")
+    key = Material(id="m-key", course_id=C272, title="PS4 Key.pdf", kind="other", size_bytes=10,
+                   storage_path=f"courses/{C272}/restricted/m-key/PS4 Key.pdf", restricted=True)
+    repo.create_material(lecture)
+    repo.create_material(key)
+    views = Views(repo=repo, storage=None, settings=Settings(), secrets=SecretBox("test"))  # type: ignore[arg-type]
+
+    shown = views._citation(Citation(material_id="m-lec", title="Lecture 7", page=12))
+    assert shown.kind == "slides" and shown.thumbnail_path.startswith("/materials/thumbnails/")
+    assert shown.help_level == "learning"
+    hidden = views._citation(Citation(material_id="m-key", title="PS4 Key", page=1))
+    # answer keys are never pictured or described
+    assert hidden.kind is None and hidden.thumbnail_path is None and hidden.help_level is None
+
+
+def test_a_cited_page_has_its_own_picture(client, prof_h):
+    from app.services.material_files import sign
+
+    material = upload(client, prof_h, "Lecture 7.pdf", PDF, "application/pdf")
+    secrets = client.app.state.container.secrets
+    first = client.get(f"/materials/thumbnails/{sign(secrets, material['id'])}")
+    second = client.get(f"/materials/thumbnails/{sign(secrets, material['id'], 2)}")
+    assert first.status_code == second.status_code == 200
+    assert first.content != second.content

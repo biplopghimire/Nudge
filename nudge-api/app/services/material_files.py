@@ -25,8 +25,12 @@ def content_type_of(storage_path: str) -> str:
     return mimetypes.guess_type(storage_path)[0] or "application/pdf"
 
 
-def sign(secrets: SecretBox, material_id: str) -> str:
-    return secrets.encrypt(json.dumps({"mf": material_id}, separators=(",", ":")))
+def sign(secrets: SecretBox, material_id: str, page: int | None = None) -> str:
+    """A link to one file; with `page`, its picture is that page (a cited slide) instead of the first."""
+    ref: dict = {"mf": material_id}
+    if page and page > 1:
+        ref["p"] = page
+    return secrets.encrypt(json.dumps(ref, separators=(",", ":")))
 
 
 class MaterialFiles:
@@ -35,21 +39,25 @@ class MaterialFiles:
         self.storage = storage
         self.secrets = secrets
 
-    def _material(self, token: str):
+    def _open(self, token: str):
         plain = self.secrets.decrypt(token, ttl=LINK_TTL_SECONDS)
         ref = json.loads(plain) if plain else {}
         material = self.repo.get_material(ref.get("mf", "")) if ref.get("mf") else None
         if not material:
             raise not_found("File")
-        return material
+        return material, int(ref.get("p") or 1)
+
+    def _material(self, token: str):
+        return self._open(token)[0]
 
     def thumbnail(self, token: str) -> bytes:
-        """A JPEG of the first page (or the photo), made once and kept in storage."""
-        material = self._material(token)
+        """A JPEG of the first page (or the cited page, or the photo), made once and kept in storage."""
+        material, page = self._open(token)
         content_type = content_type_of(material.storage_path)
         if content_type not in THUMBNAIL_TYPES:
             raise not_found("Picture")
-        path = f"material-thumbnails/{material.id}.jpg"
+        suffix = "" if page == 1 else f"-p{page}"
+        path = f"material-thumbnails/{material.id}{suffix}.jpg"
         try:
             cached = self.storage.download(path)
             if cached:
@@ -60,7 +68,7 @@ class MaterialFiles:
             data = self.storage.download(material.storage_path)
         except Exception:
             raise not_found("File")
-        picture = render_thumbnail(data, content_type)
+        picture = render_thumbnail(data, content_type, page=page)
         if not picture:
             raise not_found("Picture")
         try:

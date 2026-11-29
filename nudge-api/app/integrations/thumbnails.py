@@ -17,8 +17,8 @@ _PDFIUM = threading.Lock()
 WIDTH = 360  # pixels; shown at about 60-120 points wide
 
 
-def render_thumbnail(data: bytes, content_type: str, width: int = WIDTH) -> bytes | None:
-    """A JPEG of the first page or the photo, or None if it can't be drawn."""
+def render_thumbnail(data: bytes, content_type: str, width: int = WIDTH, page: int = 1) -> bytes | None:
+    """A JPEG of a page (the first unless `page` says otherwise) or the photo, or None if it can't be drawn."""
     try:
         from PIL import Image
 
@@ -28,11 +28,11 @@ def render_thumbnail(data: bytes, content_type: str, width: int = WIDTH) -> byte
             with _PDFIUM:
                 pdf = pdfium.PdfDocument(data)
                 try:
-                    page = pdf[0]
+                    sheet = pdf[min(max(page, 1), len(pdf)) - 1]
                     try:
-                        image = page.render(scale=width / max(page.get_width(), 1)).to_pil()
+                        image = sheet.render(scale=width / max(sheet.get_width(), 1)).to_pil()
                     finally:
-                        page.close()
+                        sheet.close()
                 finally:
                     pdf.close()
         elif content_type.startswith("image/"):

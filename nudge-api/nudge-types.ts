@@ -129,6 +129,9 @@ export interface Citation {
   materialId: string;
   title: string; // "Lecture 6"
   page: number;
+  kind: MaterialKind | null; // what the source is ("Slide 4" vs "Page 4"); null for answer keys
+  helpLevel: Exclude<HelpLevel, "solution"> | null; // how Nudge helps with it; tints the source like its folder
+  thumbnailPath: string | null; // a picture of the cited page; signed, opens without logging in for a few hours
 }
 
 export type AttachmentType = 'image' | 'pdf';

@@ -89,6 +89,12 @@ class CitationOut(CamelModel):
     material_id: str
     title: str
     page: int | None = None
+    # What the source is ("slides" reads as "View slide"), and a picture of the cited page
+    # (a signed link that opens without logging in, for a few hours). None for answer keys.
+    kind: Literal["slides", "notes", "homework", "syllabus", "photo", "other"] | None = None
+    # How Nudge helps with the source, so the app can tint it the same way as its folder.
+    help_level: Literal["info", "learning", "practice", "assessment"] | None = None
+    thumbnail_path: str | None = None
 
 
 class AttachmentOut(CamelModel):
