@@ -3,8 +3,8 @@ import * as Clipboard from "expo-clipboard";
 import { router } from "expo-router";
 import { Button, Spinner } from "heroui-native";
 import { useEffect, useRef, useState } from "react";
-import { Text, View } from "react-native";
-import { KeyboardStickyView } from "react-native-keyboard-controller";
+import { ScrollView, Text, View } from "react-native";
+import { useReanimatedKeyboardAnimation } from "react-native-keyboard-controller";
 import Animated, {
   FadeIn,
   FadeInDown,
@@ -72,6 +72,14 @@ export default function Join() {
 
   const shakeStyle = useAnimatedStyle(() => ({ transform: [{ translateX: shake.value }] }));
 
+  // Lift the Join button with padding instead of a transform, so the keyboard really shrinks
+  // the space above it. A transform let the button float over "Paste from clipboard" once an
+  // error message pushed that row down (#9).
+  const keyboard = useReanimatedKeyboardAnimation();
+  const footerStyle = useAnimatedStyle(() => ({
+    paddingBottom: insets.bottom + 12 + Math.max(0, -keyboard.height.value - 12),
+  }));
+
   function submit(value = code) {
     cancelQueued();
     if (value.length === 6 && !join.isPending) {
@@ -122,44 +130,49 @@ export default function Join() {
         <BackButton label="Close" />
       </View>
 
-      <Animated.View entering={FadeIn.duration(250)} className="px-6 pt-8">
-        <NudgeMark size={64} />
-        <Text className="mt-6 text-[30px] font-bold tracking-tight text-foreground">Join a course</Text>
-        <Text className="mt-2 text-[16px] leading-6 text-muted">Enter the 6-character code from your teacher.</Text>
+      <ScrollView
+        className="flex-1"
+        contentContainerStyle={{ paddingBottom: 16 }}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        <Animated.View entering={FadeIn.duration(250)} className="px-6 pt-8">
+          <NudgeMark size={64} />
+          <Text className="mt-6 text-[30px] font-bold tracking-tight text-foreground">Join a course</Text>
+          <Text className="mt-2 text-[16px] leading-6 text-muted">Enter the 6-character code from your teacher.</Text>
 
-        <Animated.View style={shakeStyle} className="mt-8">
-          <CodeInput
-            ref={input}
-            value={code}
-            onChange={(value) => {
-              cancelQueued();
-              setCode(value);
-              setError(null);
-            }}
-            onComplete={submitAfterPause}
-            invalid={!!error}
-          />
+          <Animated.View style={shakeStyle} className="mt-8">
+            <CodeInput
+              ref={input}
+              value={code}
+              onChange={(value) => {
+                cancelQueued();
+                setCode(value);
+                setError(null);
+              }}
+              onComplete={submitAfterPause}
+              invalid={!!error}
+            />
+          </Animated.View>
+
+          {error ? (
+            <Animated.Text entering={FadeInDown} className="mt-3 text-[14px] font-medium text-danger">
+              {error}
+            </Animated.Text>
+          ) : null}
+
+          <Tappable onPress={paste} className="mt-5 flex-row items-center gap-2 self-start" accessibilityRole="button">
+            <Icon name="clipboard" size={15} color="accent" />
+            <Text className="text-[15px] font-semibold text-accent">Paste from clipboard</Text>
+          </Tappable>
         </Animated.View>
+      </ScrollView>
 
-        {error ? (
-          <Animated.Text entering={FadeInDown} className="mt-3 text-[14px] font-medium text-danger">
-            {error}
-          </Animated.Text>
-        ) : null}
-
-        <Tappable onPress={paste} className="mt-5 flex-row items-center gap-2 self-start" accessibilityRole="button">
-          <Icon name="clipboard" size={15} color="accent" />
-          <Text className="text-[15px] font-semibold text-accent">Paste from clipboard</Text>
-        </Tappable>
+      <Animated.View className="px-6 pt-3" style={footerStyle}>
+        <Button size="lg" className="rounded-full" onPress={() => submit()} isDisabled={code.length < 6 || sending}>
+          {sending ? <Spinner color="accent-foreground" /> : <Button.Label>Join</Button.Label>}
+        </Button>
       </Animated.View>
-
-      <KeyboardStickyView offset={{ opened: 12 }} style={{ marginTop: "auto" }}>
-        <View className="px-6" style={{ paddingBottom: insets.bottom + 12 }}>
-          <Button size="lg" className="rounded-full" onPress={() => submit()} isDisabled={code.length < 6 || sending}>
-            {sending ? <Spinner color="accent-foreground" /> : <Button.Label>Join</Button.Label>}
-          </Button>
-        </View>
-      </KeyboardStickyView>
     </Animated.View>
   );
 }
