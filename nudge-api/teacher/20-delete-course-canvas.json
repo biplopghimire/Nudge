@@ -1,0 +1,23 @@
+{
+  "method": "DELETE",
+  "path": "/teacher/courses/{courseId}/canvas",
+  "description": "Unlink the course from Canvas and stop syncing. Everything already imported stays.",
+  "usedOn": [
+    "Teacher · Course options (Canvas)"
+  ],
+  "types": {
+    "request": null,
+    "response": "CanvasLinkResponse"
+  },
+  "request": {
+    "params": {
+      "courseId": "c0000000-0272-4000-8000-000000000001"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "link": null
+    }
+  }
+}

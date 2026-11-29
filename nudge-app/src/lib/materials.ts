@@ -37,7 +37,19 @@ export const KIND_ICON: Record<MaterialKind, IconName> = {
   other: "file",
 };
 
-/** The "Add files" menu for course materials. */
+export const CANVAS_SOURCE: AttachOption = {
+  choice: "canvas",
+  icon: "link",
+  title: "Canvas",
+  detail: "Files, syllabus and deadlines",
+};
+
+/** The "Add files" menu for course materials. Pass a badge for Canvas, e.g. "Linked". */
+export function materialSources(canvasBadge?: string): AttachOption[] {
+  return [{ ...CANVAS_SOURCE, badge: canvasBadge }, ...MATERIAL_SOURCES];
+}
+
+/** Files from this device. */
 export const MATERIAL_SOURCES: AttachOption[] = [
   { choice: "library", icon: "photo", title: "Photo library", detail: "Handouts, whiteboards, worked examples" },
   { choice: "camera", icon: "camera", title: "Camera", detail: "Snap a page or the board" },
@@ -46,6 +58,7 @@ export const MATERIAL_SOURCES: AttachOption[] = [
 
 /** Course files from the Files app, the photo library or the camera (whiteboards, handouts). */
 export async function pickMaterials(source: AttachChoice = "files"): Promise<PickedFile[]> {
+  if (source === "canvas") return []; // Canvas has its own review screen
   if (source === "files") {
     const result = await DocumentPicker.getDocumentAsync({
       type: ["application/pdf", "image/*"],

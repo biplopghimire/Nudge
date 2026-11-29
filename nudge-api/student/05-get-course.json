@@ -38,7 +38,8 @@
           "progress": 100,
           "stage": null,
           "etaSeconds": null,
-          "error": null
+          "error": null,
+          "helpLevel": "learning"
         },
         {
           "id": "d0000000-0004-4000-8000-000000000002",
@@ -51,7 +52,8 @@
           "progress": 100,
           "stage": null,
           "etaSeconds": null,
-          "error": null
+          "error": null,
+          "helpLevel": "practice"
         },
         {
           "id": "d0000000-0001-4000-8000-000000000003",
@@ -64,7 +66,8 @@
           "progress": 100,
           "stage": null,
           "etaSeconds": null,
-          "error": null
+          "error": null,
+          "helpLevel": "info"
         }
       ]
     }

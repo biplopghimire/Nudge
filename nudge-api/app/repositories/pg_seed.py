@@ -6,7 +6,7 @@ from app.repositories.postgres import PostgresRepository
 from app.repositories.seed import SeedData
 
 TABLES = (
-    "flags", "messages", "threads", "chunks", "assignments", "materials",
+    "canvas_links", "canvas_connections", "flags", "messages", "threads", "chunks", "assignments", "materials",
     "enrollments", "trending_topics", "courses", "users",
 )
 

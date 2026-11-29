@@ -30,6 +30,25 @@ MIGRATIONS = [
     "alter table materials add column if not exists progress integer not null default 0",
     "alter table materials add column if not exists stage text",
     "alter table materials add column if not exists processing_started_at timestamptz",
+    "alter table materials add column if not exists help_level text "
+    "check (help_level in ('info', 'learning', 'practice', 'assessment'))",
+    """create table if not exists canvas_connections (
+  user_id     uuid primary key references users(id) on delete cascade,
+  base_url    text not null,              -- 'https://canvas.cmu.edu'
+  token_ciphertext text not null,
+  canvas_user_name text,
+  connected_at timestamptz not null default now()
+);""",
+    """create table if not exists canvas_links (
+  course_id   uuid primary key references courses(id) on delete cascade,
+  canvas_course_id text not null,
+  canvas_course_name text not null,
+  auto_sync   boolean not null default false,
+  synced_at   timestamptz,
+  items       jsonb not null default '{}', -- {"file:123": materialId | null, "assignment:9": assignmentId | null}
+  syllabus_hash text,
+  last_error  text
+);""",
 ]
 
 

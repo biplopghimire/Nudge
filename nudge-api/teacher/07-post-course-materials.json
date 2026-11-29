@@ -35,7 +35,8 @@
         "progress": 0,
         "stage": "Waiting to start",
         "etaSeconds": null,
-        "error": null
+        "error": null,
+        "helpLevel": "learning"
       }
     }
   }

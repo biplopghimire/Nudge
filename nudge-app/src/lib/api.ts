@@ -5,11 +5,19 @@
  */
 import type {
   AttachmentSource,
+  CanvasConnectionResponse,
+  CanvasImportRequest,
+  CanvasImportResponse,
+  CanvasLinkResponse,
+  CanvasPreviewResponse,
+  CanvasSyncResponse,
+  ConnectCanvasRequest,
   CourseSettings,
   CreateCourseRequest,
   CreateCourseResponse,
   CreateThreadRequest,
   CreateThreadResponse,
+  GetCanvasCoursesResponse,
   GetMaterialLinkResponse,
   GetStudentCourseResponse,
   GetStudentCoursesResponse,
@@ -17,6 +25,7 @@ import type {
   GetTeacherCourseResponse,
   GetTeacherCoursesResponse,
   GetTeacherMeResponse,
+  HelpLevel,
   GetThreadResponse,
   GetThreadsResponse,
   JoinCourseResponse,
@@ -28,6 +37,7 @@ import type {
   StudentNotifications,
   TeacherNotifications,
   UpdateCourseSettingsResponse,
+  UpdateMaterialResponse,
   UpdateStudentMeResponse,
   UpdateTeacherMeResponse,
   UploadFile,
@@ -160,6 +170,30 @@ export const api = {
     request<UpdateCourseSettingsResponse>("PATCH", `/teacher/courses/${courseId}/settings`, {
       json: changes,
     }),
+
+  // ---- Canvas (teachers) ----
+  canvasConnection: () => request<CanvasConnectionResponse>("GET", "/teacher/canvas"),
+  connectCanvas: (body: ConnectCanvasRequest) =>
+    request<CanvasConnectionResponse>("PUT", "/teacher/canvas", { json: body }),
+  disconnectCanvas: () => request<CanvasConnectionResponse>("DELETE", "/teacher/canvas"),
+  canvasCourses: () => request<GetCanvasCoursesResponse>("GET", "/teacher/canvas/courses"),
+  canvasPreview: (canvasCourseId: string, courseId?: string) =>
+    request<CanvasPreviewResponse>(
+      "GET",
+      `/teacher/canvas/courses/${canvasCourseId}/preview${courseId ? `?courseId=${courseId}` : ""}`,
+    ),
+  canvasImport: (courseId: string, body: CanvasImportRequest) =>
+    request<CanvasImportResponse>("POST", `/teacher/courses/${courseId}/canvas/import`, { json: body }),
+  courseCanvas: (courseId: string) => request<CanvasLinkResponse>("GET", `/teacher/courses/${courseId}/canvas`),
+  updateCourseCanvas: (courseId: string, autoSync: boolean) =>
+    request<CanvasLinkResponse>("PATCH", `/teacher/courses/${courseId}/canvas`, { json: { autoSync } }),
+  syncCourseCanvas: (courseId: string) =>
+    request<CanvasSyncResponse>("POST", `/teacher/courses/${courseId}/canvas/sync`),
+  unlinkCourseCanvas: (courseId: string) =>
+    request<CanvasLinkResponse>("DELETE", `/teacher/courses/${courseId}/canvas`),
+
+  updateMaterial: (materialId: string, helpLevel: HelpLevel) =>
+    request<UpdateMaterialResponse>("PATCH", `/teacher/materials/${materialId}`, { json: { helpLevel } }),
   retryMaterial: (materialId: string) =>
     request<RetryMaterialResponse>("POST", `/teacher/materials/${materialId}/retry`),
   uploadMaterial: (courseId: string, upload: UploadFile, kind: MaterialKind, restricted = false) => {

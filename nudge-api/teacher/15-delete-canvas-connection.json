@@ -1,0 +1,24 @@
+{
+  "method": "DELETE",
+  "path": "/teacher/canvas",
+  "description": "Forget the teacher's Canvas token. Imported files stay; auto sync stops until they connect again.",
+  "usedOn": [
+    "Teacher · Account"
+  ],
+  "types": {
+    "request": null,
+    "response": "CanvasConnectionResponse"
+  },
+  "request": {},
+  "response": {
+    "status": 200,
+    "body": {
+      "connection": {
+        "connected": false,
+        "canvasUrl": null,
+        "userName": null,
+        "connectedAt": null
+      }
+    }
+  }
+}

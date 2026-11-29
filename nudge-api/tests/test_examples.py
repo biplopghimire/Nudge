@@ -36,6 +36,14 @@ def assert_same_shape(expected, actual, where="body"):
             assert_same_shape(expected[0], actual[0], f"{where}[0]")
 
 
+def connect_canvas(client, headers, path: str) -> None:
+    """Canvas endpoints need a connection, and a course's Canvas endpoints need a linked course."""
+    client.put("/teacher/canvas", headers=headers, json={"canvasUrl": "canvas.cmu.edu", "token": "mock"})
+    if path.startswith("/teacher/courses/") and path.endswith(("/canvas", "/canvas/sync")):
+        course_id = path.split("/")[3]
+        client.post(f"/teacher/courses/{course_id}/canvas/import", headers=headers, json={"canvasCourseId": "1001"})
+
+
 def call_example(client, example: dict):
     path = example["path"]
     request = example["request"]
@@ -49,6 +57,8 @@ def call_example(client, example: dict):
 
     if path.startswith("/teacher"):
         headers = login(client, PROF_H)
+        if "/canvas" in path and not (path == "/teacher/canvas" and example["method"] == "PUT"):
+            connect_canvas(client, headers, path)
     elif path == "/student/courses/join":
         headers = login(client, ALEX)
     else:

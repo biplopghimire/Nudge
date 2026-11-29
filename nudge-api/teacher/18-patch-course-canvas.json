@@ -1,0 +1,32 @@
+{
+  "method": "PATCH",
+  "path": "/teacher/courses/{courseId}/canvas",
+  "description": "Turn auto sync on or off. With it on, new files and deadlines in Canvas come into Nudge (checked at most every 30 minutes, when someone opens the course), changed due dates are updated and a changed syllabus is read again.",
+  "usedOn": [
+    "Teacher · Course options (Canvas)"
+  ],
+  "types": {
+    "request": "UpdateCanvasLinkRequest",
+    "response": "CanvasLinkResponse"
+  },
+  "request": {
+    "params": {
+      "courseId": "c0000000-0272-4000-8000-000000000001"
+    },
+    "body": {
+      "autoSync": true
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "link": {
+        "canvasCourseId": "1001",
+        "canvasCourseName": "Application Design and Development",
+        "autoSync": true,
+        "syncedAt": "2026-11-27T15:04:00Z",
+        "lastError": null
+      }
+    }
+  }
+}

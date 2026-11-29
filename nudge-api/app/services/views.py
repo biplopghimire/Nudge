@@ -25,6 +25,7 @@ from app.schemas.common import (
     TeacherCourseOut,
 )
 from app.services.common import utc_now
+from app.services.help_levels import level_of
 
 
 class Views:
@@ -89,6 +90,7 @@ class Views:
             kind=material.kind,
             size_bytes=material.size_bytes,
             restricted=material.restricted,
+            help_level="solution" if material.restricted else level_of(material),
             status=material.status,
             progress=100 if material.status == "ready" else material.progress,
             stage=material.stage if material.status == "processing" else None,

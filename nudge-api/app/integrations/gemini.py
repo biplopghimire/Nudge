@@ -17,17 +17,21 @@ from typing import Any
 import httpx
 
 from app.integrations.ai import (
+    CHECK_RULES,
     EMBEDDING_SIZE,
     HISTORY_TURNS,
     TITLE_RULES,
     AIClient,
     AIUnavailable,
+    CheckRequest,
+    CheckResult,
     EmbedTask,
     Reply,
     ReplyRequest,
     TranscribedPage,
     build_instructions,
     format_sources,
+    rule_check,
 )
 
 log = logging.getLogger(__name__)
@@ -64,6 +68,16 @@ TRANSCRIBE_SCHEMA = {
         }
     },
     "required": ["pages"],
+}
+
+CHECK_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "ok": {"type": "boolean"},
+        "problem": {"type": "string"},
+        "rewrite": {"type": "string"},
+    },
+    "required": ["ok", "problem", "rewrite"],
 }
 
 REPLY_SCHEMA = {
@@ -322,6 +336,37 @@ class GeminiClient(AIClient):
         numbers = {s.number for s in request.sources if not s.restricted}
         used = [n for n in result.get("sources", []) if n in numbers]
         return Reply(result.get("reply", "").strip() or raw, used)
+
+    # ---- second check for strict replies ----
+
+    def check_reply(self, request: CheckRequest) -> CheckResult:
+        """Rule checks in code first, then a quick review by the model, which rewrites a reply
+        that gives too much away. If the review can't run, the code checks decide."""
+        found = rule_check(request)
+        private = "\n\n".join(request.private_texts) or "(none)"
+        prompt = (
+            f"LEVEL: {request.help_level.upper()}\n\nPRIVATE ANSWER KEYS (never reveal):\n{private}\n\n"
+            f"STUDENT QUESTION:\n{request.question or '(sent their work)'}\n\nREPLY TO REVIEW:\n{request.reply}"
+        )
+        if not found.ok:
+            prompt += f"\n\nA check already found a problem: {found.problem}. Rewrite it."
+        body = {
+            "systemInstruction": {"parts": [{"text": CHECK_RULES}]},
+            "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+            "generationConfig": {
+                "temperature": 0,
+                "responseMimeType": "application/json",
+                "responseSchema": CHECK_SCHEMA,
+            },
+        }
+        try:
+            result = json.loads(_text_of(self._call(self.chat_models, "generateContent", body, self.timeout)))
+        except (GeminiError, json.JSONDecodeError, AIUnavailable) as error:
+            log.warning("Reply check couldn't run: %s", error)
+            return found
+        ok = bool(result.get("ok")) and found.ok
+        rewrite = (result.get("rewrite") or "").strip() or None
+        return CheckResult(ok, rewrite if not ok else None, result.get("problem") or found.problem)
 
     # ---- chat titles ----
 

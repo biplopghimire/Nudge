@@ -61,6 +61,9 @@ class MaterialOut(CamelModel):
     kind: Literal["slides", "notes", "homework", "syllabus", "photo", "other"]
     size_bytes: int
     restricted: bool
+    # How Nudge helps with it: info (answers directly), learning (explains), practice (guides),
+    # assessment (never helps solve), solution (a private key, never shown or mentioned).
+    help_level: Literal["info", "learning", "practice", "assessment", "solution"]
     status: Literal["processing", "ready", "failed"]
     progress: int = 0  # 0-100 while processing
     stage: str | None = None  # "Reading page 16 of 40"

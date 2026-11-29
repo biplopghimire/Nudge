@@ -57,16 +57,6 @@ def test_teacher_notifications_have_no_deadline_reminders(client, prof_h):
     assert set(client.get("/teacher/me", headers=prof_h).json()["notifications"]) == {"flaggedAnswers", "weeklyDigest"}
 
 
-def test_canvas_import_is_planned(client, prof_h):
-    response = client.post(f"/teacher/courses/{C272}/canvas/import", headers=prof_h, json={})
-    assert response.status_code == 501
-    assert response.json()["error"] == "not_implemented"
-
-
-def test_canvas_import_checks_the_course(client, prof_h):
-    assert client.post(f"/teacher/courses/{C213}/canvas/import", headers=prof_h, json={}).status_code == 404
-
-
 def test_update_settings(client, prof_h):
     response = client.patch(f"/teacher/courses/{C272}/settings", headers=prof_h, json={"hintsOnly": False})
     assert response.json()["settings"]["hintsOnly"] is False
@@ -153,4 +143,23 @@ def test_teacher_opens_own_files_including_hidden(client, prof_h):
 
 def test_teacher_cannot_open_other_teachers_files(client, prof_k):
     response = client.get("/teacher/materials/d0000000-0006-4000-8000-000000000001/link", headers=prof_k)
+    assert response.status_code == 404
+
+
+def test_teachers_set_how_nudge_helps_with_a_file(client, prof_h):
+    material_id = "d0000000-0006-4000-8000-000000000001"
+    before = client.get(f"/teacher/courses/{C272}", headers=prof_h).json()["materials"]
+    assert next(m for m in before if m["id"] == material_id)["helpLevel"] == "learning"  # slides
+
+    quiz = client.patch(f"/teacher/materials/{material_id}", headers=prof_h, json={"helpLevel": "assessment"})
+    assert quiz.json()["material"]["helpLevel"] == "assessment"
+
+    key = client.patch(f"/teacher/materials/{material_id}", headers=prof_h, json={"helpLevel": "solution"}).json()
+    assert key["material"]["restricted"] is True and key["material"]["helpLevel"] == "solution"
+
+
+def test_only_the_teacher_can_set_how_nudge_helps(client, prof_k):
+    response = client.patch(
+        "/teacher/materials/d0000000-0006-4000-8000-000000000001", headers=prof_k, json={"helpLevel": "info"}
+    )
     assert response.status_code == 404

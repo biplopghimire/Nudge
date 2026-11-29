@@ -42,7 +42,7 @@ A chat attachment (a photo or a PDF) is one-off context for that question only. 
 
 ### Version 2 (December 4)
 
-- Canvas import (syllabus, files and deadlines)
+- Canvas import (syllabus, files and deadlines), with a preview to pick from and auto sync
 - Teacher insights: question counts and trending topics
 - Fix flagged answers, with an office-hours option for students
 - Solution keys for checking student work
@@ -193,7 +193,12 @@ Every request except login sends `Authorization: Bearer {token}`. After login, s
 | PATCH | `/teacher/courses/{courseId}/settings` | Change how Nudge helps in the course, and turn deadline reminders on for every student |
 | POST | `/teacher/courses/{courseId}/materials` | Upload a PDF or photo (multipart); starts as `processing`, then `ready` |
 | GET | `/teacher/courses/{courseId}/dashboard` | Question count, active students, flagged count, trending topics and flagged answers to review |
-| POST | `/teacher/courses/{courseId}/canvas/import` | *Planned for v2, details TBD.* Import the syllabus, files and deadlines from Canvas into the course |
+| GET / PUT / DELETE | `/teacher/canvas` | The teacher's Canvas connection (connect with an access token) |
+| GET | `/teacher/canvas/courses` | The teacher's Canvas courses |
+| GET | `/teacher/canvas/courses/{canvasCourseId}/preview` | What an import would bring in, to pick from |
+| POST | `/teacher/courses/{courseId}/canvas/import` | Import the picked syllabus, files and deadlines, and link the course |
+| GET / PATCH / DELETE | `/teacher/courses/{courseId}/canvas` | The course's Canvas link and auto sync switch |
+| POST | `/teacher/courses/{courseId}/canvas/sync` | Sync with Canvas now (new files and deadlines, changed due dates) |
 
 A deadline reminder is sent only when both switches are on: the course's `deadlineReminders` setting (set by the teacher) and the student's own `deadlineReminders` switch on `/student/me`.
 

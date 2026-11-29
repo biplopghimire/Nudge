@@ -6,12 +6,11 @@ from urllib.parse import unquote
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, Query, UploadFile
 
-from app.deps import current_teacher, get_ingestion_service, get_teacher_service
+from app.deps import current_teacher, get_canvas_service, get_ingestion_service, get_teacher_service
 from app.domain import MaterialKind, User
 from app.errors import bad_request
 from app.schemas.student import MaterialLinkResponse
 from app.schemas.teacher import (
-    CanvasImportRequest,
     CreateCourseRequest,
     DashboardResponse,
     MaterialResponse,
@@ -22,8 +21,10 @@ from app.schemas.teacher import (
     TeacherCoursesResponse,
     TeacherMeResponse,
     UpdateCourseSettingsRequest,
+    UpdateMaterialRequest,
     UpdateTeacherMeRequest,
 )
+from app.services.canvas import CanvasService
 from app.services.ingestion import IngestionService
 from app.services.teacher import TeacherService
 
@@ -58,9 +59,18 @@ def create_course(body: CreateCourseRequest, teacher: User = Teacher, service: T
 
 
 @router.get("/courses/{course_id}", response_model=TeacherCourseDetailResponse)
-def get_course(course_id: str, teacher: User = Teacher, service: TeacherService = Service):
-    """One course with its join code, Nudge settings and all materials."""
-    return service.get_course(teacher, course_id)
+def get_course(
+    course_id: str,
+    background: BackgroundTasks,
+    teacher: User = Teacher,
+    service: TeacherService = Service,
+    canvas: CanvasService = Depends(get_canvas_service),
+):
+    """One course with its join code, Nudge settings and all materials.
+    Also syncs it with Canvas in the background when auto sync is on and it's due."""
+    response = service.get_course(teacher, course_id)
+    background.add_task(canvas.sync_if_due, course_id)
+    return response
 
 
 @router.patch("/courses/{course_id}/settings", response_model=SettingsResponse)
@@ -101,6 +111,14 @@ def upload_material(
     return response
 
 
+@router.patch("/materials/{material_id}", response_model=MaterialResponse)
+def update_material(
+    material_id: str, body: UpdateMaterialRequest, teacher: User = Teacher, service: TeacherService = Service
+):
+    """Change how Nudge helps with a file: info, learning, practice, assessment, or solution (private key)."""
+    return service.update_material(teacher, material_id, body.help_level)
+
+
 @router.post("/materials/{material_id}/retry", response_model=MaterialResponse)
 def retry_material(
     material_id: str,
@@ -130,12 +148,3 @@ def material_link(
 def dashboard(course_id: str, teacher: User = Teacher, service: TeacherService = Service):
     """Question count, active students, flagged count, trending topics and answers to review."""
     return service.dashboard(teacher, course_id)
-
-
-@router.post("/courses/{course_id}/canvas/import", status_code=202)
-def canvas_import(
-    course_id: str, body: CanvasImportRequest, teacher: User = Teacher, service: TeacherService = Service
-):
-    """Planned for version 2: import the syllabus, files and deadlines from Canvas.
-    Returns 501 until then."""
-    return service.canvas_import(teacher, course_id, body)

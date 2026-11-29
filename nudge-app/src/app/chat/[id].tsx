@@ -149,6 +149,7 @@ export default function Chat() {
   }
 
   async function choose(choice: AttachChoice) {
+    if (choice === "canvas") return; // course materials only, never offered in chat
     if (choice === "camera") {
       router.push({ pathname: "/camera", params: { threadId: photoKey, title: thread?.title ?? "" } });
       return;

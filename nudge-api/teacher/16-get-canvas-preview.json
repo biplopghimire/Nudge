@@ -1,0 +1,85 @@
+{
+  "method": "GET",
+  "path": "/teacher/canvas/courses/{canvasCourseId}/preview",
+  "description": "Everything in a Canvas course that could come into Nudge: files, pages and assignments, as items. Send ?courseId= to compare with a Nudge course. Each item has a tag (what it is, which sets how Nudge helps with it: syllabus answers directly; slides and notes explain; homework and activity guide only; quiz never helps solve; solution is a private key, hidden from students), its availability to students in Canvas (published, scheduled, unpublished; modules count), its status (new, imported, skipped, unsupported), and links for a thumbnail (files) and a full preview that work without logging in for a few hours. Only published items can be imported, except solution keys. modules is empty when the course doesn't use them.",
+  "usedOn": [
+    "Teacher · New course (Import from Canvas)",
+    "Teacher · Course options (Canvas)"
+  ],
+  "types": {
+    "request": null,
+    "response": "CanvasPreviewResponse"
+  },
+  "request": {
+    "params": {
+      "canvasCourseId": "1001"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "course": {
+        "id": "1001",
+        "name": "Application Design and Development",
+        "courseCode": "67272",
+        "term": "Fall 2026",
+        "role": "teacher"
+      },
+      "syllabus": {
+        "status": "new",
+        "reason": null,
+        "previewPath": "/canvas/previews/gAAAAA..."
+      },
+      "items": [
+        {
+          "key": "file:9001",
+          "kind": "file",
+          "name": "Lecture 1 - MVC.pdf",
+          "tag": "slides",
+          "availability": "published",
+          "availableFrom": null,
+          "status": "new",
+          "reason": null,
+          "folder": "Lectures",
+          "contentType": "application/pdf",
+          "sizeBytes": 13,
+          "dueAt": null,
+          "snippet": null,
+          "updatedAt": null,
+          "thumbnailPath": "/canvas/thumbnails/gAAAAA...",
+          "previewPath": "/canvas/previews/gAAAAA..."
+        },
+        {
+          "key": "assignment:7002",
+          "kind": "assignment",
+          "name": "Lab 2 - SimpleQuotes",
+          "tag": "homework",
+          "availability": "published",
+          "availableFrom": null,
+          "status": "new",
+          "reason": null,
+          "folder": null,
+          "contentType": null,
+          "sizeBytes": null,
+          "dueAt": "2026-09-11T03:59:00Z",
+          "snippet": "Build a quotes app with a Quote model and two controllers.",
+          "updatedAt": null,
+          "thumbnailPath": null,
+          "previewPath": "/canvas/previews/gAAAAA..."
+        }
+      ],
+      "modules": [
+        {
+          "id": "m1",
+          "name": "Week 1",
+          "published": true,
+          "itemKeys": [
+            "file:9001"
+          ]
+        }
+      ],
+      "maxFiles": 100,
+      "warnings": []
+    }
+  }
+}

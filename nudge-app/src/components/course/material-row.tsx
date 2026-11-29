@@ -17,9 +17,11 @@ import Animated, {
   ZoomIn,
 } from "react-native-reanimated";
 
+import { TONE } from "@/components/course/canvas-items";
 import { Icon } from "@/components/ui/icon";
 import { Tappable } from "@/components/ui/tappable";
 import { fileSize } from "@/lib/format";
+import { HELP_LEVEL, levelChip, nudgeHelps } from "@/lib/help-levels";
 import { KIND_ICON, KIND_LABEL } from "@/lib/materials";
 import { enterRow, springs } from "@/lib/motion";
 
@@ -35,12 +37,15 @@ export function MaterialRow({
   index,
   onRetry,
   retrying,
+  onChangeLevel,
 }: {
   material: Material;
   index: number;
   onRetry: () => void;
   retrying: boolean;
+  onChangeLevel?: () => void;
 }) {
+  const level = material.helpLevel ? HELP_LEVEL[material.helpLevel] : null;
   const failed = material.status === "failed";
   return (
     <Animated.View entering={enterRow(index)} className="border-b border-separator py-4">
@@ -55,6 +60,19 @@ export function MaterialRow({
           <Text className="mt-0.5 text-[13px] text-muted" numberOfLines={1}>
             {material.restricted ? "Hidden from students" : KIND_LABEL[material.kind]} · {fileSize(material.sizeBytes)}
           </Text>
+          {level && onChangeLevel ? (
+            <Tappable
+              onPress={onChangeLevel}
+              hitSlop={6}
+              className={`mt-1.5 flex-row items-center gap-1 self-start rounded-full px-2 py-0.5 ${TONE[material.helpLevel].bg}`}
+              accessibilityRole="button"
+              accessibilityLabel={`${nudgeHelps(material.helpLevel)}. Change how Nudge helps`}
+            >
+              <Icon name={level.icon} size={9} color={TONE[material.helpLevel].fg} />
+              <Text className={`text-[11px] font-semibold ${TONE[material.helpLevel].text}`}>{levelChip(material.helpLevel)}</Text>
+              <Icon name="chevronDown" size={7} color={TONE[material.helpLevel].fg} />
+            </Tappable>
+          ) : null}
         </View>
         {material.status === "ready" ? (
           <Animated.View entering={ZoomIn.springify().damping(springs.bouncy.damping)}>

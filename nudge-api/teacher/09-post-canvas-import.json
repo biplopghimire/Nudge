@@ -1,10 +1,10 @@
 {
   "method": "POST",
   "path": "/teacher/courses/{courseId}/canvas/import",
-  "planned": "v2, details TBD",
-  "description": "Planned for v2; details TBD. Imports the syllabus, files and deadlines from the linked Canvas course. Files become course materials (and go through the normal processing), deadlines become assignments.",
+  "description": "Imports what the teacher picked from a Canvas course (item keys from the preview) and links the course to it. Leave out itemKeys / syllabus to take everything new and published except solution keys. tags corrects Nudge's guess of what an item is, by key. Files become materials (downloaded and read in the background), pages become materials, and assignments become deadlines plus a material with their instructions, linked to the deadline. Every material gets the help level of its tag; solution keys are hidden from students. Items not yet published in Canvas never come in (except solution keys); auto sync brings them in once published. Everything left out is remembered, so sync never brings it back.",
   "usedOn": [
-    "Teacher · New course (Import from Canvas)"
+    "Teacher · New course (Import from Canvas)",
+    "Teacher · Course options (Canvas)"
   ],
   "types": {
     "request": "CanvasImportRequest",
@@ -15,16 +15,29 @@
       "courseId": "c0000000-0272-4000-8000-000000000001"
     },
     "body": {
+      "canvasCourseId": "1001",
       "syllabus": true,
-      "files": true,
-      "deadlines": true
+      "itemKeys": [
+        "file:9001",
+        "file:9003",
+        "assignment:7002",
+        "page:office-hours"
+      ],
+      "tags": {
+        "file:9003": "solution"
+      },
+      "autoSync": true
     }
   },
   "response": {
     "status": 202,
     "body": {
-      "materialsImported": 12,
-      "assignmentsImported": 9
+      "materialsImported": 5,
+      "materialsUpdated": 0,
+      "assignmentsImported": 1,
+      "assignmentsUpdated": 0,
+      "skipped": 2,
+      "warnings": []
     }
   }
 }

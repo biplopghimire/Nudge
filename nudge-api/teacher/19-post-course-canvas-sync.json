@@ -1,0 +1,37 @@
+{
+  "method": "POST",
+  "path": "/teacher/courses/{courseId}/canvas/sync",
+  "description": "Sync with Canvas now: brings in new files and deadlines, updates changed due dates and titles, and reads a changed syllabus again. Items the teacher left out stay out.",
+  "usedOn": [
+    "Teacher · Course options (Canvas)"
+  ],
+  "types": {
+    "request": null,
+    "response": "CanvasSyncResponse"
+  },
+  "request": {
+    "params": {
+      "courseId": "c0000000-0272-4000-8000-000000000001"
+    }
+  },
+  "response": {
+    "status": 202,
+    "body": {
+      "result": {
+        "materialsImported": 1,
+        "materialsUpdated": 0,
+        "assignmentsImported": 0,
+        "assignmentsUpdated": 0,
+        "skipped": 0,
+        "warnings": []
+      },
+      "link": {
+        "canvasCourseId": "1001",
+        "canvasCourseName": "Application Design and Development",
+        "autoSync": true,
+        "syncedAt": "2026-11-27T15:04:00Z",
+        "lastError": null
+      }
+    }
+  }
+}

@@ -11,7 +11,6 @@ from app.integrations.storage import StorageClient
 from app.repositories.base import Repository
 from app.schemas.student import MaterialLinkResponse
 from app.schemas.teacher import (
-    CanvasImportRequest,
     CopyFrom,
     CourseStatsOut,
     DashboardResponse,
@@ -233,6 +232,16 @@ class TeacherService:
         self.repo.start_processing(material.id)
         return MaterialResponse(material=self.views.material(self.repo.get_material(material.id)))
 
+    def update_material(self, teacher: User, material_id: str, help_level: str) -> MaterialResponse:
+        """Change how Nudge helps with a file. "solution" makes it a private key (hidden from students)."""
+        material = self.repo.get_material(material_id)
+        if not material:
+            raise not_found("File")
+        self._own_course(teacher, material.course_id)
+        restricted = help_level == "solution"
+        self.repo.set_material_help(material.id, None if restricted else help_level, restricted)
+        return MaterialResponse(material=self.views.material(self.repo.get_material(material.id)))
+
     def material_link(self, teacher: User, material_id: str, page: int | None) -> MaterialLinkResponse:
         """Teachers can open any file in their own course, hidden ones included."""
         material = self.repo.get_material(material_id)
@@ -256,9 +265,3 @@ class TeacherService:
             ],
             needs_review=[self.views.flag(f) for f in flags],
         )
-
-    def canvas_import(self, teacher: User, course_id: str, options: CanvasImportRequest) -> None:
-        """Version 2. Will pull the syllabus and files in as materials (then
-        process them like uploads) and deadlines in as assignments."""
-        self._own_course(teacher, course_id)
-        raise ApiError(501, "not_implemented", "Canvas import is planned for version 2.")

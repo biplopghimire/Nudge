@@ -6,6 +6,8 @@ export default function TeacherLayout() {
       <Stack.Screen name="(tabs)" />
       <Stack.Screen name="course/new" options={{ presentation: "modal" }} />
       <Stack.Screen name="course/[id]/share" options={{ presentation: "modal" }} />
+      <Stack.Screen name="canvas/connect" options={{ presentation: "modal" }} />
+      <Stack.Screen name="canvas/review" options={{ presentation: "modal" }} />
     </Stack>
   );
 }

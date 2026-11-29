@@ -1,9 +1,9 @@
 """/student endpoints. Each one checks the token belongs to a student, then
 hands off to StudentService. Chats are shared with teachers, in routers/threads.py."""
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, Query
 
-from app.deps import current_student, get_student_service
+from app.deps import current_student, get_canvas_service, get_student_service
 from app.domain import User
 from app.schemas.student import (
     FlagRequest,
@@ -17,6 +17,7 @@ from app.schemas.student import (
     StudentMeResponse,
     UpdateStudentMeRequest,
 )
+from app.services.canvas import CanvasService
 from app.services.student import StudentService
 
 router = APIRouter(prefix="/student", tags=["student"])
@@ -50,9 +51,18 @@ def join_course(body: JoinCourseRequest, student: User = Student, service: Stude
 
 
 @router.get("/courses/{course_id}", response_model=StudentCourseResponse)
-def get_course(course_id: str, student: User = Student, service: StudentService = Service):
-    """One course and its materials. Restricted files are never included."""
-    return service.get_course(student, course_id)
+def get_course(
+    course_id: str,
+    background: BackgroundTasks,
+    student: User = Student,
+    service: StudentService = Service,
+    canvas: CanvasService = Depends(get_canvas_service),
+):
+    """One course and its materials. Restricted files are never included.
+    Also syncs it with Canvas in the background when auto sync is on and it's due."""
+    response = service.get_course(student, course_id)
+    background.add_task(canvas.sync_if_due, course_id)
+    return response
 
 
 @router.get("/materials/{material_id}/link", response_model=MaterialLinkResponse)

@@ -1,3 +1,4 @@
+import type { HelpLevel, Material } from "@api";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import { Skeleton, Spinner, useToast } from "heroui-native";
@@ -6,15 +7,17 @@ import { RefreshControl, Text, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 
 import { AttachSheet, type AttachChoice } from "@/components/chat/attach-sheet";
+import { CanvasSheet } from "@/components/course/canvas-sheet";
+import { HelpLevelSheet } from "@/components/course/help-level-sheet";
 import { MaterialRow } from "@/components/course/material-row";
 import { Icon } from "@/components/ui/icon";
 import { BackButton, Screen, SectionLabel } from "@/components/ui/screen";
 import { Tappable } from "@/components/ui/tappable";
 import { api, ApiError } from "@/lib/api";
 import { haptics } from "@/lib/haptics";
-import { MATERIAL_SOURCES, pickMaterials } from "@/lib/materials";
+import { materialSources, pickMaterials } from "@/lib/materials";
 import { enterRow } from "@/lib/motion";
-import { keys, useTeacherCourse } from "@/lib/queries";
+import { keys, useCourseCanvas, useTeacherCourse } from "@/lib/queries";
 import { usePullToRefresh } from "@/lib/pull-to-refresh";
 import { startChat } from "@/lib/start-chat";
 
@@ -26,6 +29,30 @@ export default function TeacherCourse() {
   const { toast } = useToast();
   const [uploading, setUploading] = useState(0);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [canvasOpen, setCanvasOpen] = useState(false);
+  const [levelFor, setLevelFor] = useState<Material | null>(null);
+  const setLevel = useMutation({
+    mutationFn: ({ materialId, level }: { materialId: string; level: HelpLevel }) =>
+      api.updateMaterial(materialId, level),
+    onSuccess: () => {
+      haptics.success();
+      client.invalidateQueries({ queryKey: keys.teacherCourse(id) });
+    },
+    onError: (error) => {
+      haptics.error();
+      toast.show({ variant: "danger", label: "Couldn't change that", description: error instanceof ApiError ? error.message : undefined });
+    },
+  });
+  const canvasLink = useCourseCanvas(id).data?.link;
+
+  /** Linked courses go straight to the review screen; others pick a Canvas course first. */
+  function openCanvas() {
+    if (canvasLink) {
+      router.push({ pathname: "/canvas/review", params: { canvasId: canvasLink.canvasCourseId, courseId: id } });
+    } else {
+      setTimeout(() => setCanvasOpen(true), 300); // after the Add files sheet closes
+    }
+  }
 
   const retry = useMutation({
     mutationFn: (materialId: string) => api.retryMaterial(materialId),
@@ -40,6 +67,10 @@ export default function TeacherCourse() {
   });
 
   async function upload(source: AttachChoice) {
+    if (source === "canvas") {
+      openCanvas();
+      return;
+    }
     const files = await pickMaterials(source);
     if (!files.length) return;
     setUploading(files.length);
@@ -123,12 +154,28 @@ export default function TeacherCourse() {
             index={index + 1}
             retrying={retry.isPending && retry.variables === material.id}
             onRetry={() => retry.mutate(material.id)}
+            onChangeLevel={() => setLevelFor(material)}
           />
         ))
       ) : (
         <Text className="py-6 text-center text-[15px] text-muted">Add slides, notes or homework so Nudge can answer from them.</Text>
       )}
-      <AttachSheet isOpen={sheetOpen} onOpenChange={setSheetOpen} onChoose={upload} options={MATERIAL_SOURCES} />
+      <AttachSheet
+        isOpen={sheetOpen}
+        onOpenChange={setSheetOpen}
+        onChoose={upload}
+        options={materialSources(canvasLink ? "Linked" : undefined)}
+      />
+      <HelpLevelSheet
+        material={levelFor}
+        onClose={() => setLevelFor(null)}
+        onPick={(level) => levelFor && setLevel.mutate({ materialId: levelFor.id, level })}
+      />
+      <CanvasSheet
+        isOpen={canvasOpen}
+        onOpenChange={setCanvasOpen}
+        onPick={(course) => router.push({ pathname: "/canvas/review", params: { canvasId: course.id, courseId: id } })}
+      />
     </Screen>
   );
 }

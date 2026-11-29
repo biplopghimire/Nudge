@@ -13,6 +13,11 @@ export const keys = {
   teacherCourses: ["teacher", "courses"] as const,
   teacherCourse: (id: string) => ["teacher", "course", id] as const,
   teacherMe: ["teacher", "me"] as const,
+  canvasConnection: ["teacher", "canvas"] as const,
+  canvasCourses: ["teacher", "canvas", "courses"] as const,
+  canvasPreview: (canvasCourseId: string, courseId?: string) =>
+    ["teacher", "canvas", "preview", canvasCourseId, courseId ?? ""] as const,
+  courseCanvas: (courseId: string) => ["teacher", "course", courseId, "canvas"] as const,
   threads: ["threads"] as const,
   thread: (id: string) => ["thread", id] as const,
 };
@@ -24,6 +29,24 @@ export const useStudentMe = () => useQuery({ queryKey: keys.studentMe, queryFn: 
 
 export const useTeacherCourses = () =>
   useQuery({ queryKey: keys.teacherCourses, queryFn: api.teacherCourses });
+
+export const useCanvasConnection = () =>
+  useQuery({ queryKey: keys.canvasConnection, queryFn: api.canvasConnection });
+
+export const useCanvasCourses = (enabled: boolean) =>
+  useQuery({ queryKey: keys.canvasCourses, queryFn: api.canvasCourses, enabled, staleTime: 5 * 60_000 });
+
+/** What an import from a Canvas course would bring in (compared with `courseId` when given). */
+export const useCanvasPreview = (canvasCourseId: string, courseId?: string) =>
+  useQuery({
+    queryKey: keys.canvasPreview(canvasCourseId, courseId),
+    queryFn: () => api.canvasPreview(canvasCourseId, courseId),
+    staleTime: 0,
+  });
+
+/** The Canvas course a Nudge course is linked to (null when it isn't). */
+export const useCourseCanvas = (courseId: string) =>
+  useQuery({ queryKey: keys.courseCanvas(courseId), queryFn: () => api.courseCanvas(courseId) });
 
 export const useTeacherMe = () => useQuery({ queryKey: keys.teacherMe, queryFn: api.teacherMe });
 

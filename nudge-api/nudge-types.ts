@@ -79,6 +79,7 @@ export interface CourseSettings {
   deadlineReminders: boolean; // turns reminders on for every student in the course
 }
 
+export type HelpLevel = "info" | "learning" | "practice" | "assessment" | "solution";
 export type MaterialKind = 'slides' | 'notes' | 'homework' | 'syllabus' | 'photo' | 'other';
 
 export type MaterialStatus = 'processing' | 'ready' | 'failed';
@@ -90,6 +91,10 @@ export interface Material {
   kind: MaterialKind;
   sizeBytes: number;
   restricted: boolean; // solution keys and rubrics; never sent to students
+  // How Nudge helps with it: info answers directly (syllabus), learning explains (lectures, readings),
+  // practice guides without final answers (homework, activities), assessment never helps solve (quizzes,
+  // exams), solution is a private key: never shown, quoted or mentioned, only used to check work.
+  helpLevel: HelpLevel;
   status: MaterialStatus;
   progress: number; // 0-100 while processing, 100 when ready
   stage: string | null; // while processing, e.g. "Reading page 16 of 40"
@@ -381,14 +386,120 @@ export interface GetDashboardResponse {
   needsReview: Flag[];
 }
 
-// POST /teacher/courses/{courseId}/canvas/import
-// Planned for v2; details TBD.
+// ---- Canvas ----
+
+// GET / PUT / DELETE /teacher/canvas (the teacher's own Canvas account)
+export interface CanvasConnection {
+  connected: boolean;
+  canvasUrl: string | null; // "https://canvas.cmu.edu"
+  userName: string | null; // the Canvas account's name
+  connectedAt: string | null;
+}
+export interface CanvasConnectionResponse {
+  connection: CanvasConnection;
+}
+export interface ConnectCanvasRequest {
+  canvasUrl: string; // "canvas.cmu.edu" is fine
+  token: string; // Canvas > Account > Settings > New access token. Never sent back.
+}
+
+// GET /teacher/canvas/courses
+export interface CanvasCourse {
+  id: string; // Canvas course id
+  name: string;
+  courseCode: string;
+  term: string | null;
+  role: string | null; // the teacher's role in Canvas: "teacher" | "ta" | "designer" | "student"
+}
+export interface GetCanvasCoursesResponse {
+  courses: CanvasCourse[];
+}
+
+// GET /teacher/canvas/courses/{canvasCourseId}/preview?courseId=
+// new: not in Nudge yet · imported: already in this course · skipped: left out before (sync won't add it)
+// unsupported: can't be imported (see reason)
+export type CanvasItemStatus = "new" | "imported" | "skipped" | "unsupported";
+// What an item is; it sets how Nudge helps with it (HelpLevel):
+// syllabus -> info · slides, notes, photo, other -> learning · homework, activity -> practice
+// quiz -> assessment · solution -> a private answer key or rubric, hidden from students
+export type CanvasItemTag =
+  | "syllabus" | "slides" | "notes" | "homework" | "activity" | "quiz" | "photo" | "other" | "solution";
+// Whether students can open it in Canvas now (modules count). Only published items can be imported,
+// except solution keys; auto sync brings in the rest once they're published.
+export type CanvasAvailability = "published" | "scheduled" | "unpublished";
+export interface CanvasItem {
+  key: string; // "file:123", "page:office-hours", "assignment:9": send back in itemKeys and tags
+  kind: "file" | "page" | "assignment";
+  name: string;
+  tag: CanvasItemTag; // Nudge's guess; teachers can change it
+  availability: CanvasAvailability;
+  availableFrom: string | null; // when a scheduled item opens to students
+  status: CanvasItemStatus;
+  reason: string | null;
+  folder: string | null; // files
+  contentType: string | null; // files
+  sizeBytes: number | null; // files
+  dueAt: string | null; // assignments
+  snippet: string | null; // assignments: the start of the instructions
+  updatedAt: string | null;
+  thumbnailPath: string | null; // files: GET API_URL + path for a JPEG of the first page (no login needed)
+  previewPath: string | null; // GET API_URL + path to open the whole thing (no login needed, expires)
+}
+export interface CanvasModule {
+  id: string;
+  name: string;
+  published: boolean;
+  itemKeys: string[];
+}
+export interface CanvasPreviewResponse {
+  course: CanvasCourse;
+  syllabus: { status: CanvasItemStatus; reason: string | null; previewPath: string | null };
+  items: CanvasItem[];
+  modules: CanvasModule[]; // empty when the course doesn't use modules
+  maxFiles: number; // most files one import brings in
+  warnings: string[];
+}
+
+// POST /teacher/courses/{courseId}/canvas/import (202: files are read in the background)
 export interface CanvasImportRequest {
-  syllabus: boolean;
-  files: boolean;
-  deadlines: boolean;
+  canvasCourseId: string;
+  syllabus?: boolean | null; // leave out: import it if it's new
+  itemKeys?: string[] | null; // leave out: every new published item that isn't a solution key
+  tags?: Record<string, CanvasItemTag> | null; // the teacher's corrections, by item key
+  autoSync?: boolean; // default false
 }
 export interface CanvasImportResponse {
   materialsImported: number;
+  materialsUpdated: number; // a changed syllabus read again
   assignmentsImported: number;
+  assignmentsUpdated: number; // changed due dates or titles
+  skipped: number; // files that can't be imported, assignments with no due date or instructions
+  warnings: string[];
+}
+
+// GET / PATCH / DELETE /teacher/courses/{courseId}/canvas, POST .../canvas/sync
+export interface CanvasLink {
+  canvasCourseId: string;
+  canvasCourseName: string;
+  autoSync: boolean;
+  syncedAt: string | null;
+  lastError: string | null; // why the last sync failed
+}
+export interface CanvasLinkResponse {
+  link: CanvasLink | null; // null: not linked to Canvas
+}
+export interface UpdateCanvasLinkRequest {
+  autoSync: boolean;
+}
+export interface CanvasSyncResponse {
+  result: CanvasImportResponse;
+  link: CanvasLink;
+}
+
+// PATCH /teacher/materials/{materialId}
+export interface UpdateMaterialRequest {
+  helpLevel: HelpLevel;
+}
+export interface UpdateMaterialResponse {
+  material: Material;
 }

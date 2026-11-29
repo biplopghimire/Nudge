@@ -1,0 +1,29 @@
+{
+  "method": "PUT",
+  "path": "/teacher/canvas",
+  "description": "Connect Canvas with an access token the teacher made in Canvas (Account > Settings > New access token). Nudge checks it with Canvas, then stores it encrypted. `canvasUrl` can be just the host (canvas.cmu.edu). 400 canvas_token_invalid, canvas_unreachable or invalid_canvas_url.",
+  "usedOn": [
+    "Teacher · Connect Canvas"
+  ],
+  "types": {
+    "request": "ConnectCanvasRequest",
+    "response": "CanvasConnectionResponse"
+  },
+  "request": {
+    "body": {
+      "canvasUrl": "canvas.cmu.edu",
+      "token": "7752~xxxxxxxxxxxxxxxx"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "connection": {
+        "connected": true,
+        "canvasUrl": "https://canvas.cmu.edu",
+        "userName": "Mock Teacher",
+        "connectedAt": "2026-11-27T15:00:00Z"
+      }
+    }
+  }
+}

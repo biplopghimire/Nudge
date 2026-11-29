@@ -2,12 +2,13 @@ import { BottomSheet } from "heroui-native";
 import { Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { CanvasTile } from "@/components/brand/canvas-logo";
 import { Icon, type IconName } from "@/components/ui/icon";
 import { Tappable } from "@/components/ui/tappable";
 
-export type AttachChoice = "camera" | "library" | "files";
+export type AttachChoice = "camera" | "library" | "files" | "canvas";
 
-export type AttachOption = { choice: AttachChoice; icon: IconName; title: string; detail: string };
+export type AttachOption = { choice: AttachChoice; icon: IconName; title: string; detail: string; badge?: string };
 
 const OPTIONS: AttachOption[] = [
   { choice: "camera", icon: "camera", title: "Camera", detail: "Snap your work" },
@@ -46,11 +47,22 @@ export function AttachSheet({
                 accessibilityLabel={option.title}
                 scale={0.98}
               >
-                <View className="h-11 w-11 items-center justify-center rounded-2xl bg-mint-soft">
-                  <Icon name={option.icon} size={19} color="mint-foreground" />
-                </View>
-                <View>
-                  <Text className="text-[17px] font-semibold text-foreground">{option.title}</Text>
+                {option.choice === "canvas" ? (
+                  <CanvasTile size={44} radius={16} />
+                ) : (
+                  <View className="h-11 w-11 items-center justify-center rounded-2xl bg-mint-soft">
+                    <Icon name={option.icon} size={19} color="mint-foreground" />
+                  </View>
+                )}
+                <View className="flex-1">
+                  <View className="flex-row items-center gap-2">
+                    <Text className="text-[17px] font-semibold text-foreground">{option.title}</Text>
+                    {option.badge ? (
+                      <View className="rounded-full bg-mint-soft px-2 py-0.5">
+                        <Text className="text-[11px] font-semibold text-mint-foreground">{option.badge}</Text>
+                      </View>
+                    ) : null}
+                  </View>
                   <Text className="text-[13px] text-muted">{option.detail}</Text>
                 </View>
               </Tappable>

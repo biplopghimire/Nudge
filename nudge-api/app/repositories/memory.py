@@ -13,6 +13,8 @@ from datetime import UTC, datetime
 
 from app.domain import (
     Assignment,
+    CanvasConnection,
+    CanvasLink,
     Chunk,
     Course,
     CourseSettings,
@@ -43,6 +45,8 @@ class InMemoryRepository(Repository):
         self.messages = {m.id: m for m in seed.messages}
         self.flags = {f.id: f for f in seed.flags}
         self.trending = {t.id: t for t in seed.trending}
+        self.canvas_connections: dict[str, CanvasConnection] = {}
+        self.canvas_links: dict[str, CanvasLink] = {}
 
     # ---- users ----
 
@@ -129,6 +133,14 @@ class InMemoryRepository(Repository):
             self.materials[material.id] = material
             return material
 
+    def set_material_help(self, material_id: str, help_level: str | None, restricted: bool) -> None:
+        with self._lock:
+            self.materials[material_id].help_level = help_level
+            self.materials[material_id].restricted = restricted
+            for chunk in self.chunks.values():
+                if chunk.material_id == material_id:
+                    chunk.restricted = restricted
+
     def set_material_status(self, material_id: str, status: MaterialStatus, error: str | None = None) -> None:
         with self._lock:
             self.materials[material_id].status = status
@@ -149,6 +161,51 @@ class InMemoryRepository(Repository):
         with self._lock:
             self.assignments[assignment.id] = assignment
             return assignment
+
+    def update_assignment(self, assignment: Assignment) -> None:
+        with self._lock:
+            self.assignments[assignment.id] = replace(assignment)
+
+    # ---- Canvas ----
+
+    def get_canvas_connection(self, user_id: str) -> CanvasConnection | None:
+        connection = self.canvas_connections.get(user_id)
+        return replace(connection) if connection else None
+
+    def save_canvas_connection(self, connection: CanvasConnection) -> None:
+        with self._lock:
+            self.canvas_connections[connection.user_id] = replace(connection)
+
+    def delete_canvas_connection(self, user_id: str) -> None:
+        with self._lock:
+            self.canvas_connections.pop(user_id, None)
+
+    def get_canvas_link(self, course_id: str) -> CanvasLink | None:
+        link = self.canvas_links.get(course_id)
+        return replace(link, items=dict(link.items)) if link else None
+
+    def save_canvas_link(self, link: CanvasLink) -> None:
+        with self._lock:
+            self.canvas_links[link.course_id] = replace(link, items=dict(link.items))
+
+    def delete_canvas_link(self, course_id: str) -> None:
+        with self._lock:
+            self.canvas_links.pop(course_id, None)
+
+    def claim_canvas_sync(self, course_id: str, synced_before: datetime, now: datetime) -> bool:
+        with self._lock:
+            link = self.canvas_links.get(course_id)
+            if not link or not link.auto_sync or (link.synced_at and link.synced_at >= synced_before):
+                return False
+            link.synced_at = now
+            return True
+
+    def list_canvas_links_due(self, synced_before: datetime) -> list[CanvasLink]:
+        return [
+            replace(link, items=dict(link.items))
+            for link in self.canvas_links.values()
+            if link.auto_sync and (not link.synced_at or link.synced_at < synced_before)
+        ]
 
     # ---- chunks ----
 

@@ -1,0 +1,28 @@
+{
+  "method": "GET",
+  "path": "/teacher/canvas/courses",
+  "description": "The teacher's Canvas courses, newest first, to pick one to import. `role` is the teacher's role in it (teacher, ta, designer, student).",
+  "usedOn": [
+    "Teacher · New course (Import from Canvas)",
+    "Teacher · Course options (Canvas)"
+  ],
+  "types": {
+    "request": null,
+    "response": "GetCanvasCoursesResponse"
+  },
+  "request": {},
+  "response": {
+    "status": 200,
+    "body": {
+      "courses": [
+        {
+          "id": "1001",
+          "name": "Application Design and Development",
+          "courseCode": "67272",
+          "term": "Fall 2026",
+          "role": "teacher"
+        }
+      ]
+    }
+  }
+}
