@@ -6,7 +6,7 @@ import { Share, Text, View } from "react-native";
 import Animated, { FadeInDown, ZoomIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { NudgeMark } from "@/components/brand/nudge-avatar";
+import { NudgeMarkPop } from "@/components/brand/nudge-avatar";
 import { Icon } from "@/components/ui/icon";
 import { Tappable } from "@/components/ui/tappable";
 import { haptics } from "@/lib/haptics";
@@ -28,9 +28,7 @@ export default function ShareCode() {
   return (
     <View className="flex-1 bg-background px-6" style={{ paddingBottom: insets.bottom + 12 }}>
       <View className="flex-1 items-center justify-center">
-        <Animated.View entering={ZoomIn.springify().damping(springs.bouncy.damping)}>
-          <NudgeMark size={84} state="happy" />
-        </Animated.View>
+        <NudgeMarkPop size={84} />
         <Animated.Text entering={FadeInDown.delay(120)} className="mt-6 text-[26px] font-bold tracking-tight text-foreground">
           Course created
         </Animated.Text>
