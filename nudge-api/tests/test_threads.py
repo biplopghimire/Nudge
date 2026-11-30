@@ -1,3 +1,8 @@
+from datetime import datetime, timezone
+
+from app.domain import Message
+from app.services.threads import current_versions
+
 C272 = "c0000000-0272-4000-8000-000000000001"
 C213 = "c0000000-0213-4000-8000-00000000000a"  # Prof. K's; Sam is enrolled, Alex is not
 PS4 = "b0000000-0004-4000-8000-000000000001"
@@ -195,11 +200,7 @@ def test_a_reported_version_stays_reported(client, sam):
     assert messages[-2]["flagged"] is True
 
 
-def test_older_versions_are_left_out_of_what_the_ai_sees(sam):
-    from app.domain import Message
-    from app.services.threads import current_versions
-    from datetime import datetime, timezone
-
+def test_older_versions_are_left_out_of_what_the_ai_sees():
     now = datetime.now(timezone.utc)
     q = Message(id="q", thread_id="t", role="student", content="?", created_at=now)
     v1 = Message(id="v1", thread_id="t", role="nudge", content="one", created_at=now)
