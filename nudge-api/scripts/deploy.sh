@@ -57,7 +57,7 @@ gcloud run deploy "$SERVICE" \
   --allow-unauthenticated \
   --no-cpu-throttling --cpu 1 --memory 1Gi --timeout 300 \
   --min-instances 0 --max-instances 2 \
-  --set-env-vars "NUDGE_REPOSITORY=postgres,NUDGE_AI=gemini,NUDGE_STORAGE=gcs,NUDGE_AUTH=jwt" \
+  --set-env-vars "NUDGE_REPOSITORY=postgres,NUDGE_AI=gemini,NUDGE_STORAGE=gcs,NUDGE_AUTH=jwt,NUDGE_CANVAS=live" \
   --set-secrets "NUDGE_DATABASE_URL=nudge-database-url:latest,NUDGE_GEMINI_API_KEY=nudge-gemini-api-key:latest,NUDGE_JWT_SECRET=nudge-jwt-secret:latest"
 
 # A preview deploy (--no-traffic --tag name) pins traffic to the old revision;

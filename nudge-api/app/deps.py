@@ -15,12 +15,15 @@ from app.domain import User
 from app.errors import forbidden
 from app.integrations.ai import AIClient, MockAIClient
 from app.integrations.auth import AuthProvider, JWTAuthProvider, MockAuthProvider
+from app.integrations.secrets import SecretBox
 from app.integrations.storage import LocalStorage, MockStorage, StorageClient
 from app.repositories.base import Repository
 from app.repositories.memory import InMemoryRepository
 from app.services.auth import AuthService
+from app.services.canvas import CanvasService
 from app.services.chat import ChatService
 from app.services.ingestion import IngestionService
+from app.services.material_files import MaterialFiles
 from app.services.student import StudentService
 from app.services.teacher import TeacherService
 from app.services.threads import ThreadService
@@ -78,6 +81,7 @@ class Container:
     ai: AIClient
     storage: StorageClient
     auth_provider: AuthProvider
+    secrets: SecretBox
 
     @classmethod
     def build(cls, settings: Settings) -> "Container":
@@ -87,11 +91,12 @@ class Container:
             ai=build_ai(settings),
             storage=build_storage(settings),
             auth_provider=build_auth(settings),
+            secrets=SecretBox(settings.canvas_secret or settings.jwt_secret),
         )
 
     @property
     def views(self) -> Views:
-        return Views(self.repo, self.storage, self.settings)
+        return Views(self.repo, self.storage, self.settings, self.secrets)
 
     @property
     def auth(self) -> AuthService:
@@ -113,6 +118,14 @@ class Container:
     def ingestion(self) -> IngestionService:
         delay = self.settings.mock_processing_seconds if self.settings.ai == "mock" else 0.0
         return IngestionService(self.repo, self.ai, self.storage, mock_delay_seconds=delay)
+
+    @property
+    def material_files(self) -> MaterialFiles:
+        return MaterialFiles(self.repo, self.storage, self.secrets)
+
+    @property
+    def canvas_import(self) -> CanvasService:
+        return CanvasService(self.repo, self.storage, self.ingestion, self.settings, self.secrets)
 
 
 # ---- FastAPI dependencies ----
@@ -139,6 +152,14 @@ def get_teacher_service(container: Container = Depends(get_container)) -> Teache
 
 def get_ingestion_service(container: Container = Depends(get_container)) -> IngestionService:
     return container.ingestion
+
+
+def get_material_files(container: Container = Depends(get_container)) -> MaterialFiles:
+    return container.material_files
+
+
+def get_canvas_service(container: Container = Depends(get_container)) -> CanvasService:
+    return container.canvas_import
 
 
 _bearer = HTTPBearer(auto_error=False)

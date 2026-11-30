@@ -14,9 +14,10 @@ import logging
 import mimetypes
 import re
 import time
+from html.parser import HTMLParser
 
 from app.domain import Chunk, Material
-from app.integrations.ai import AIClient, AIUnavailable
+from app.integrations.ai import AIClient, AIUnavailable, TranscribedPage
 from app.integrations.storage import StorageClient
 from app.repositories.base import Repository
 from app.services.common import citation_title, new_id
@@ -34,6 +35,85 @@ def split_into_chunks(text: str, max_words: int = MAX_CHUNK_WORDS) -> list[str]:
         for start in range(0, len(words), max_words):
             pieces.append(" ".join(words[start : start + max_words]))
     return [p for p in pieces if p]
+
+
+HEADING_MARK = "\x01"
+
+
+class _TextExtractor(HTMLParser):
+    BLOCKS = {"p", "div", "br", "li", "tr", "table", "ul", "ol", "section"}
+    HEADINGS = {"h1", "h2", "h3", "h4", "h5", "h6"}
+    SKIP = {"script", "style", "head"}
+
+    def __init__(self):
+        super().__init__()
+        self.parts: list[str] = []
+        self._skipping = 0
+
+    def handle_starttag(self, tag, attrs):
+        if tag in self.SKIP:
+            self._skipping += 1
+        elif tag in self.HEADINGS:
+            self.parts.append("\n\n" + HEADING_MARK)
+        elif tag in self.BLOCKS:
+            self.parts.append("\n\n")
+        elif tag in ("td", "th"):
+            self.parts.append(" | ")
+
+    def handle_endtag(self, tag):
+        if tag in self.SKIP:
+            self._skipping = max(0, self._skipping - 1)
+        elif tag in self.BLOCKS or tag in self.HEADINGS:
+            self.parts.append("\n\n")
+
+    def handle_data(self, data):
+        if not self._skipping:
+            self.parts.append(data)
+
+
+def _html_paragraphs(markup: str) -> list[str]:
+    """Paragraphs of an HTML page; headings start with HEADING_MARK."""
+    parser = _TextExtractor()
+    parser.feed(markup)
+    text = "".join(parser.parts).replace("\xa0", " ")
+    paragraphs = [re.sub(r"\s+", " ", p).strip() for p in re.split(r"\n\s*\n", text)]
+    return [p for p in paragraphs if p.strip(HEADING_MARK + " ")]
+
+
+def html_to_text(markup: str) -> str:
+    """Readable text from an HTML page (a Canvas syllabus), paragraphs separated by blank lines."""
+    return "\n\n".join(p.lstrip(HEADING_MARK) for p in _html_paragraphs(markup))
+
+
+def _pack(paragraphs: list[str], max_words: int = MAX_CHUNK_WORDS) -> str:
+    """Join short paragraphs into groups of up to max_words, one group per blank-line block,
+    so split_into_chunks makes one chunk per group instead of one per paragraph."""
+    groups: list[list[str]] = [[]]
+    words = 0
+    for paragraph in paragraphs:
+        count = len(paragraph.split())
+        if groups[-1] and words + count > max_words:
+            groups.append([])
+            words = 0
+        groups[-1].append(paragraph)
+        words += count
+    return "\n\n".join("\n".join(group) for group in groups if group)
+
+
+def read_text_file(data: bytes, mime_type: str) -> list[TranscribedPage]:
+    """A web page or text file, one section per heading. It has no pages, so page is always 1."""
+    text = data.decode("utf-8", errors="replace")
+    if mime_type != "text/html":
+        return [TranscribedPage(page=1, text=text)] if text.strip() else []
+    sections: list[tuple[str | None, list[str]]] = [(None, [])]
+    for paragraph in _html_paragraphs(text):
+        if paragraph.startswith(HEADING_MARK):
+            sections.append((paragraph.lstrip(HEADING_MARK).strip()[:80], []))
+        else:
+            sections[-1][1].append(paragraph)
+    return [
+        TranscribedPage(page=1, text=_pack(body), heading=heading) for heading, body in sections if body
+    ]
 
 
 EMBED_STEP = 50  # chunks embedded per progress update
@@ -106,11 +186,18 @@ class IngestionService:
             stage = f"Reading page {done} of {total}" if total > 1 else "Reading the photo"
             self._progress(material.id, 2 + 73 * done / max(total, 1), stage)
 
-        drafts: list[tuple[int, str, str]] = []  # (page, heading, content)
-        for page in self.ai.transcribe(data, mime_type, on_progress=on_pages):
-            heading = f"{title}, page {page.page}" + (f" ({page.heading})" if page.heading else "")
+        if mime_type.startswith("text/"):
+            pages = read_text_file(data, mime_type)  # already text, e.g. a Canvas syllabus
+        else:
+            pages = self.ai.transcribe(data, mime_type, on_progress=on_pages)
+
+        drafts: list[tuple[int | None, str, str]] = []  # (page, heading, content)
+        for page in pages:
+            label = title if mime_type.startswith("text/") else f"{title}, page {page.page}"
+            heading = label + (f" ({page.heading})" if page.heading else "")
+            page_number = None if mime_type.startswith("text/") else page.page  # a web page has no pages
             for piece in split_into_chunks(page.text):
-                drafts.append((page.page, heading, f"{heading}. {piece}"))
+                drafts.append((page_number, heading, f"{heading}. {piece}"))
         if not drafts:
             raise FileUnreadable("Couldn't find any text in this file. If it's a scan, try a clearer copy.")
 

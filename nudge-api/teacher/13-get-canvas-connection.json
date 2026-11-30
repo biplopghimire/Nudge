@@ -1,0 +1,25 @@
+{
+  "method": "GET",
+  "path": "/teacher/canvas",
+  "description": "Whether the teacher has connected their Canvas account, and as whom. The token is never sent back.",
+  "usedOn": [
+    "Teacher · Connect Canvas",
+    "Teacher · Account"
+  ],
+  "types": {
+    "request": null,
+    "response": "CanvasConnectionResponse"
+  },
+  "request": {},
+  "response": {
+    "status": 200,
+    "body": {
+      "connection": {
+        "connected": true,
+        "canvasUrl": "https://canvas.cmu.edu",
+        "userName": "Mock Teacher",
+        "connectedAt": "2026-11-27T15:00:00Z"
+      }
+    }
+  }
+}

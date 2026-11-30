@@ -1,0 +1,41 @@
+{
+  "method": "PATCH",
+  "path": "/teacher/materials/{materialId}",
+  "description": "Change how Nudge helps with a file. info: answers directly (syllabus, schedule). learning: explains freely (lectures, readings). practice: guides, never gives final answers (homework, labs, activities). assessment: never helps solve (quizzes, exams). solution: a private answer key or rubric; hidden from students, never quoted or mentioned, only used to check their work.",
+  "usedOn": [
+    "Teacher · Course (file menu)"
+  ],
+  "types": {
+    "request": "UpdateMaterialRequest",
+    "response": "UpdateMaterialResponse"
+  },
+  "request": {
+    "params": {
+      "materialId": "d0000000-0006-4000-8000-000000000001"
+    },
+    "body": {
+      "helpLevel": "practice"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "material": {
+        "id": "d0000000-0006-4000-8000-000000000001",
+        "courseId": "c0000000-0272-4000-8000-000000000001",
+        "title": "Lecture 6 - Substitution.pdf",
+        "kind": "slides",
+        "sizeBytes": 2516582,
+        "restricted": false,
+        "status": "processing",
+        "progress": 0,
+        "stage": "Waiting to start",
+        "etaSeconds": null,
+        "error": null,
+        "helpLevel": "learning",
+        "thumbnailPath": "/materials/thumbnails/gAAAAABm-example-signed-token",
+        "filePath": "/materials/files/gAAAAABm-example-signed-token"
+      }
+    }
+  }
+}

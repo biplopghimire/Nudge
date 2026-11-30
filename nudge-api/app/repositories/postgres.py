@@ -18,6 +18,8 @@ from psycopg_pool import ConnectionPool
 
 from app.domain import (
     Assignment,
+    CanvasConnection,
+    CanvasLink,
     Chunk,
     Citation,
     Course,
@@ -39,12 +41,15 @@ COURSE_COLUMNS = (
 )
 MATERIAL_COLUMNS = (
     "id, course_id, title, kind, size_bytes, storage_path, restricted, status, uploaded_at, error, "
-    "progress, stage, processing_started_at"
+    "progress, stage, processing_started_at, help_level"
 )
 CHUNK_COLUMNS = "id, course_id, material_id, content, page, heading, restricted"
 THREAD_COLUMNS = "id, user_id, course_id, title, updated_at, assignment_id, owner_role"
 MESSAGE_COLUMNS = (
     "id, thread_id, role, content, created_at, attachment_path, attachment_type, attachment_source, citations"
+)
+CANVAS_LINK_COLUMNS = (
+    "course_id, canvas_course_id, canvas_course_name, auto_sync, synced_at, items, syllabus_hash, last_error"
 )
 FLAG_COLUMNS = "id, message_id, course_id, reason, created_at, note, status, correction"
 
@@ -233,12 +238,21 @@ class PostgresRepository(Repository):
     def create_material(self, material: Material) -> Material:
         row = self._one(
             "insert into materials (id, course_id, title, kind, size_bytes, storage_path, restricted, status, "
-            "uploaded_at) values (%(id)s, %(course_id)s, %(title)s, %(kind)s, %(size_bytes)s, %(storage_path)s, "
-            "%(restricted)s, %(status)s, coalesce(%(uploaded_at)s, now())) "
+            "uploaded_at, help_level) values (%(id)s, %(course_id)s, %(title)s, %(kind)s, %(size_bytes)s, "
+            "%(storage_path)s, %(restricted)s, %(status)s, coalesce(%(uploaded_at)s, now()), %(help_level)s) "
             f"returning {MATERIAL_COLUMNS}",
             material.__dict__,
         )
         return Material(**row)
+
+    def set_material_help(self, material_id: str, help_level: str | None, restricted: bool) -> None:
+        with self.pool.connection() as conn, conn.transaction():
+            conn.execute(
+                "update materials set help_level = %(l)s, restricted = %(r)s where id = %(id)s",
+                {"l": help_level, "r": restricted, "id": material_id},
+            )
+            conn.execute("update chunks set restricted = %(r)s where material_id = %(id)s",
+                         {"r": restricted, "id": material_id})
 
     def set_material_status(self, material_id: str, status: MaterialStatus, error: str | None = None) -> None:
         self._execute(
@@ -284,6 +298,70 @@ class PostgresRepository(Repository):
             assignment.__dict__,
         )
         return assignment
+
+    def update_assignment(self, assignment: Assignment) -> None:
+        self._execute(
+            "update assignments set title = %(title)s, short_title = %(short_title)s, due_at = %(due_at)s, "
+            "material_id = %(material_id)s where id = %(id)s",
+            assignment.__dict__,
+        )
+
+    # ---- Canvas ----
+
+    def get_canvas_connection(self, user_id: str) -> CanvasConnection | None:
+        row = self._one(
+            "select user_id, base_url, token_ciphertext, canvas_user_name, connected_at "
+            "from canvas_connections where user_id = %(u)s",
+            {"u": user_id},
+        )
+        return CanvasConnection(**row) if row else None
+
+    def save_canvas_connection(self, connection: CanvasConnection) -> None:
+        self._execute(
+            "insert into canvas_connections (user_id, base_url, token_ciphertext, canvas_user_name, connected_at) "
+            "values (%(user_id)s, %(base_url)s, %(token_ciphertext)s, %(canvas_user_name)s, "
+            "coalesce(%(connected_at)s, now())) "
+            "on conflict (user_id) do update set base_url = excluded.base_url, "
+            "token_ciphertext = excluded.token_ciphertext, canvas_user_name = excluded.canvas_user_name, "
+            "connected_at = excluded.connected_at",
+            connection.__dict__,
+        )
+
+    def delete_canvas_connection(self, user_id: str) -> None:
+        self._execute("delete from canvas_connections where user_id = %(u)s", {"u": user_id})
+
+    def get_canvas_link(self, course_id: str) -> CanvasLink | None:
+        row = self._one(f"select {CANVAS_LINK_COLUMNS} from canvas_links where course_id = %(c)s", {"c": course_id})
+        return CanvasLink(**row) if row else None
+
+    def save_canvas_link(self, link: CanvasLink) -> None:
+        self._execute(
+            f"insert into canvas_links ({CANVAS_LINK_COLUMNS}) values (%(course_id)s, %(canvas_course_id)s, "
+            "%(canvas_course_name)s, %(auto_sync)s, %(synced_at)s, %(items)s::jsonb, %(syllabus_hash)s, "
+            "%(last_error)s) on conflict (course_id) do update set canvas_course_id = excluded.canvas_course_id, "
+            "canvas_course_name = excluded.canvas_course_name, auto_sync = excluded.auto_sync, "
+            "synced_at = excluded.synced_at, items = excluded.items, syllabus_hash = excluded.syllabus_hash, "
+            "last_error = excluded.last_error",
+            {**link.__dict__, "items": json.dumps(link.items)},
+        )
+
+    def delete_canvas_link(self, course_id: str) -> None:
+        self._execute("delete from canvas_links where course_id = %(c)s", {"c": course_id})
+
+    def claim_canvas_sync(self, course_id: str, synced_before: datetime, now: datetime) -> bool:
+        return self._one(
+            "update canvas_links set synced_at = %(now)s where course_id = %(c)s and auto_sync "
+            "and (synced_at is null or synced_at < %(before)s) returning course_id",
+            {"c": course_id, "before": synced_before, "now": now},
+        ) is not None
+
+    def list_canvas_links_due(self, synced_before: datetime) -> list[CanvasLink]:
+        rows = self._all(
+            f"select {CANVAS_LINK_COLUMNS} from canvas_links "
+            "where auto_sync and (synced_at is null or synced_at < %(before)s)",
+            {"before": synced_before},
+        )
+        return [CanvasLink(**r) for r in rows]
 
     # ---- chunks ----
 

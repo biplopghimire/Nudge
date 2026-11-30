@@ -12,9 +12,21 @@ from dataclasses import dataclass, replace
 
 from app.domain import Chunk, Citation, Course, Message, Thread
 from app.errors import ApiError
-from app.integrations.ai import HISTORY_TURNS, TITLE_WORDS, AIClient, AIUnavailable, ReplyRequest, Source, Turn
+from app.integrations.ai import (
+    HISTORY_TURNS,
+    SAFE_FALLBACK,
+    TITLE_WORDS,
+    AIClient,
+    AIUnavailable,
+    CheckRequest,
+    ReplyRequest,
+    Source,
+    Turn,
+    rule_check,
+)
 from app.repositories.base import Repository
 from app.services.common import citation_title
+from app.services.help_levels import HelpLevel, level_of, question_level
 
 SEARCH_LIMIT = 20  # results from each search
 KEEP = 8           # chunks sent to Gemini
@@ -36,6 +48,9 @@ class EarlierAttachment:
 class Answer:
     content: str
     citations: list[Citation]
+    help_level: str = "learning"
+    checked: bool = False  # the reply went through the second check
+    rewritten: bool = False  # ...and was rewritten because it gave too much away
 
 
 def merge_rankings(*rankings: list[Chunk], keep: int = KEEP) -> list[Chunk]:
@@ -75,6 +90,13 @@ class ChatService:
         try:
             chunks = self.retrieve(course.id, question, include_restricted, self._search_context(history))
             sources = self._sources(chunks)
+            level: HelpLevel = "learning"
+            if thread.owner_role == "student":
+                level = question_level(
+                    [s.level for s in sources if not s.restricted and s.level],
+                    self._assignment_level(thread),
+                    settings.hints_only,
+                )
             reply = self.ai.generate_reply(
                 ReplyRequest(
                     question=question,
@@ -85,14 +107,46 @@ class ChatService:
                     attachment=attachment,
                     attachment_mime=attachment_mime,
                     history=self._turns(history, earlier_attachment),
+                    help_level=level,
                 )
             )
         except AIUnavailable as error:
             raise ApiError(503, "nudge_busy", "Nudge is busy right now. Try again in a minute.") from error
 
+        text, checked, rewritten = reply.text, False, False
+        private = [s.content for s in sources if s.restricted]
+        if thread.owner_role == "student" and (level in ("practice", "assessment") or private):
+            text, rewritten = self._checked(question, text, level, private)
+            checked = True
+
         used = [s for s in sources if s.number in reply.used_sources]
         citations = self._citations(chunks, used) if settings.cite_materials else []
-        return Answer(content=reply.text, citations=citations)
+        return Answer(content=text, citations=citations, help_level=level, checked=checked, rewritten=rewritten)
+
+    def _checked(self, question: str, text: str, level: str, private: list[str]) -> tuple[str, bool]:
+        """The second check: a strict reply is reviewed, and rewritten if it gives an answer away
+        or mentions a solution key. If even the rewrite fails the code checks, a safe reply is sent."""
+        request = CheckRequest(question=question, reply=text, help_level=level, private_texts=private)
+        try:
+            result = self.ai.check_reply(request)
+        except AIUnavailable:
+            result = rule_check(request)
+        if result.ok:
+            return text, False
+        rewrite = result.rewrite
+        if rewrite and rule_check(CheckRequest(question, rewrite, level, private)).ok:
+            return rewrite, True
+        return SAFE_FALLBACK.get(level, SAFE_FALLBACK["practice"]), True
+
+    def _assignment_level(self, thread: Thread) -> HelpLevel | None:
+        """A chat started from an assignment is held to that assignment's level (practice by default)."""
+        if not thread.assignment_id:
+            return None
+        assignment = self.repo.get_assignment(thread.assignment_id)
+        if not assignment:
+            return None
+        material = self.repo.get_material(assignment.material_id) if assignment.material_id else None
+        return level_of(material) if material else "practice"
 
     def title_for(
         self, question: str, attachment: bytes | None = None, attachment_mime: str | None = None
@@ -154,12 +208,21 @@ class ChatService:
 
     def _sources(self, chunks: list[Chunk]) -> list[Source]:
         titles: dict[str, str] = {}
+        levels: dict[str, HelpLevel] = {}
         for chunk in chunks:
             if chunk.material_id not in titles:
                 material = self.repo.get_material(chunk.material_id)
                 titles[chunk.material_id] = citation_title(material.title) if material else "Course material"
+                levels[chunk.material_id] = level_of(material) if material else "learning"
         return [
-            Source(number=i, title=titles[c.material_id], page=c.page, content=c.content, restricted=c.restricted)
+            Source(
+                number=i,
+                title=titles[c.material_id],
+                page=c.page,
+                content=c.content,
+                restricted=c.restricted,
+                level=None if c.restricted else levels[c.material_id],
+            )
             for i, c in enumerate(chunks, start=1)
         ]
 

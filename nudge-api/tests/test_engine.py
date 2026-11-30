@@ -166,21 +166,29 @@ def test_split_pdf_keeps_every_page():
 
 # ---- instructions ----
 
-def test_instructions_follow_settings():
-    hints = build_instructions(request_for([]))
-    assert "HINTS ONLY" in hints
-    full = build_instructions(ReplyRequest(question="q", settings=CourseSettings(hints_only=False), sources=[]))
-    assert "HINTS ONLY" not in full
-    teacher = build_instructions(request_for([], asker_role="teacher"))
-    assert "HINTS ONLY" not in teacher and "teacher" in teacher
+def test_instructions_follow_the_help_level():
+    def rules(level: str) -> str:
+        return build_instructions(request_for([], help_level=level))
+
+    assert "directly and completely" in rules("info")
+    assert "Explain clearly" in rules("learning")
+    assert "PRACTICE" in rules("practice") and "Never give the final answer" in rules("practice")
+    assert "ASSESSMENT" in rules("assessment") and "extremely strict" in rules("assessment")
+    teacher = build_instructions(request_for([], asker_role="teacher", help_level="assessment"))
+    assert "ASSESSMENT" not in teacher and "teacher" in teacher
     restricted = build_instructions(request_for([Source(1, "Key", 1, "x", restricted=True)]))
-    assert "solution keys" in restricted
+    assert "never mention that they exist" in restricted
 
 
 def test_sources_are_numbered_and_tagged():
-    text = format_sources([Source(1, "Lecture 7", 2, "LIATE"), Source(2, "PS 4 Solutions", 1, "x", restricted=True)])
-    assert "[1] Lecture 7, page 2\nLIATE" in text
-    assert "[2] RESTRICTED PS 4 Solutions, page 1" in text
+    text = format_sources([
+        Source(1, "Lecture 7", 2, "LIATE", level="learning"),
+        Source(2, "PS 4 Solutions", 1, "x", restricted=True),
+        Source(3, "Quiz 2", None, "q", level="assessment"),
+    ])
+    assert "[1] LEARNING MATERIAL, explain freely Lecture 7, page 2\nLIATE" in text
+    assert "[2] SOLUTION KEY (private) PS 4 Solutions, page 1" in text
+    assert "[3] QUIZ/EXAM, never help solve Quiz 2" in text
 
 
 # ---- ingestion ----

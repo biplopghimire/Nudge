@@ -2,6 +2,7 @@ import { useLocalSearchParams } from "expo-router";
 import { Skeleton } from "heroui-native";
 import { Text, View } from "react-native";
 
+import { CanvasSection } from "@/components/course/canvas-section";
 import { Badge } from "@/components/ui/list";
 import { SwitchRow } from "@/components/ui/profile";
 import { BackButton, Screen, SectionLabel } from "@/components/ui/screen";
@@ -57,6 +58,8 @@ export default function Options() {
             value={settings.deadlineReminders}
             onChange={(deadlineReminders) => update.mutate({ deadlineReminders })}
           />
+
+          <CanvasSection courseId={id} index={4} />
         </>
       )}
     </Screen>

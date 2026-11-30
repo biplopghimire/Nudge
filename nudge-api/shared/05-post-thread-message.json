@@ -49,12 +49,18 @@
           {
             "materialId": "d0000000-0006-4000-8000-000000000001",
             "title": "Lecture 6",
-            "page": 4
+            "page": 4,
+            "kind": "slides",
+            "thumbnailPath": "/materials/thumbnails/gAAAAABm-example-signed-token",
+            "helpLevel": "learning"
           },
           {
             "materialId": "d0000000-0004-4000-8000-000000000002",
             "title": "PS 4",
-            "page": 1
+            "page": 1,
+            "kind": "slides",
+            "thumbnailPath": "/materials/thumbnails/gAAAAABm-example-signed-token",
+            "helpLevel": "learning"
           }
         ],
         "createdAt": "2026-10-04T21:12:36Z"

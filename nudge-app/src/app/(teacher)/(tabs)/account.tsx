@@ -1,17 +1,21 @@
 import type { GetTeacherMeResponse, TeacherNotifications } from "@api";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { router } from "expo-router";
 import { Skeleton } from "heroui-native";
 import { View } from "react-native";
 
+import { Row } from "@/components/ui/list";
 import { ProfileHeader, SignOutRow, StatTiles, SwitchRow } from "@/components/ui/profile";
 import { Screen, SectionLabel } from "@/components/ui/screen";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { keys, useTeacherMe } from "@/lib/queries";
+import { canvasHost } from "@/lib/canvas-connect";
+import { keys, useCanvasConnection, useTeacherMe } from "@/lib/queries";
 
 export default function Account() {
   const { user, signOut } = useAuth();
   const me = useTeacherMe();
+  const canvas = useCanvasConnection().data?.connection;
   const client = useQueryClient();
 
   const notify = useMutation({
@@ -59,6 +63,19 @@ export default function Account() {
           />
         </>
       ) : null}
+
+      <SectionLabel>Canvas</SectionLabel>
+      <Row
+        index={4}
+        icon="link"
+        title={canvas?.connected ? "Canvas connected" : "Connect Canvas"}
+        subtitle={
+          canvas?.connected
+            ? [canvas.userName, canvas.canvasUrl ? canvasHost(canvas.canvasUrl) : null].filter(Boolean).join(" · ")
+            : "Import and sync your courses' files and deadlines"
+        }
+        onPress={() => router.push("/canvas/connect")}
+      />
 
       <SignOutRow onPress={signOut} />
     </Screen>

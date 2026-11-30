@@ -1,19 +1,23 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { router } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import { Button, Input, Label, Spinner, TextField, useToast } from "heroui-native";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { Text, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import Animated, { FadeInDown, FadeOut, LinearTransition } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AttachSheet, type AttachChoice } from "@/components/chat/attach-sheet";
+import { CanvasTile } from "@/components/brand/canvas-logo";
+import { CanvasSheet } from "@/components/course/canvas-sheet";
 import { Icon } from "@/components/ui/icon";
 import { Badge } from "@/components/ui/list";
 import { BackButton } from "@/components/ui/screen";
 import { Segmented } from "@/components/ui/segmented";
 import { Tappable } from "@/components/ui/tappable";
 import { api, ApiError } from "@/lib/api";
+import { nudgeCourseCode } from "@/lib/canvas-connect";
+import { importedSummary, type PendingCanvasImport, pendingCanvasImport } from "@/lib/canvas-import";
 import { fileSize } from "@/lib/format";
 import { haptics } from "@/lib/haptics";
 import { KIND_ICON, KIND_LABEL, MATERIAL_SOURCES, pickMaterials, type PickedFile } from "@/lib/materials";
@@ -21,7 +25,7 @@ import { layoutSpring, springs } from "@/lib/motion";
 import { keys } from "@/lib/queries";
 
 const SEMESTERS = ["Fall 2026", "Spring 2027"] as const;
-type Step = "idle" | "creating" | "uploading";
+type Step = "idle" | "creating" | "uploading" | "importing";
 
 export default function NewCourse() {
   const insets = useSafeAreaInsets();
@@ -34,6 +38,20 @@ export default function NewCourse() {
   const [step, setStep] = useState<Step>("idle");
   const [uploaded, setUploaded] = useState(0);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [canvasOpen, setCanvasOpen] = useState(false);
+  const [canvasImport, setCanvasImport] = useState<PendingCanvasImport | null>(null);
+
+  // The review screen hands back what the teacher picked.
+  useFocusEffect(
+    useCallback(() => {
+      const picked = pendingCanvasImport.take();
+      if (picked) {
+        haptics.tap();
+        setCanvasImport(picked);
+        setCode((current) => current.trim() || nudgeCourseCode(picked.course.courseCode));
+      }
+    }, []),
+  );
 
   const ready = code.trim().length >= 2 && section.trim().length > 0 && step === "idle";
 
@@ -42,6 +60,33 @@ export default function NewCourse() {
     if (picked.length) {
       haptics.tap();
       setFiles((current) => [...current, ...picked.filter((p) => !current.some((c) => c.uri === p.uri))]);
+    }
+  }
+
+  function reviewCanvasCourse(canvasId: string) {
+    router.push({ pathname: "/canvas/review", params: { canvasId } });
+  }
+
+  /** Runs after the course exists. Problems become a toast; the course is still ready. */
+  async function importFromCanvas(courseId: string): Promise<boolean> {
+    if (!canvasImport) return true;
+    setStep("importing");
+    try {
+      const result = await api.canvasImport(courseId, canvasImport.request);
+      const brought = importedSummary(result.materialsImported, result.assignmentsImported);
+      toast.show({
+        variant: result.warnings.length ? "warning" : "success",
+        label: `Imported ${brought} from Canvas`,
+        description: result.warnings.length ? result.warnings.join(" ") : "Files are being read now.",
+      });
+      return true;
+    } catch (error) {
+      toast.show({
+        variant: "warning",
+        label: "Couldn't import from Canvas",
+        description: error instanceof ApiError ? error.message : "Your course is ready. Add files from the course page.",
+      });
+      return false;
     }
   }
 
@@ -62,6 +107,7 @@ export default function NewCourse() {
         }
         setUploaded(index + 1);
       }
+      const imported = await importFromCanvas(course.id);
       client.invalidateQueries({ queryKey: keys.teacherCourses });
       if (failed.length) {
         haptics.error();
@@ -70,8 +116,10 @@ export default function NewCourse() {
           label: `${failed.length} ${failed.length === 1 ? "file" : "files"} didn't upload`,
           description: "Your course is ready. Add them again from the course page.",
         });
-      } else {
+      } else if (imported) {
         haptics.success();
+      } else {
+        haptics.error();
       }
       router.replace({ pathname: "/course/[id]/share", params: { id: course.id, code: course.joinCode ?? "", name: `${course.code} · ${course.section}` } });
     } catch (error) {
@@ -108,9 +156,62 @@ export default function NewCourse() {
         </View>
 
         <Text className="mb-3 mt-8 text-[13px] font-medium text-muted">Course materials</Text>
+
+        {canvasImport ? (
+          <Animated.View
+            entering={FadeInDown.springify().damping(springs.smooth.damping)}
+            exiting={FadeOut.duration(150)}
+            className="flex-row items-center gap-3 rounded-2xl border border-separator bg-surface px-3.5 py-3"
+          >
+            <CanvasTile size={44} radius={14} />
+            <View className="flex-1">
+              <Text className="text-[15px] font-semibold text-foreground" numberOfLines={1}>
+                {canvasImport.course.name}
+              </Text>
+              <Text className="mt-0.5 text-[12px] text-muted" numberOfLines={1}>
+                {canvasImport.summary}
+                {canvasImport.request.autoSync ? " · Auto sync on" : ""}
+              </Text>
+            </View>
+            {step === "importing" ? (
+              <Spinner size="sm" />
+            ) : step === "idle" ? (
+              <View className="flex-row items-center gap-3">
+                <Tappable
+                  onPress={() => reviewCanvasCourse(canvasImport.course.id)}
+                  hitSlop={10}
+                  accessibilityRole="button"
+                  className="rounded-full bg-surface-secondary px-3 py-1.5"
+                >
+                  <Text className="text-[13px] font-semibold text-accent">Edit</Text>
+                </Tappable>
+                <Tappable onPress={() => setCanvasImport(null)} hitSlop={10} accessibilityLabel="Don't import from Canvas">
+                  <Icon name="close" size={13} color="muted" />
+                </Tappable>
+              </View>
+            ) : null}
+          </Animated.View>
+        ) : (
+          <Tappable
+            onPress={() => setCanvasOpen(true)}
+            className="flex-row items-center gap-3 rounded-2xl border border-separator bg-surface px-3.5 py-3"
+            accessibilityRole="button"
+            accessibilityLabel="Import from Canvas"
+            disabled={step !== "idle"}
+            scale={0.98}
+          >
+            <CanvasTile size={44} radius={14} />
+            <View className="flex-1">
+              <Text className="text-[16px] font-semibold text-foreground">Import from Canvas</Text>
+              <Text className="mt-0.5 text-[13px] text-muted">Syllabus, files and deadlines, kept in sync</Text>
+            </View>
+            <Icon name="chevronRight" size={13} color="muted" />
+          </Tappable>
+        )}
+
         <Tappable
           onPress={() => setSheetOpen(true)}
-          className="flex-row items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-border py-5"
+          className="mt-3 flex-row items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-border py-5"
           accessibilityRole="button"
         >
           <Icon name="plus" size={14} color="accent" />
@@ -160,11 +261,18 @@ export default function NewCourse() {
           ) : (
             <View className="flex-row items-center gap-2">
               <Spinner size="sm" color="accent-foreground" />
-              <Button.Label>{step === "creating" ? "Creating…" : `Uploading ${uploaded + 1} of ${files.length}…`}</Button.Label>
+              <Button.Label>
+                {step === "creating"
+                  ? "Creating…"
+                  : step === "importing"
+                    ? "Importing from Canvas…"
+                    : `Uploading ${uploaded + 1} of ${files.length}…`}
+              </Button.Label>
             </View>
           )}
         </Button>
       </View>
+      <CanvasSheet isOpen={canvasOpen} onOpenChange={setCanvasOpen} onPick={(course) => reviewCanvasCourse(course.id)} />
       <AttachSheet isOpen={sheetOpen} onOpenChange={setSheetOpen} onChoose={addFiles} options={MATERIAL_SOURCES} />
     </View>
   );

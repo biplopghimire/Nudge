@@ -18,6 +18,7 @@ class Settings(BaseSettings):
     ai: Literal["mock", "gemini"] = "mock"
     storage: Literal["mock", "local", "gcs"] = "mock"
     auth: Literal["mock", "jwt"] = "mock"
+    canvas: Literal["mock", "live"] = "mock"
 
     # Postgres (Supabase). Read as NUDGE_DATABASE_URL.
     database_url: str | None = None
@@ -39,6 +40,14 @@ class Settings(BaseSettings):
     bucket: str = "nudge-course-files"
     gcs_signer: str | None = "nudge-backend@nudge-513020.iam.gserviceaccount.com"
     local_storage_dir: str = ".storage"
+
+    # Canvas. "live" talks to each teacher's own Canvas with the token they connect;
+    # "mock" uses an example course. Tokens are encrypted with canvas_secret
+    # (falls back to jwt_secret). cron_secret protects POST /canvas/sync-due.
+    canvas_secret: str | None = None
+    canvas_max_files: int = 100
+    canvas_sync_minutes: int = 30
+    cron_secret: str | None = None
 
     # App behavior.
     current_semester: str = "Fall 2026"

@@ -49,6 +49,7 @@ create table materials (
   progress    integer not null default 0, -- added: 0-100 while processing
   stage       text,                       -- added: 'Reading pages 9-16 of 40'
   processing_started_at timestamptz,      -- added: for the time-left estimate
+  help_level  text check (help_level in ('info', 'learning', 'practice', 'assessment')),  -- added: null follows kind
   uploaded_at timestamptz not null default now()
 );
 
@@ -120,4 +121,25 @@ create table trending_topics (
   title         text not null,            -- 'Substitution in PS 4'
   student_count integer not null default 0,
   updated_at    timestamptz not null default now()
+);
+
+-- added: a teacher's Canvas account (the access token is encrypted by the API).
+create table canvas_connections (
+  user_id     uuid primary key references users(id) on delete cascade,
+  base_url    text not null,              -- 'https://canvas.cmu.edu'
+  token_ciphertext text not null,
+  canvas_user_name text,
+  connected_at timestamptz not null default now()
+);
+
+-- added: the Canvas course a Nudge course imports from, and auto sync.
+create table canvas_links (
+  course_id   uuid primary key references courses(id) on delete cascade,
+  canvas_course_id text not null,
+  canvas_course_name text not null,
+  auto_sync   boolean not null default false,
+  synced_at   timestamptz,
+  items       jsonb not null default '{}', -- {"file:123": materialId | null, "assignment:9": assignmentId | null}
+  syllabus_hash text,
+  last_error  text
 );

@@ -38,7 +38,10 @@
           "progress": 100,
           "stage": null,
           "etaSeconds": null,
-          "error": null
+          "error": null,
+          "helpLevel": "learning",
+          "thumbnailPath": "/materials/thumbnails/gAAAAABm-example-signed-token",
+          "filePath": "/materials/files/gAAAAABm-example-signed-token"
         },
         {
           "id": "d0000000-0004-4000-8000-000000000002",
@@ -51,7 +54,10 @@
           "progress": 100,
           "stage": null,
           "etaSeconds": null,
-          "error": null
+          "error": null,
+          "helpLevel": "practice",
+          "thumbnailPath": "/materials/thumbnails/gAAAAABm-example-signed-token",
+          "filePath": "/materials/files/gAAAAABm-example-signed-token"
         },
         {
           "id": "d0000000-0001-4000-8000-000000000003",
@@ -64,7 +70,10 @@
           "progress": 100,
           "stage": null,
           "etaSeconds": null,
-          "error": null
+          "error": null,
+          "helpLevel": "info",
+          "thumbnailPath": "/materials/thumbnails/gAAAAABm-example-signed-token",
+          "filePath": "/materials/files/gAAAAABm-example-signed-token"
         }
       ]
     }

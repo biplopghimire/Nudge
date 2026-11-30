@@ -1,0 +1,29 @@
+{
+  "method": "GET",
+  "path": "/teacher/courses/{courseId}/canvas",
+  "description": "The Canvas course this course is linked to, whether auto sync is on, and the last sync (lastError says why it failed). `link` is null when it isn't linked. Also runs an auto sync in the background when one is due.",
+  "usedOn": [
+    "Teacher · Course options (Canvas)"
+  ],
+  "types": {
+    "request": null,
+    "response": "CanvasLinkResponse"
+  },
+  "request": {
+    "params": {
+      "courseId": "c0000000-0272-4000-8000-000000000001"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "link": {
+        "canvasCourseId": "1001",
+        "canvasCourseName": "Application Design and Development",
+        "autoSync": true,
+        "syncedAt": "2026-11-27T15:04:00Z",
+        "lastError": null
+      }
+    }
+  }
+}

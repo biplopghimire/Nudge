@@ -1,3 +1,5 @@
+from typing import Literal
+
 from app.schemas.common import (
     CamelModel,
     CourseOut,
@@ -87,10 +89,8 @@ class MaterialResponse(CamelModel):
     material: MaterialOut
 
 
-class CanvasImportRequest(CamelModel):
-    syllabus: bool = True
-    files: bool = True
-    deadlines: bool = True
+class UpdateMaterialRequest(CamelModel):
+    help_level: Literal["info", "learning", "practice", "assessment", "solution"]
 
 
 class CourseStatsOut(CamelModel):

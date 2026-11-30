@@ -63,6 +63,8 @@ class Material:
     progress: int = 0  # 0-100 while processing
     stage: str | None = None  # "Reading pages 9-16 of 40"
     processing_started_at: datetime | None = None
+    # How much Nudge may help with it (services/help_levels.py). None: follows from kind.
+    help_level: str | None = None
 
 
 @dataclass
@@ -136,3 +138,30 @@ class TrendingTopic:
     course_id: str
     title: str
     student_count: int
+
+
+@dataclass
+class CanvasConnection:
+    """A teacher's Canvas account. The access token is stored encrypted."""
+
+    user_id: str
+    base_url: str  # "https://canvas.cmu.edu"
+    token_ciphertext: str
+    canvas_user_name: str | None = None
+    connected_at: datetime | None = None
+
+
+@dataclass
+class CanvasLink:
+    """The Canvas course a Nudge course imports from, and what was already seen there."""
+
+    course_id: str
+    canvas_course_id: str
+    canvas_course_name: str
+    auto_sync: bool = False
+    synced_at: datetime | None = None
+    # "file:123" / "assignment:9" / "syllabus" -> the Nudge material or assignment id,
+    # or None when the teacher left it out (sync never brings it back).
+    items: dict[str, str | None] = field(default_factory=dict)
+    syllabus_hash: str | None = None
+    last_error: str | None = None  # why the last sync failed, in words a teacher can act on

@@ -61,11 +61,18 @@ class MaterialOut(CamelModel):
     kind: Literal["slides", "notes", "homework", "syllabus", "photo", "other"]
     size_bytes: int
     restricted: bool
+    # How Nudge helps with it: info (answers directly), learning (explains), practice (guides),
+    # assessment (never helps solve), solution (a private key, never shown or mentioned).
+    help_level: Literal["info", "learning", "practice", "assessment", "solution"]
     status: Literal["processing", "ready", "failed"]
     progress: int = 0  # 0-100 while processing
     stage: str | None = None  # "Reading page 16 of 40"
     eta_seconds: int | None = None  # rough time left while processing
     error: str | None = None  # why it failed, when status is "failed"
+    # Links that open without logging in, for a few hours: the first page as a JPEG
+    # (PDFs and photos only) and the whole file.
+    thumbnail_path: str | None = None
+    file_path: str | None = None
 
 
 class ChatThreadOut(CamelModel):
@@ -82,6 +89,12 @@ class CitationOut(CamelModel):
     material_id: str
     title: str
     page: int | None = None
+    # What the source is ("slides" reads as "View slide"), and a picture of the cited page
+    # (a signed link that opens without logging in, for a few hours). None for answer keys.
+    kind: Literal["slides", "notes", "homework", "syllabus", "photo", "other"] | None = None
+    # How Nudge helps with the source, so the app can tint it the same way as its folder.
+    help_level: Literal["info", "learning", "practice", "assessment"] | None = None
+    thumbnail_path: str | None = None
 
 
 class AttachmentOut(CamelModel):

@@ -16,6 +16,8 @@ from datetime import datetime
 
 from app.domain import (
     Assignment,
+    CanvasConnection,
+    CanvasLink,
     Chunk,
     Course,
     CourseSettings,
@@ -102,6 +104,10 @@ class Repository(ABC):
         """Also records (or clears) the reason a file failed."""
 
     @abstractmethod
+    def set_material_help(self, material_id: str, help_level: str | None, restricted: bool) -> None:
+        """Set how much Nudge may help with a material. Restricted (solution keys) also updates its chunks."""
+
+    @abstractmethod
     def start_processing(self, material_id: str) -> None:
         """Status 'processing', progress 0, no error, start time now."""
 
@@ -119,6 +125,41 @@ class Repository(ABC):
 
     @abstractmethod
     def create_assignment(self, assignment: Assignment) -> Assignment: ...
+
+    @abstractmethod
+    def update_assignment(self, assignment: Assignment) -> None:
+        """Save a changed title, short title, due date or linked material."""
+
+    # ---- Canvas ----
+
+    @abstractmethod
+    def get_canvas_connection(self, user_id: str) -> CanvasConnection | None: ...
+
+    @abstractmethod
+    def save_canvas_connection(self, connection: CanvasConnection) -> None:
+        """Insert or replace the user's connection."""
+
+    @abstractmethod
+    def delete_canvas_connection(self, user_id: str) -> None: ...
+
+    @abstractmethod
+    def get_canvas_link(self, course_id: str) -> CanvasLink | None: ...
+
+    @abstractmethod
+    def save_canvas_link(self, link: CanvasLink) -> None:
+        """Insert or replace the course's link."""
+
+    @abstractmethod
+    def delete_canvas_link(self, course_id: str) -> None: ...
+
+    @abstractmethod
+    def claim_canvas_sync(self, course_id: str, synced_before: datetime, now: datetime) -> bool:
+        """Atomically set synced_at to now if auto sync is on and it was last synced before
+        `synced_before`. True means this caller should run the sync (no one else will)."""
+
+    @abstractmethod
+    def list_canvas_links_due(self, synced_before: datetime) -> list[CanvasLink]:
+        """Links with auto sync on, last synced before a time (or never)."""
 
     # ---- chunks (RAG) ----
 

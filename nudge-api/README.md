@@ -65,12 +65,13 @@ app/
   errors.py          {"error", "message"} error responses
   domain.py          internal records, one per database table (snake_case)
   routers/           HTTP only: parse the request, call a service
-    auth.py  threads.py  student.py  teacher.py
+    auth.py  threads.py  student.py  teacher.py  canvas.py
   services/          the app's logic: permissions, rules, building responses
     threads.py       chats for both roles: access checks, attachments, saving messages
     student.py  teacher.py  auth.py
     chat.py          RAG: embed, search two ways, merge, ask the AI, cite
     ingestion.py     uploaded file -> page text -> chunks -> embeddings
+    canvas.py        Canvas: teachers' connections, preview, import, course links and auto sync
     views.py         domain records -> API responses
   schemas/           request/response models, camelCase JSON (same names as nudge-types.ts)
   repositories/      all database access
@@ -84,6 +85,8 @@ app/
     gemini.py        Gemini: embeddings, PDF transcription, replies; timeouts and model fallback
     storage.py       file storage: in-memory mock, local disk, Google Cloud Storage
     auth.py
+    canvas.py        Canvas LMS: courses, syllabus, files, assignments (read only), and a mock course
+    secrets.py       encrypts stored Canvas tokens
 db/schema.sql        Postgres tables (Part 3 plus the columns the API needs)
 scripts/db.py        create the tables and load example data
 scripts/smoke.py     end-to-end check against a running server
@@ -114,6 +117,63 @@ citation chips. Solution keys are only searched when a student sends their own w
 
 **Reliability:** every Gemini call has a timeout. When a model is overloaded (503) or times out, the next model in the
 list is tried, then the whole list once more. If all fail, the API answers `503 nudge_busy` and nothing is saved.
+
+## Canvas
+
+All of it is in `services/canvas.py`; Nudge only ever reads from Canvas.
+
+**Connecting.** Each teacher connects their own Canvas account: they make an access token in Canvas (Account >
+Settings > Approved Integrations > New Access Token) and paste it in the app with their Canvas address.
+`PUT /teacher/canvas` checks it with Canvas, then stores it encrypted (`integrations/secrets.py`, key from
+`NUDGE_CANVAS_SECRET` or `NUDGE_JWT_SECRET`). The token is never sent back. The address must be public `https`.
+
+**Previewing and importing.** `GET /teacher/canvas/courses/{id}/preview` lists everything that could come in as
+items: files, Canvas Pages and assignments (with the start of their instructions), plus the course's modules. Each
+item has a tag (what it is), its availability to students in Canvas (`published`, `scheduled`, `unpublished`; an
+item that's only in unpublished or not-yet-open modules isn't available either), a status against the Nudge course,
+and links for a first-page thumbnail (`/canvas/thumbnails/...`, drawn with pdfium and cached in storage) and a full
+preview (`/canvas/previews/...`). Those links are signed and expire after three hours, so the app can load them
+without a login header. `POST /teacher/courses/{id}/canvas/import` brings in the picked items: files are downloaded
+and read in the background, pages are saved as HTML, and assignments become deadlines plus an HTML material with
+their instructions, linked to the deadline (so chats about it know what it asks and how strict to be). Only
+published items can come in, so nothing reaches students early; solution keys are the exception (they stay hidden).
+At most `NUDGE_CANVAS_MAX_FILES` (100) files per import.
+
+**Tags.** syllabus → info; slides, notes, photo, other → learning; homework, activity → practice; quiz → assessment;
+solution → a restricted material. Nudge guesses from names, folders and Canvas's own quiz flag; teachers correct
+it per item (`tags`). Solution keys are off unless picked and never come in by sync.
+
+**Auto sync.** The import links the course to the Canvas course and remembers every item it saw, including the ones
+the teacher left out (`canvas_links.items`). A sync brings in only items Canvas added since, updates changed due
+dates and titles, and reads the syllabus again when it changed; left-out items stay out. Teachers sync by hand
+(`POST .../canvas/sync`) or turn on auto sync (`PATCH .../canvas`), which runs in the background when a teacher or
+student opens the course, at most every `NUDGE_CANVAS_SYNC_MINUTES` (30). For courses nobody opens, a scheduler can
+call `POST /canvas/sync-due` with `X-Nudge-Cron: $NUDGE_CRON_SECRET`, for example every 30 minutes with Cloud Scheduler.
+A failed sync (say, the token was deleted in Canvas) is saved as `lastError` and shown to the teacher.
+
+Locally it uses a mock Canvas course (`1001`, any token except `invalid`). For real Canvas set `NUDGE_CANVAS=live`.
+
+## Help levels
+
+Each material has a help level (`services/help_levels.py`), set by the teacher (`PATCH /teacher/materials/{id}`)
+or following from its kind:
+
+| Level | For | How Nudge answers |
+|---|---|---|
+| `info` | syllabus, schedule, policies | Directly and completely |
+| `learning` | lectures, readings, notes, pages | Explains freely, with examples |
+| `practice` | homework, labs, in-class activities | Guides with hints; never final answers or full solutions |
+| `assessment` | quizzes, exams | Only clarifies wording and logistics; never helps solve |
+| `solution` (restricted) | answer keys, rubrics | Never shown, quoted or mentioned; only used to check work |
+
+For a student question, the strictest level among the three closest sources (and the assignment the chat is
+about) wins, so asking a quiz problem "in general" doesn't get around it. Each source is labelled with its level
+in the prompt. With the course's "hints only" off, practice relaxes to learning; assessments stay strict.
+
+Strict replies (practice, assessment, or whenever a solution key was used) get a second check before the student
+sees them: code checks catch mentions of an answer key or rubric and runs of words copied from one, then Gemini
+reviews the reply against the rules and rewrites it if it gives too much away. If the rewrite still fails the code
+checks, a safe guiding reply is sent instead. Teachers always get full answers.
 
 ## Deploying
 
@@ -186,4 +246,13 @@ Every request except login and sign-up sends `Authorization: Bearer {token}`. Af
 | POST | `/teacher/materials/{materialId}/retry` | Read a file that failed again, without uploading it again. | [10](teacher/10-post-material-retry.json) |
 | GET | `/teacher/materials/{materialId}/link` | Get a temporary link (15 minutes) to open one of your course files (test chat citations). | [11](teacher/11-get-material-link.json) |
 | GET | `/teacher/courses/{courseId}/dashboard` | Question count, active students, flagged count, trending topics and flagged answers waiting for review (student questions only). | [08](teacher/08-get-course-dashboard.json) |
-| POST | `/teacher/courses/{courseId}/canvas/import` | *Planned for v2, details TBD.* Import the syllabus, files and deadlines from Canvas. Returns 501 for now. | [09](teacher/09-post-canvas-import.json) |
+| GET | `/teacher/canvas` | Whether the teacher has connected Canvas, and as whom. | [13](teacher/13-get-canvas-connection.json) |
+| PUT | `/teacher/canvas` | Connect Canvas with an access token (checked with Canvas, stored encrypted). | [14](teacher/14-put-canvas-connection.json) |
+| DELETE | `/teacher/canvas` | Disconnect Canvas. | [15](teacher/15-delete-canvas-connection.json) |
+| GET | `/teacher/canvas/courses` | The teacher's Canvas courses, to pick one to import. | [12](teacher/12-get-canvas-courses.json) |
+| GET | `/teacher/canvas/courses/{canvasCourseId}/preview` | Everything an import would bring in, each with a status, so the teacher can pick. | [16](teacher/16-get-canvas-preview.json) |
+| POST | `/teacher/courses/{courseId}/canvas/import` | Import the picked syllabus, files and deadlines, and link the course to Canvas. | [09](teacher/09-post-canvas-import.json) |
+| GET | `/teacher/courses/{courseId}/canvas` | The linked Canvas course, auto sync and the last sync. | [17](teacher/17-get-course-canvas.json) |
+| PATCH | `/teacher/courses/{courseId}/canvas` | Turn auto sync on or off. | [18](teacher/18-patch-course-canvas.json) |
+| POST | `/teacher/courses/{courseId}/canvas/sync` | Sync with Canvas now. | [19](teacher/19-post-course-canvas-sync.json) |
+| DELETE | `/teacher/courses/{courseId}/canvas` | Unlink from Canvas (imported files stay). | [20](teacher/20-delete-course-canvas.json) |
