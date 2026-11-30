@@ -4,7 +4,7 @@ import { Button, Input, Label, Spinner, TextField, useToast } from "heroui-nativ
 import { useCallback, useState } from "react";
 import { Text, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
-import Animated, { FadeInDown, FadeOut, LinearTransition } from "react-native-reanimated";
+import Animated, { FadeOut, LinearTransition } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AttachSheet, type AttachChoice } from "@/components/chat/attach-sheet";
@@ -21,7 +21,7 @@ import { importedSummary, type PendingCanvasImport, pendingCanvasImport } from "
 import { fileSize } from "@/lib/format";
 import { haptics } from "@/lib/haptics";
 import { KIND_ICON, KIND_LABEL, MATERIAL_SOURCES, pickMaterials, type PickedFile } from "@/lib/materials";
-import { layoutSpring, springs } from "@/lib/motion";
+import { enterUp, layoutSpring } from "@/lib/motion";
 import { keys } from "@/lib/queries";
 import { formatCourseCode, isValidCourseCode } from "@/lib/validation";
 
@@ -167,7 +167,7 @@ export default function NewCourse() {
 
         {canvasImport ? (
           <Animated.View
-            entering={FadeInDown.springify().damping(springs.smooth.damping)}
+            entering={enterUp()}
             exiting={FadeOut.duration(150)}
             className="flex-row items-center gap-3 rounded-2xl border border-separator bg-surface px-3.5 py-3"
           >
@@ -230,7 +230,7 @@ export default function NewCourse() {
           {files.map((file, index) => (
             <Animated.View
               key={file.uri}
-              entering={FadeInDown.springify().damping(springs.smooth.damping)}
+              entering={enterUp()}
               exiting={FadeOut.duration(150)}
               layout={LinearTransition}
               className="flex-row items-center gap-3 border-b border-separator py-3.5"

@@ -31,7 +31,6 @@ import { useCallback, useEffect, useMemo, useRef } from "react";
 import { Pressable, Text, View } from "react-native";
 import Animated, {
   Easing,
-  FadeInDown,
   interpolate,
   SensorType,
   type SharedValue,
@@ -43,7 +42,6 @@ import Animated, {
   withDelay,
   withSpring,
   withTiming,
-  ZoomIn,
 } from "react-native-reanimated";
 
 import { TONE } from "@/components/course/canvas-items";
@@ -51,7 +49,7 @@ import { API_URL } from "@/lib/config";
 import { haptics } from "@/lib/haptics";
 import { levelChip, nudgeHelps } from "@/lib/help-levels";
 import { coverMaterials, fileCount, type Folder } from "@/lib/material-folders";
-import { springs } from "@/lib/motion";
+import { enterPop, enterUp, springs } from "@/lib/motion";
 
 const W = 340;
 const H = 272;
@@ -273,9 +271,7 @@ export function GlassFolder({
 
   return (
     <Animated.View
-      entering={FadeInDown.delay(index * 70)
-        .springify()
-        .damping(springs.smooth.damping)}
+      entering={enterUp(index * 70)}
     >
       <Pressable
         onPressIn={() => press.set(withSpring(1, springs.snappy))}
@@ -400,7 +396,7 @@ export function GlassFolder({
               </Animated.View>
               {fresh > 0 ? (
                 <Animated.View
-                  entering={ZoomIn.springify().damping(springs.bouncy.damping)}
+                  entering={enterPop(0, springs.bouncy)}
                   className="absolute right-2.5 top-2.5 rounded-full bg-accent px-2 py-0.5"
                 >
                   <Text className="text-[11px] font-bold text-accent-foreground">{`${fresh} new`}</Text>

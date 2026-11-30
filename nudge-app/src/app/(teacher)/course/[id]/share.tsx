@@ -3,14 +3,14 @@ import { router, useLocalSearchParams } from "expo-router";
 import { Button } from "heroui-native";
 import { useState } from "react";
 import { Share, Text, View } from "react-native";
-import Animated, { FadeInDown, ZoomIn } from "react-native-reanimated";
+import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { NudgeMarkPop } from "@/components/brand/nudge-avatar";
+import { NudgeMark } from "@/components/brand/nudge-avatar";
 import { Icon } from "@/components/ui/icon";
 import { Tappable } from "@/components/ui/tappable";
 import { haptics } from "@/lib/haptics";
-import { springs } from "@/lib/motion";
+import { enterPop, enterUp } from "@/lib/motion";
 
 /** The join code, big, with copy and share. Shown after creating a course. */
 export default function ShareCode() {
@@ -28,11 +28,12 @@ export default function ShareCode() {
   return (
     <View className="flex-1 bg-background px-6" style={{ paddingBottom: insets.bottom + 12 }}>
       <View className="flex-1 items-center justify-center">
-        <NudgeMarkPop size={84} />
-        <Animated.Text entering={FadeInDown.delay(120)} className="mt-6 text-[26px] font-bold tracking-tight text-foreground">
+        {/* The mascot stays put and just blinks, so the code is what moves on this screen. */}
+        <NudgeMark size={84} state="still" />
+        <Animated.Text entering={enterUp(120)} className="mt-6 text-[26px] font-bold tracking-tight text-foreground">
           Course created
         </Animated.Text>
-        <Animated.Text entering={FadeInDown.delay(180)} className="mt-1 text-[16px] text-muted">
+        <Animated.Text entering={enterUp(180)} className="mt-1 text-[16px] text-muted">
           Share this code with {name || "your class"}
         </Animated.Text>
 
@@ -40,7 +41,7 @@ export default function ShareCode() {
           {code.split("").map((char, index) => (
             <Animated.View
               key={index}
-              entering={ZoomIn.delay(260 + index * 70).springify().damping(springs.bouncy.damping)}
+              entering={enterPop(260 + index * 70)}
               className="h-16 w-12 items-center justify-center rounded-2xl bg-mint-soft"
             >
               <Text className="text-[30px] font-bold text-mint-foreground">{char}</Text>
@@ -48,7 +49,7 @@ export default function ShareCode() {
           ))}
         </View>
 
-        <Animated.View entering={FadeInDown.delay(760)} className="mt-8 flex-row gap-3">
+        <Animated.View entering={enterUp(760)} className="mt-8 flex-row gap-3">
           <Tappable onPress={copy} className="flex-row items-center gap-2 rounded-full bg-surface-secondary px-5 py-3" accessibilityRole="button">
             <Icon name={copied ? "check" : "copy"} size={15} color="accent" />
             <Text className="text-[15px] font-semibold text-accent">{copied ? "Copied" : "Copy"}</Text>

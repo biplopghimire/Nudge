@@ -1,10 +1,9 @@
 /** Wireframe artwork, with independently animated gills and blinking eyes. */
 import { useEffect } from "react";
-import { StyleSheet, View } from "react-native";
+import { View } from "react-native";
 import Animated, {
   cancelAnimation,
   Easing,
-  FadeIn,
   useAnimatedProps,
   useAnimatedStyle,
   useReducedMotion,
@@ -14,13 +13,13 @@ import Animated, {
   withSequence,
   withSpring,
   withTiming,
-  ZoomIn,
 } from "react-native-reanimated";
 import Svg, { G, Path } from "react-native-svg";
 
-import { springs, timings } from "@/lib/motion";
+import { springs } from "@/lib/motion";
 
-export type AvatarState = "idle" | "thinking" | "happy";
+/** `still` only blinks: no gill sway, breathing or hop. */
+export type AvatarState = "idle" | "thinking" | "happy" | "still";
 
 const AnimatedG = Animated.createAnimatedComponent(G);
 
@@ -42,16 +41,18 @@ export function NudgeAvatar({ size = 40, state = "idle" }: Props) {
     if (reduceMotion) return;
     const thinking = state === "thinking";
     const ease = Easing.inOut(Easing.sin);
-    sway.value = withRepeat(
-      withTiming(1, { duration: thinking ? 520 : 1600, easing: ease }),
-      -1,
-      true
-    );
-    breathe.value = withRepeat(
-      withTiming(1, { duration: thinking ? 700 : 2200, easing: ease }),
-      -1,
-      true
-    );
+    if (state !== "still") {
+      sway.value = withRepeat(
+        withTiming(1, { duration: thinking ? 520 : 1600, easing: ease }),
+        -1,
+        true
+      );
+      breathe.value = withRepeat(
+        withTiming(1, { duration: thinking ? 700 : 2200, easing: ease }),
+        -1,
+        true
+      );
+    }
     blink.value = withRepeat(
       withSequence(
         withDelay(thinking ? 1400 : 3200, withTiming(0.1, { duration: 90 })),
@@ -245,27 +246,6 @@ export function NudgeMark({ size = 56, state = "idle" }: Props) {
       style={{ width: size, height: size, borderRadius: size * 0.28, borderCurve: "continuous" }}
     >
       <NudgeAvatar size={size * 0.9} state={state} />
-    </View>
-  );
-}
-
-/**
- * NudgeMark that pops in, for celebrations. Only the mint tile zooms: the axolotl fades in at full size.
- * iOS draws the SVG once and then resamples that bitmap while a parent view scales it, so zooming the
- * artwork left it soft until its next redraw, the first blink about three seconds later (#76).
- */
-export function NudgeMarkPop({ size = 56, state = "happy" }: Props) {
-  return (
-    <View className="items-center justify-center" style={{ width: size, height: size }}>
-      <Animated.View
-        testID="nudge-mark-tile"
-        entering={ZoomIn.springify().damping(springs.bouncy.damping).stiffness(springs.bouncy.stiffness)}
-        className="bg-mint-soft"
-        style={[StyleSheet.absoluteFill, { borderRadius: size * 0.28, borderCurve: "continuous" }]}
-      />
-      <Animated.View testID="nudge-mark-art" entering={FadeIn.delay(80).duration(timings.base.duration)}>
-        <NudgeAvatar size={size * 0.9} state={state} />
-      </Animated.View>
     </View>
   );
 }

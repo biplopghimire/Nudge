@@ -14,7 +14,6 @@ import Animated, {
   withRepeat,
   withSpring,
   withTiming,
-  ZoomIn,
 } from "react-native-reanimated";
 
 import { TONE } from "@/components/course/canvas-items";
@@ -23,7 +22,7 @@ import { Tappable } from "@/components/ui/tappable";
 import { fileSize } from "@/lib/format";
 import { HELP_LEVEL, levelChip, nudgeHelps } from "@/lib/help-levels";
 import { KIND_ICON, KIND_LABEL } from "@/lib/materials";
-import { enterRow, springs } from "@/lib/motion";
+import { enterPop, enterRow, springs } from "@/lib/motion";
 
 export function timeLeft(seconds: number | null) {
   if (seconds == null) return null;
@@ -75,7 +74,7 @@ export function MaterialRow({
           ) : null}
         </View>
         {material.status === "ready" ? (
-          <Animated.View entering={ZoomIn.springify().damping(springs.bouncy.damping)}>
+          <Animated.View entering={enterPop(0, springs.bouncy)}>
             <Icon name="checkCircle" size={20} color="success" />
           </Animated.View>
         ) : failed ? (

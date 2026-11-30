@@ -4,7 +4,7 @@ import { Button, FieldError, Input, Label, Spinner, TextField, useToast } from "
 import { useState } from "react";
 import { Text, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
-import Animated, { FadeInDown, LinearTransition } from "react-native-reanimated";
+import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { NudgeMark } from "@/components/brand/nudge-avatar";
@@ -14,7 +14,7 @@ import { Tappable } from "@/components/ui/tappable";
 import { ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { haptics } from "@/lib/haptics";
-import { layoutSpring, springs } from "@/lib/motion";
+import { enterUp, layoutSpring } from "@/lib/motion";
 import { type AuthFields, type AuthMode, MIN_PASSWORD, validateAuth } from "@/lib/validation";
 
 type Mode = AuthMode;
@@ -76,7 +76,7 @@ export default function Welcome() {
       bottomOffset={24}
       keyboardShouldPersistTaps="handled"
     >
-      <Animated.View entering={FadeInDown.springify().damping(springs.smooth.damping)} className="items-center">
+      <Animated.View entering={enterUp()} className="items-center">
         <NudgeMark size={88} />
         <Text className="mt-6 text-[34px] font-bold tracking-tight text-foreground">Nudge</Text>
         <Text className="mt-2 text-center text-[16px] leading-6 text-muted">
@@ -84,7 +84,7 @@ export default function Welcome() {
         </Text>
       </Animated.View>
 
-      <Animated.View entering={FadeInDown.delay(120).springify().damping(springs.smooth.damping)} className="mt-10">
+      <Animated.View entering={enterUp(120)} className="mt-10">
         <Segmented
           value={mode}
           onChange={changeMode}
@@ -97,7 +97,7 @@ export default function Welcome() {
 
       <Animated.View layout={layoutSpring} className="mt-6 gap-4">
         {mode === "signUp" ? (
-          <Animated.View entering={FadeInDown.springify().damping(springs.smooth.damping)} layout={LinearTransition} className="gap-4">
+          <Animated.View entering={enterUp()} layout={layoutSpring} className="gap-4">
             <View className="flex-row gap-3">
               <RoleCard role="student" selected={role === "student"} onPress={() => setRole("student")} />
               <RoleCard role="teacher" selected={role === "teacher"} onPress={() => setRole("teacher")} />
