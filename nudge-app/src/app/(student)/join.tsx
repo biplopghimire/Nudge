@@ -13,18 +13,17 @@ import Animated, {
   useSharedValue,
   withSequence,
   withTiming,
-  ZoomIn,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { NudgeMark, NudgeMarkPop } from "@/components/brand/nudge-avatar";
+import { NudgeMark } from "@/components/brand/nudge-avatar";
 import { CodeInput, type CodeInputHandle } from "@/components/ui/code-input";
 import { Icon } from "@/components/ui/icon";
 import { BackButton } from "@/components/ui/screen";
 import { Tappable } from "@/components/ui/tappable";
 import { api, ApiError } from "@/lib/api";
 import { haptics } from "@/lib/haptics";
-import { springs } from "@/lib/motion";
+import { enterUp } from "@/lib/motion";
 import { keys } from "@/lib/queries";
 
 // Pause between the last character and sending the code, so the final box can land,
@@ -109,11 +108,11 @@ export default function Join() {
     const course = join.data.course;
     return (
       <Animated.View entering={FadeIn.duration(250)} className="flex-1 items-center justify-center bg-background px-8">
-        <NudgeMarkPop size={104} />
-        <Animated.Text entering={FadeInDown.delay(150)} className="mt-6 text-[26px] font-bold text-foreground">
+        <NudgeMark size={104} state="still" />
+        <Animated.Text entering={enterUp(150)} className="mt-6 text-[26px] font-bold text-foreground">
           {"You're in!"}
         </Animated.Text>
-        <Animated.Text entering={FadeInDown.delay(230)} className="mt-2 text-center text-[16px] text-muted">
+        <Animated.Text entering={enterUp(230)} className="mt-2 text-center text-[16px] text-muted">
           {course.code} · {course.section} with {course.teacherName}
         </Animated.Text>
       </Animated.View>

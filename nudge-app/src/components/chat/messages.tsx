@@ -10,7 +10,7 @@ import { NudgeAvatar } from "@/components/brand/nudge-avatar";
 import { Icon } from "@/components/ui/icon";
 import { Tappable } from "@/components/ui/tappable";
 import { haptics } from "@/lib/haptics";
-import { springs } from "@/lib/motion";
+import { spring, springs } from "@/lib/motion";
 
 import { ReplyText } from "./reply-text";
 import { Sources } from "./sources";
@@ -24,7 +24,7 @@ export function SentMessage({ message, localUri, pending }: { message: Message; 
 
   return (
     <Animated.View
-      entering={FadeInUp.springify().damping(springs.bouncy.damping).stiffness(springs.bouncy.stiffness)}
+      entering={spring(new FadeInUp(), springs.bouncy)}
       className="items-end gap-1.5 py-1.5"
     >
       {attachment || localUri ? (

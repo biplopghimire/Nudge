@@ -4,12 +4,12 @@ import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { type ComponentRef, forwardRef } from "react";
 import { StyleSheet, Text, TextInput, View } from "react-native";
-import Animated, { useAnimatedStyle, withSpring, ZoomIn, ZoomOut } from "react-native-reanimated";
+import Animated, { useAnimatedStyle, withSpring, ZoomOut } from "react-native-reanimated";
 import { useCSSVariable } from "uniwind";
 
 import { Icon } from "@/components/ui/icon";
 import { Tappable } from "@/components/ui/tappable";
-import { springs } from "@/lib/motion";
+import { enterPop, springs } from "@/lib/motion";
 
 export type PendingAttachment = { uri: string; name: string; type: string; source: AttachmentSource };
 
@@ -68,7 +68,7 @@ export const Composer = forwardRef<ComponentRef<typeof View>, Props>(function Co
         style={{ borderCurve: "continuous" }}
       >
         {attachment ? (
-          <Animated.View entering={ZoomIn.springify().damping(springs.bouncy.damping)} exiting={ZoomOut.duration(140)} className="flex-row px-3 pt-3">
+          <Animated.View entering={enterPop(0, springs.bouncy)} exiting={ZoomOut.duration(140)} className="flex-row px-3 pt-3">
             <View>
               {attachment.type === "application/pdf" ? (
                 <View className="h-16 w-16 items-center justify-center rounded-2xl bg-surface-secondary">
