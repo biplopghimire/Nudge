@@ -28,10 +28,14 @@ class Settings(BaseSettings):
     # Password for the example accounts loaded by scripts/db.py when NUDGE_AUTH=jwt.
     seed_password: str | None = None
 
-    # Gemini. Chat models are tried in order when one is overloaded.
+    # Gemini. Models are tried in order when one is overloaded or unavailable.
+    # Replies (and the second check on strict ones) use Gemini 4 Hydrogen: on Nudge's own
+    # tutoring cases it coached better than 3.x Flash at about the same price per token.
+    # Gemini 4 has no "Stable" label yet, so the stable 3.8 Flash comes next.
+    # Reading files stays on Flash-Lite: same text, about 3x faster and 8x cheaper.
     gemini_api_key: str | None = None
-    gemini_chat_models: list[str] = ["gemini-3.5-flash", "gemini-2.5-flash", "gemini-3.5-flash-lite"]
-    gemini_transcribe_models: list[str] = ["gemini-3.5-flash-lite", "gemini-2.5-flash"]
+    gemini_chat_models: list[str] = ["gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.5-flash-lite"]
+    gemini_transcribe_models: list[str] = ["gemini-3.5-flash-lite", "gemini-3.8-flash"]
     gemini_embedding_model: str = "gemini-embedding-2"
     gemini_timeout_seconds: float = 45.0
 
