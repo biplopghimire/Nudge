@@ -6,7 +6,8 @@
 #
 # It creates:
 # - a "github-deployer" service account with only the roles a Cloud Run source
-#   deploy needs (it can't read secrets or the database);
+#   deploy needs, plus reading the database URL secret so each deploy can migrate
+#   the database first (it can't read the other secrets);
 # - a Workload Identity Federation pool and provider that accept GitHub's sign-in
 #   only from pushes to main of biplopghimire/Nudge. No keys are created or stored.
 # Safe to run again: anything that already exists is kept.
@@ -51,6 +52,10 @@ for runas in "nudge-backend@$PROJECT.iam.gserviceaccount.com" "$PROJECT_NUMBER-c
   retry gcloud iam service-accounts add-iam-policy-binding "$runas" --project "$PROJECT" \
     --member "serviceAccount:$SA" --role roles/iam.serviceAccountUser --quiet >/dev/null && echo "   $runas"
 done
+
+step "Let it read the database URL, to migrate the database before each deploy"
+retry gcloud secrets add-iam-policy-binding nudge-database-url --project "$PROJECT" \
+  --member "serviceAccount:$SA" --role roles/secretmanager.secretAccessor --quiet >/dev/null && echo "   nudge-database-url"
 
 step "Workload Identity pool and GitHub provider"
 gcloud iam workload-identity-pools describe "$POOL" --project "$PROJECT" --location global >/dev/null 2>&1 \
