@@ -153,6 +153,7 @@ export interface Message {
   attachment: Attachment | null;
   citations: Citation[];
   createdAt: string;
+  flagged: boolean; // a Nudge reply someone has reported
 }
 
 // ---------------------------------------------------------------------------
@@ -265,6 +266,12 @@ export interface SendMessageResponse {
   reply: Message;
 }
 
+// POST /threads/{threadId}/messages/{messageId}/retry (only the latest reply)
+export interface RetryReplyResponse {
+  reply: Message;
+  replaced: boolean; // false when the old reply was reported: it stays and this one follows it
+}
+
 // ---------------------------------------------------------------------------
 // Student endpoints
 // ---------------------------------------------------------------------------
@@ -308,8 +315,10 @@ export interface GetStudentCourseResponse {
 export type GetMaterialLinkResponse = MaterialLink;
 
 // POST /student/messages/{messageId}/flag
+export type FlagReason = 'wrong answer' | 'gave away answer' | 'other';
+
 export interface FlagMessageRequest {
-  reason: string;
+  reason: FlagReason;
   note?: string;
 }
 export interface FlagMessageResponse {
@@ -390,6 +399,34 @@ export interface GetDashboardResponse {
   stats: DashboardStats;
   trending: TrendingTopic[];
   needsReview: Flag[];
+}
+
+// GET /teacher/reports (the Reports inbox on teacher Home)
+export interface ReportReason {
+  reason: FlagReason;
+  note: string | null;
+  createdAt: string;
+}
+export interface Report {
+  id: string; // the reported reply's message id
+  courseId: string;
+  courseCode: string;
+  topic: string | null; // the assignment, or the chat's title
+  question: string | null; // what the student asked
+  reply: string;
+  reasons: ReportReason[]; // oldest first
+  flagCount: number;
+  unread: boolean; // not opened by the teacher yet
+  createdAt: string; // the latest report
+}
+export interface GetReportsResponse {
+  reports: Report[]; // newest first
+  unreadCount: number;
+}
+
+// POST /teacher/reports/{messageId}/read (the teacher opened a report)
+export interface ReadReportResponse {
+  report: Report; // unread is now false
 }
 
 // ---- Canvas ----

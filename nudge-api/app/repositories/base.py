@@ -213,6 +213,10 @@ class Repository(ABC):
     @abstractmethod
     def add_message(self, message: Message) -> Message: ...
 
+    @abstractmethod
+    def update_reply(self, message: Message) -> Message:
+        """Replace a reply's content, citations and time (a retry)."""
+
     # ---- flags ----
 
     @abstractmethod
@@ -224,6 +228,14 @@ class Repository(ABC):
     @abstractmethod
     def list_open_flags(self, course_id: str) -> list[Flag]:
         """One flag per message (the earliest), newest first."""
+
+    @abstractmethod
+    def list_course_flags(self, course_id: str) -> list[Flag]:
+        """Every open flag in the course, oldest first."""
+
+    @abstractmethod
+    def mark_flags_seen(self, message_id: str) -> None:
+        """The teacher opened this reply's reports."""
 
     # ---- stats ----
 

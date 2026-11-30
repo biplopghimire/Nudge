@@ -4,15 +4,17 @@ import { RefreshControl, Text, View } from "react-native";
 import Animated from "react-native-reanimated";
 
 import { NudgeMark } from "@/components/brand/nudge-avatar";
+import { ReportsRow } from "@/components/teacher/reports-row";
 import { Badge, EmptyState, Row } from "@/components/ui/list";
 import { LargeTitle, Screen, SectionLabel } from "@/components/ui/screen";
 import { enterRow } from "@/lib/motion";
-import { useTeacherCourses } from "@/lib/queries";
+import { useReports, useTeacherCourses } from "@/lib/queries";
 import { usePullToRefresh } from "@/lib/pull-to-refresh";
 
 export default function Courses() {
   const { data, isLoading, refetch } = useTeacherCourses();
-  const pullToRefresh = usePullToRefresh(refetch);
+  const reports = useReports();
+  const pullToRefresh = usePullToRefresh(() => Promise.all([refetch(), reports.refetch()]));
   const current = data?.semesters.find((s) => s.isCurrent);
   const past = data?.semesters.filter((s) => !s.isCurrent) ?? [];
 
@@ -20,6 +22,7 @@ export default function Courses() {
     <Screen tabBar refreshControl={<RefreshControl {...pullToRefresh} />}>
       <View className="h-6" />
       <LargeTitle title="Courses" />
+      <ReportsRow reportCount={reports.data?.reports.length ?? 0} unread={reports.data?.unreadCount ?? 0} />
 
       {isLoading ? (
         <Skeleton className="h-36 rounded-3xl" />

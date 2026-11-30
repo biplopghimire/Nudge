@@ -18,6 +18,7 @@ export const keys = {
   canvasPreview: (canvasCourseId: string, courseId?: string) =>
     ["teacher", "canvas", "preview", canvasCourseId, courseId ?? ""] as const,
   courseCanvas: (courseId: string) => ["teacher", "course", courseId, "canvas"] as const,
+  reports: ["teacher", "reports"] as const,
   threads: ["threads"] as const,
   thread: (id: string) => ["thread", id] as const,
 };
@@ -49,6 +50,9 @@ export const useCourseCanvas = (courseId: string) =>
   useQuery({ queryKey: keys.courseCanvas(courseId), queryFn: () => api.courseCanvas(courseId) });
 
 export const useTeacherMe = () => useQuery({ queryKey: keys.teacherMe, queryFn: api.teacherMe });
+
+/** Reported replies across the teacher's courses, and how many are unread. */
+export const useReports = () => useQuery({ queryKey: keys.reports, queryFn: api.reports });
 
 export const useThreads = () => useQuery({ queryKey: keys.threads, queryFn: () => api.threads() });
 

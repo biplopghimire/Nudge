@@ -20,6 +20,11 @@ class ThreadDetailResponse(CamelModel):
     messages: list[MessageOut]
 
 
+class RetryReplyResponse(CamelModel):
+    reply: MessageOut
+    replaced: bool  # false when the old reply was reported, so it stays and this one is added after it
+
+
 class SendMessageResponse(CamelModel):
     sent_message: MessageOut
     reply: MessageOut

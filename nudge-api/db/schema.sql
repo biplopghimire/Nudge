@@ -111,6 +111,7 @@ create table flags (
   note        text,
   status      text not null default 'open' check (status in ('open', 'resolved')),
   correction  text,
+  seen        boolean not null default false,  -- opened in the teacher's Reports inbox
   created_at  timestamptz not null default now()
 );
 

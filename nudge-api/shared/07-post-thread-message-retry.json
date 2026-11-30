@@ -1,0 +1,52 @@
+{
+  "method": "POST",
+  "path": "/threads/{threadId}/messages/{messageId}/retry",
+  "description": "Ask Nudge again for the chat's latest reply (the Retry button under a reply). Only the latest reply can be retried (409 not_latest_reply otherwise). Nudge answers the same question with the same earlier messages and attachment. The reply is replaced in place (replaced: true), unless someone reported it: then it stays, so the teacher still sees what was flagged, and the new reply is added after it with a new id (replaced: false).",
+  "usedOn": [
+    "Student 3 · Chat (Retry button)",
+    "Teacher · Chat"
+  ],
+  "types": {
+    "request": null,
+    "response": "RetryReplyResponse"
+  },
+  "request": {
+    "params": {
+      "threadId": "e0000000-0003-4000-8000-000000000001",
+      "messageId": "f0000000-0000-4000-8000-000000000004"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "reply": {
+        "id": "f0000000-0000-4000-8000-000000000004",
+        "threadId": "e0000000-0003-4000-8000-000000000001",
+        "role": "nudge",
+        "content": "Your substitution is right. On the last line, your answer is still in terms of u. What should it be in terms of?",
+        "attachment": null,
+        "citations": [
+          {
+            "materialId": "d0000000-0006-4000-8000-000000000001",
+            "title": "Lecture 6",
+            "page": 4,
+            "kind": "slides",
+            "thumbnailPath": "/materials/thumbnails/gAAAAABm-example-signed-token",
+            "helpLevel": "learning"
+          },
+          {
+            "materialId": "d0000000-0004-4000-8000-000000000002",
+            "title": "PS 4",
+            "page": 1,
+            "kind": "slides",
+            "thumbnailPath": "/materials/thumbnails/gAAAAABm-example-signed-token",
+            "helpLevel": "learning"
+          }
+        ],
+        "createdAt": "2026-10-04T21:12:36Z",
+        "flagged": false
+      },
+      "replaced": true
+    }
+  }
+}

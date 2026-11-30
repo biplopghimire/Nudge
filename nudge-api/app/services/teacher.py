@@ -16,6 +16,8 @@ from app.schemas.teacher import (
     DashboardResponse,
     MaterialResponse,
     NotificationsResponse,
+    ReportResponse,
+    ReportsResponse,
     SemesterGroupOut,
     SettingsResponse,
     TeacherCourseDetailResponse,
@@ -272,3 +274,32 @@ class TeacherService:
             ],
             needs_review=[self.views.flag(f) for f in flags],
         )
+
+    # ---- reports ----
+
+    def reports(self, teacher: User) -> ReportsResponse:
+        """Every reported reply across the teacher's courses, newest report first."""
+        reports = []
+        for course in self.repo.list_courses_for_teacher(teacher.id):
+            by_message: dict[str, list] = {}
+            for flag in self.repo.list_course_flags(course.id):
+                by_message.setdefault(flag.message_id, []).append(flag)
+            for message_id, flags in by_message.items():
+                message = self.repo.get_message(message_id)
+                if message:
+                    reports.append(self.views.report(course, message, flags))
+        reports.sort(key=lambda r: r.created_at, reverse=True)
+        return ReportsResponse(reports=reports, unread_count=sum(r.unread for r in reports))
+
+    def read_report(self, teacher: User, message_id: str) -> ReportResponse:
+        """The teacher opened a report: it no longer counts as unread."""
+        message = self.repo.get_message(message_id)
+        thread = self.repo.get_thread(message.thread_id) if message else None
+        course = self.repo.get_course(thread.course_id) if thread else None
+        flags = [f for f in self.repo.list_course_flags(course.id) if f.message_id == message_id] if course else []
+        if not course or course.teacher_id != teacher.id or not flags:
+            raise not_found("Report")
+        self.repo.mark_flags_seen(message_id)
+        for flag in flags:
+            flag.seen = True
+        return ReportResponse(report=self.views.report(course, message, flags))

@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Literal
 
 from app.schemas.common import (
@@ -109,3 +110,33 @@ class DashboardResponse(CamelModel):
     stats: CourseStatsOut
     trending: list[TrendingTopicOut]
     needs_review: list[FlagOut]
+
+
+class ReportReasonOut(CamelModel):
+    reason: Literal["wrong answer", "gave away answer", "other"]
+    note: str | None = None
+    created_at: datetime
+
+
+class ReportOut(CamelModel):
+    """A Nudge reply students reported, with every report on it."""
+
+    id: str  # the reported reply's message id
+    course_id: str
+    course_code: str
+    topic: str | None = None  # the assignment, or the chat's title
+    question: str | None = None  # what the student asked
+    reply: str
+    reasons: list[ReportReasonOut]  # oldest first
+    flag_count: int
+    unread: bool  # a report the teacher hasn't opened yet
+    created_at: datetime  # the latest report
+
+
+class ReportsResponse(CamelModel):
+    reports: list[ReportOut]  # newest first
+    unread_count: int
+
+
+class ReportResponse(CamelModel):
+    report: ReportOut

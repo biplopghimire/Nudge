@@ -49,6 +49,7 @@ MIGRATIONS = [
   syllabus_hash text,
   last_error  text
 );""",
+    "alter table flags add column if not exists seen boolean not null default false",
 ]
 
 

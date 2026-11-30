@@ -62,8 +62,22 @@ export function SentMessage({ message, localUri, pending }: { message: Message; 
   );
 }
 
-/** Nudge's reply: avatar, text that reveals word by word, then the course files it used. */
-export function NudgeReply({ message, reveal, viewerRole }: { message: Message; reveal: boolean; viewerRole: Role }) {
+/** Nudge's reply: avatar, text that reveals word by word, then the course files it used and the reply actions. */
+export function NudgeReply({
+  message,
+  reveal,
+  viewerRole,
+  onRetry,
+  retrying,
+  onFlag,
+}: {
+  message: Message;
+  reveal: boolean;
+  viewerRole: Role;
+  onRetry?: () => void; // only the latest reply can be retried
+  retrying?: boolean;
+  onFlag?: () => void; // students only
+}) {
   const shown = useReveal(message.content, reveal);
   const done = shown.length >= message.content.length;
   const { toast } = useToast();
@@ -89,6 +103,32 @@ export function NudgeReply({ message, reveal, viewerRole }: { message: Message; 
               >
                 <Icon name="copy" size={14} color="muted" weight="medium" />
               </Tappable>
+              {onRetry ? (
+                <Tappable
+                  onPress={onRetry}
+                  disabled={retrying}
+                  className="h-8 w-8 items-center justify-center rounded-full"
+                  accessibilityLabel="Retry reply"
+                >
+                  {retrying ? <Spinner size="sm" /> : <Icon name="retry" size={14} color="muted" weight="medium" />}
+                </Tappable>
+              ) : null}
+              {onFlag ? (
+                message.flagged ? (
+                  <View className="h-8 flex-row items-center gap-1 px-2" accessibilityLabel="Reported to your teacher">
+                    <Icon name="flagFilled" size={13} color="blush-foreground" />
+                    <Text className="text-[12px] font-medium text-blush-foreground">Reported</Text>
+                  </View>
+                ) : (
+                  <Tappable
+                    onPress={onFlag}
+                    className="h-8 w-8 items-center justify-center rounded-full"
+                    accessibilityLabel="Report a wrong answer"
+                  >
+                    <Icon name="flag" size={14} color="muted" weight="medium" />
+                  </Tappable>
+                )
+              ) : null}
             </Animated.View>
           </>
         ) : null}

@@ -18,7 +18,10 @@ import type {
   CreateThreadRequest,
   CreateThreadResponse,
   GetCanvasCoursesResponse,
+  FlagMessageResponse,
+  FlagReason,
   GetMaterialLinkResponse,
+  GetReportsResponse,
   GetStudentCourseResponse,
   GetStudentCoursesResponse,
   GetStudentMeResponse,
@@ -30,8 +33,10 @@ import type {
   GetThreadsResponse,
   JoinCourseResponse,
   LoginResponse,
+  ReadReportResponse,
   MaterialKind,
   RetryMaterialResponse,
+  RetryReplyResponse,
   Role,
   SendMessageResponse,
   StudentNotifications,
@@ -138,6 +143,8 @@ export const api = {
     }
     return request<SendMessageResponse>("POST", `/threads/${threadId}/messages`, { form });
   },
+  retryReply: (threadId: string, messageId: string) =>
+    request<RetryReplyResponse>("POST", `/threads/${threadId}/messages/${messageId}/retry`),
 
   // ---- students ----
   studentMe: () => request<GetStudentMeResponse>("GET", "/student/me"),
@@ -147,6 +154,10 @@ export const api = {
   studentCourse: (id: string) => request<GetStudentCourseResponse>("GET", `/student/courses/${id}`),
   joinCourse: (joinCode: string) =>
     request<JoinCourseResponse>("POST", "/student/courses/join", { json: { joinCode } }),
+  flagMessage: (messageId: string, reason: FlagReason, note?: string) =>
+    request<FlagMessageResponse>("POST", `/student/messages/${messageId}/flag`, {
+      json: note ? { reason, note } : { reason },
+    }),
   materialLink: (materialId: string, page?: number | null) =>
     request<GetMaterialLinkResponse>(
       "GET",
@@ -194,6 +205,10 @@ export const api = {
 
   updateMaterial: (materialId: string, helpLevel: HelpLevel) =>
     request<UpdateMaterialResponse>("PATCH", `/teacher/materials/${materialId}`, { json: { helpLevel } }),
+
+  reports: () => request<GetReportsResponse>("GET", "/teacher/reports"),
+  readReport: (messageId: string) =>
+    request<ReadReportResponse>("POST", `/teacher/reports/${messageId}/read`),
   retryMaterial: (materialId: string) =>
     request<RetryMaterialResponse>("POST", `/teacher/materials/${materialId}/retry`),
   uploadMaterial: (courseId: string, upload: UploadFile, kind: MaterialKind, restricted = false) => {

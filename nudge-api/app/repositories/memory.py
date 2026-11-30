@@ -299,6 +299,9 @@ class InMemoryRepository(Repository):
             self.messages[message.id] = message
             return message
 
+    def update_reply(self, message: Message) -> Message:
+        return self.add_message(message)
+
     # ---- flags ----
 
     def add_flag(self, flag: Flag) -> Flag:
@@ -315,6 +318,16 @@ class InMemoryRepository(Repository):
             if flag.course_id == course_id and flag.status == "open":
                 first_per_message.setdefault(flag.message_id, flag)
         return sorted(first_per_message.values(), key=lambda f: f.created_at, reverse=True)
+
+    def list_course_flags(self, course_id: str) -> list[Flag]:
+        flags = [f for f in self.flags.values() if f.course_id == course_id and f.status == "open"]
+        return sorted(flags, key=lambda f: f.created_at)
+
+    def mark_flags_seen(self, message_id: str) -> None:
+        with self._lock:
+            for flag in self.flags.values():
+                if flag.message_id == message_id:
+                    flag.seen = True
 
     # ---- stats ----
 
