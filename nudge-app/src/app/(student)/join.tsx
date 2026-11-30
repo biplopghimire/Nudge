@@ -17,7 +17,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { NudgeMark } from "@/components/brand/nudge-avatar";
+import { NudgeMark, NudgeMarkPop } from "@/components/brand/nudge-avatar";
 import { CodeInput, type CodeInputHandle } from "@/components/ui/code-input";
 import { Icon } from "@/components/ui/icon";
 import { BackButton } from "@/components/ui/screen";
@@ -109,9 +109,7 @@ export default function Join() {
     const course = join.data.course;
     return (
       <Animated.View entering={FadeIn.duration(250)} className="flex-1 items-center justify-center bg-background px-8">
-        <Animated.View entering={ZoomIn.springify().damping(springs.bouncy.damping)}>
-          <NudgeMark size={104} state="happy" />
-        </Animated.View>
+        <NudgeMarkPop size={104} />
         <Animated.Text entering={FadeInDown.delay(150)} className="mt-6 text-[26px] font-bold text-foreground">
           {"You're in!"}
         </Animated.Text>

@@ -1,9 +1,10 @@
 /** Wireframe artwork, with independently animated gills and blinking eyes. */
 import { useEffect } from "react";
-import { View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import Animated, {
   cancelAnimation,
   Easing,
+  FadeIn,
   useAnimatedProps,
   useAnimatedStyle,
   useReducedMotion,
@@ -13,10 +14,11 @@ import Animated, {
   withSequence,
   withSpring,
   withTiming,
+  ZoomIn,
 } from "react-native-reanimated";
 import Svg, { G, Path } from "react-native-svg";
 
-import { springs } from "@/lib/motion";
+import { springs, timings } from "@/lib/motion";
 
 export type AvatarState = "idle" | "thinking" | "happy";
 
@@ -243,6 +245,27 @@ export function NudgeMark({ size = 56, state = "idle" }: Props) {
       style={{ width: size, height: size, borderRadius: size * 0.28, borderCurve: "continuous" }}
     >
       <NudgeAvatar size={size * 0.9} state={state} />
+    </View>
+  );
+}
+
+/**
+ * NudgeMark that pops in, for celebrations. Only the mint tile zooms: the axolotl fades in at full size.
+ * iOS draws the SVG once and then resamples that bitmap while a parent view scales it, so zooming the
+ * artwork left it soft until its next redraw, the first blink about three seconds later (#76).
+ */
+export function NudgeMarkPop({ size = 56, state = "happy" }: Props) {
+  return (
+    <View className="items-center justify-center" style={{ width: size, height: size }}>
+      <Animated.View
+        testID="nudge-mark-tile"
+        entering={ZoomIn.springify().damping(springs.bouncy.damping).stiffness(springs.bouncy.stiffness)}
+        className="bg-mint-soft"
+        style={[StyleSheet.absoluteFill, { borderRadius: size * 0.28, borderCurve: "continuous" }]}
+      />
+      <Animated.View testID="nudge-mark-art" entering={FadeIn.delay(80).duration(timings.base.duration)}>
+        <NudgeAvatar size={size * 0.9} state={state} />
+      </Animated.View>
     </View>
   );
 }
