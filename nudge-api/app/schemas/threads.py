@@ -21,8 +21,7 @@ class ThreadDetailResponse(CamelModel):
 
 
 class RetryReplyResponse(CamelModel):
-    reply: MessageOut
-    replaced: bool  # false when the old reply was reported, so it stays and this one is added after it
+    reply: MessageOut  # a new version: the earlier ones stay, and the app lets you switch between them
 
 
 class SendMessageResponse(CamelModel):

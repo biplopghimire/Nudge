@@ -118,6 +118,7 @@ class Message:
     attachment_type: AttachmentType | None = None
     attachment_source: AttachmentSource | None = None
     citations: list[Citation] = field(default_factory=list)
+    retry_of: str | None = None  # a retried reply: the id of the first version it was asked again for
 
 
 @dataclass

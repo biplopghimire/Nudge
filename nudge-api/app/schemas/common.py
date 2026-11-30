@@ -112,6 +112,7 @@ class MessageOut(CamelModel):
     citations: list[CitationOut]
     created_at: datetime
     flagged: bool = False  # a Nudge reply someone has reported
+    retry_of: str | None = None  # a retried reply: the id of its first version
 
 
 class FlagOut(CamelModel):

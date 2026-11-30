@@ -23,7 +23,7 @@ beforeEach(() => {
 
 describe("api requests", () => {
   it("retries a reply and reports one", async () => {
-    respond(200, { reply: { id: "r2" }, replaced: true });
+    respond(200, { reply: { id: "r2", retryOf: "r1" } });
     await api.retryReply("t1", "r1");
     expect(lastCall().url).toBe(`${API_URL}/threads/t1/messages/r1/retry`);
     expect(lastCall().init.method).toBe("POST");

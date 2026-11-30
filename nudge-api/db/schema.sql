@@ -97,6 +97,7 @@ create table messages (
   attachment_type text check (attachment_type in ('image', 'pdf')),                     -- added
   attachment_source text check (attachment_source in ('camera', 'library', 'files')),  -- added
   citations   jsonb not null default '[]',  -- [{materialId, title, page}]
+  retry_of    uuid references messages(id) on delete cascade,  -- a retried reply: its first version
   created_at  timestamptz not null default now(),
   seq         bigint generated always as identity  -- added: keeps insert order when timestamps tie
 );

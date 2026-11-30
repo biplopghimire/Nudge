@@ -1,3 +1,8 @@
+from datetime import datetime, timezone
+
+from app.domain import Message
+from app.services.threads import current_versions
+
 C272 = "c0000000-0272-4000-8000-000000000001"
 C213 = "c0000000-0213-4000-8000-00000000000a"  # Prof. K's; Sam is enrolled, Alex is not
 PS4 = "b0000000-0004-4000-8000-000000000001"
@@ -168,27 +173,39 @@ def retry(client, headers, thread_id=PROBLEM_3, message_id=LATEST_REPLY):
     return client.post(f"/threads/{thread_id}/messages/{message_id}/retry", headers=headers)
 
 
-def test_retry_replaces_the_latest_reply(client, sam):
+def test_retry_keeps_the_old_reply_as_an_earlier_version(client, sam):
     response = retry(client, sam)
     assert response.status_code == 200, response.text
-    body = response.json()
-    assert body["replaced"] is True
-    assert body["reply"]["id"] == LATEST_REPLY
+    reply = response.json()["reply"]
+    assert reply["id"] != LATEST_REPLY
+    assert reply["retryOf"] == LATEST_REPLY
     messages = client.get(f"/threads/{PROBLEM_3}", headers=sam).json()["messages"]
-    assert messages[-1]["id"] == LATEST_REPLY
-    assert messages[-1]["content"] == body["reply"]["content"]
-    assert len([m for m in messages if m["role"] == "nudge"]) == 2
+    assert [m["id"] for m in messages[-2:]] == [LATEST_REPLY, reply["id"]]
+    assert messages[-2]["retryOf"] is None
 
 
-def test_retry_keeps_a_reported_reply_and_adds_a_new_one(client, sam):
+def test_every_retry_is_a_version_of_the_first_reply(client, sam):
+    first = retry(client, sam).json()["reply"]
+    # Retrying from an earlier version, as when it is the one on screen, still works.
+    second = retry(client, sam, message_id=LATEST_REPLY).json()["reply"]
+    assert first["retryOf"] == second["retryOf"] == LATEST_REPLY
+
+
+def test_a_reported_version_stays_reported(client, sam):
     client.post(f"/student/messages/{LATEST_REPLY}/flag", headers=sam, json={"reason": "wrong answer"})
-    body = retry(client, sam).json()
-    assert body["replaced"] is False
-    assert body["reply"]["id"] != LATEST_REPLY
-    assert body["reply"]["flagged"] is False
+    reply = retry(client, sam).json()["reply"]
+    assert reply["flagged"] is False
     messages = client.get(f"/threads/{PROBLEM_3}", headers=sam).json()["messages"]
-    assert [m["id"] for m in messages[-2:]] == [LATEST_REPLY, body["reply"]["id"]]
+    assert messages[-2]["id"] == LATEST_REPLY
     assert messages[-2]["flagged"] is True
+
+
+def test_older_versions_are_left_out_of_what_the_ai_sees():
+    now = datetime.now(timezone.utc)
+    q = Message(id="q", thread_id="t", role="student", content="?", created_at=now)
+    v1 = Message(id="v1", thread_id="t", role="nudge", content="one", created_at=now)
+    v2 = Message(id="v2", thread_id="t", role="nudge", content="two", created_at=now, retry_of="v1")
+    assert [m.id for m in current_versions([q, v1, v2])] == ["q", "v2"]
 
 
 def test_only_the_latest_reply_can_be_retried(client, sam):

@@ -213,10 +213,6 @@ class Repository(ABC):
     @abstractmethod
     def add_message(self, message: Message) -> Message: ...
 
-    @abstractmethod
-    def update_reply(self, message: Message) -> Message:
-        """Replace a reply's content, citations and time (a retry)."""
-
     # ---- flags ----
 
     @abstractmethod
