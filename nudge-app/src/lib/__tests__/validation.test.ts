@@ -1,4 +1,4 @@
-import { MAX_NAME, validateAuth } from "../validation";
+import { formatCourseCode, isValidCourseCode, MAX_NAME, validateAuth } from "../validation";
 
 const valid = { name: "Sam Lee", email: "sam@andrew.cmu.edu", password: "longenough" };
 
@@ -42,5 +42,32 @@ describe("validateAuth", () => {
         password: "Enter your password.",
       }
     );
+  });
+});
+
+describe("formatCourseCode", () => {
+  it("inserts the dash after the first two digits", () => {
+    expect(formatCourseCode("6")).toBe("6");
+    expect(formatCourseCode("67")).toBe("67");
+    expect(formatCourseCode("672")).toBe("67-2");
+    expect(formatCourseCode("67272")).toBe("67-272");
+  });
+
+  it("drops non-digits and anything past five digits", () => {
+    expect(formatCourseCode("67 - 272")).toBe("67-272");
+    expect(formatCourseCode("67-2729")).toBe("67-272");
+  });
+
+  it("lets the teacher backspace over the dash", () => {
+    expect(formatCourseCode("67-")).toBe("67");
+  });
+});
+
+describe("isValidCourseCode", () => {
+  it("accepts only complete xx-xxx codes", () => {
+    expect(isValidCourseCode("67-272")).toBe(true);
+    for (const code of ["", "67", "67-27", "67272", "CS 101"]) {
+      expect(isValidCourseCode(code)).toBe(false);
+    }
   });
 });
