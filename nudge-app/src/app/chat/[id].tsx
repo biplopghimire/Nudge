@@ -17,7 +17,7 @@ import { AttachSheet, type AttachChoice } from "@/components/chat/attach-sheet";
 import { ClassSwitcher } from "@/components/chat/class-switcher";
 import { Composer, ComposerBackdrop, type PendingAttachment } from "@/components/chat/composer";
 import { FlagSheet } from "@/components/chat/flag-sheet";
-import { NudgeReply, SentMessage } from "@/components/chat/messages";
+import { ReplyVersions, SentMessage } from "@/components/chat/messages";
 import { Thinking } from "@/components/chat/thinking";
 import { Badge } from "@/components/ui/list";
 import { BackButton } from "@/components/ui/screen";
@@ -27,16 +27,18 @@ import { useAuth } from "@/lib/auth";
 import { haptics } from "@/lib/haptics";
 import { pendingPhoto } from "@/lib/pending-photo";
 import { keys, useThread } from "@/lib/queries";
+import { firstVersionId, groupReplies } from "@/lib/reply-versions";
 import { NEW_CHAT_ID, type ChatDraft } from "@/lib/start-chat";
 
 type Item =
   | { kind: "message"; id: string; message: Message; localUri?: string; pending?: boolean }
+  | { kind: "reply"; id: string; versions: Message[] } // every version a retry made, oldest first
   | { kind: "thinking"; id: "thinking"; withPhoto: boolean };
 
 /** The message shown right away while the real one is sent. */
 function draftMessage(threadId: string, role: Message["role"], content: string): Message {
   const now = new Date();
-  return { id: `local-${now.getTime()}`, threadId, role, content, attachment: null, citations: [], createdAt: now.toISOString(), flagged: false };
+  return { id: `local-${now.getTime()}`, threadId, role, content, attachment: null, citations: [], createdAt: now.toISOString(), flagged: false, retryOf: null };
 }
 
 const SUGGESTIONS = [
@@ -69,7 +71,9 @@ export default function Chat() {
   const [sending, setSending] = useState<{ message: Message; localUri?: string } | null>(null);
   const [revealId, setRevealId] = useState<string | null>(null);
   const [anchorIndex, setAnchorIndex] = useState<number | undefined>(undefined);
-  const [retryingId, setRetryingId] = useState<string | null>(null);
+  const [retryingId, setRetryingId] = useState<string | null>(null); // the reply being retried (its first version's id)
+  // The version picked with a reply's 1/2 switcher, by its first version's id. Unpicked replies show their newest.
+  const [picked, setPicked] = useState<Record<string, number>>({});
   const [flagId, setFlagId] = useState<string | null>(null); // the reply being reported
 
   const listRef = useRef<LegendListRef>(null);
@@ -95,7 +99,7 @@ export default function Chat() {
   );
 
   const items = useMemo<Item[]>(() => {
-    const list: Item[] = (data?.messages ?? []).map((message) => ({ kind: "message", id: message.id, message }));
+    const list: Item[] = groupReplies(data?.messages ?? []);
     if (sending) {
       list.push({ kind: "message", id: sending.message.id, message: sending.message, localUri: sending.localUri, pending: true });
       list.push({ kind: "thinking", id: "thinking", withPhoto: !!sending.localUri });
@@ -151,23 +155,19 @@ export default function Chat() {
     }
   }
 
-  /** Ask again for the latest reply. A reported reply stays, and the new one is added after it. */
+  /** Ask again for the latest reply. The new answer is another version: the earlier ones stay a tap away. */
   async function retry(message: Message) {
     if (!threadId || retryingId || sending) return;
+    const first = firstVersionId(message);
     haptics.press();
-    setRetryingId(message.id);
+    setRetryingId(first);
     try {
-      const { reply, replaced } = await api.retryReply(threadId, message.id);
+      const { reply } = await api.retryReply(threadId, message.id);
       client.setQueryData<GetThreadResponse>(keys.thread(threadId), (old) =>
-        old
-          ? {
-              ...old,
-              messages: replaced ? old.messages.map((m) => (m.id === message.id ? reply : m)) : [...old.messages, reply],
-            }
-          : old,
+        old ? { ...old, messages: [...old.messages, reply] } : old,
       );
-      setRevealId(null);
-      requestAnimationFrame(() => setRevealId(reply.id));
+      setPicked(({ [first]: _, ...rest }) => rest); // show the new version
+      setRevealId(reply.id);
       client.invalidateQueries({ queryKey: keys.threads });
     } catch (error) {
       haptics.error();
@@ -220,7 +220,9 @@ export default function Chat() {
   const thread = data?.thread ?? (threadId ? undefined : { title: chat.title, courseCode: chat.courseCode });
   const empty = !isLoading && items.length === 0;
   const lastMessage = data?.messages.at(-1);
-  const latestReplyId = !sending && lastMessage?.role === "nudge" ? lastMessage.id : null;
+  // The list redraws a row only when its item or this changes, so it holds what the rows show besides their messages.
+  const rowState = useMemo(() => ({ picked, retryingId, revealId }), [picked, retryingId, revealId]);
+  const latestReplyId = !sending && lastMessage?.role === "nudge" ? firstVersionId(lastMessage) : null;
 
   return (
     <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
@@ -284,18 +286,24 @@ export default function Chat() {
           ref={listRef}
           data={items}
           keyExtractor={(item) => item.id}
+          extraData={rowState}
           estimatedItemSize={120}
           renderItem={({ item }) =>
             item.kind === "thinking" ? (
               <Thinking withPhoto={item.withPhoto} />
-            ) : item.message.role === "nudge" ? (
-              <NudgeReply
-                message={item.message}
-                reveal={item.message.id === revealId}
+            ) : item.kind === "reply" ? (
+              <ReplyVersions
+                versions={item.versions}
+                picked={picked[item.id]}
+                onPick={(index) => {
+                  setRevealId(null);
+                  setPicked((p) => ({ ...p, [item.id]: index }));
+                }}
+                revealId={revealId}
                 viewerRole={user?.role ?? "student"}
-                onRetry={item.message.id === latestReplyId ? () => retry(item.message) : undefined}
-                retrying={retryingId === item.message.id}
-                onFlag={user?.role === "student" ? () => setFlagId(item.message.id) : undefined}
+                onRetry={item.id === latestReplyId ? retry : undefined}
+                retrying={retryingId === item.id}
+                onFlag={user?.role === "student" ? (message) => setFlagId(message.id) : undefined}
               />
             ) : (
               <SentMessage message={item.message} localUri={item.localUri} pending={item.pending} />

@@ -46,7 +46,8 @@ MATERIAL_COLUMNS = (
 CHUNK_COLUMNS = "id, course_id, material_id, content, page, heading, restricted"
 THREAD_COLUMNS = "id, user_id, course_id, title, updated_at, assignment_id, owner_role"
 MESSAGE_COLUMNS = (
-    "id, thread_id, role, content, created_at, attachment_path, attachment_type, attachment_source, citations"
+    "id, thread_id, role, content, created_at, attachment_path, attachment_type, attachment_source, citations, "
+    "retry_of"
 )
 CANVAS_LINK_COLUMNS = (
     "course_id, canvas_course_id, canvas_course_name, auto_sync, synced_at, items, syllabus_hash, last_error"
@@ -471,19 +472,10 @@ class PostgresRepository(Repository):
         citations = [{"materialId": c.material_id, "title": c.title, "page": c.page} for c in message.citations]
         self._execute(
             "insert into messages (id, thread_id, role, content, created_at, attachment_path, attachment_type, "
-            "attachment_source, citations) values (%(id)s, %(thread_id)s, %(role)s, %(content)s, %(created_at)s, "
-            "%(attachment_path)s, %(attachment_type)s, %(attachment_source)s, %(citations)s::jsonb)",
+            "attachment_source, citations, retry_of) values (%(id)s, %(thread_id)s, %(role)s, %(content)s, "
+            "%(created_at)s, %(attachment_path)s, %(attachment_type)s, %(attachment_source)s, %(citations)s::jsonb, "
+            "%(retry_of)s)",
             {**message.__dict__, "citations": json.dumps(citations)},
-        )
-        return message
-
-    def update_reply(self, message: Message) -> Message:
-        citations = [{"materialId": c.material_id, "title": c.title, "page": c.page} for c in message.citations]
-        self._execute(
-            "update messages set content = %(content)s, citations = %(citations)s::jsonb, "
-            "created_at = %(created_at)s where id = %(id)s",
-            {"id": message.id, "content": message.content, "created_at": message.created_at,
-             "citations": json.dumps(citations)},
         )
         return message
 

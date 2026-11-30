@@ -154,6 +154,7 @@ export interface Message {
   citations: Citation[];
   createdAt: string;
   flagged: boolean; // a Nudge reply someone has reported
+  retryOf: string | null; // a retried reply: the id of its first version. Versions of one reply share it.
 }
 
 // ---------------------------------------------------------------------------
@@ -268,8 +269,7 @@ export interface SendMessageResponse {
 
 // POST /threads/{threadId}/messages/{messageId}/retry (only the latest reply)
 export interface RetryReplyResponse {
-  reply: Message;
-  replaced: boolean; // false when the old reply was reported: it stays and this one follows it
+  reply: Message; // a new version (retryOf set); the earlier versions stay in the chat
 }
 
 // ---------------------------------------------------------------------------

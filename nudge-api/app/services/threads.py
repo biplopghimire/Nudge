@@ -5,8 +5,6 @@ Each thread records its owner's role: "hints only" applies to student threads
 only, and teacher threads are left out of dashboard counts.
 """
 
-from dataclasses import replace
-
 from app.domain import AttachmentSource, Course, Message, Thread, User
 from app.errors import ApiError, bad_request, not_found
 from app.integrations.ai import HISTORY_TURNS
@@ -143,7 +141,7 @@ class ThreadService:
             attachment_path = f"uploads/{user.id}/{new_id()}.{extension}"
             self.storage.upload(attachment_path, attachment, attachment_mime)
 
-        history = self.repo.list_messages(thread.id)
+        history = current_versions(self.repo.list_messages(thread.id))
         earlier = None if attachment else self._latest_attachment(history)
         asked_at = utc_now()
         # Ask first, so a failed answer doesn't leave a question with no reply.
@@ -178,34 +176,41 @@ class ThreadService:
         return SendMessageResponse(sent_message=self.views.message(sent), reply=self.views.message(reply))
 
     def retry_reply(self, user: User, thread_id: str, message_id: str) -> RetryReplyResponse:
-        """Ask again for the chat's latest reply. A reported reply is kept, so the teacher still
-        sees what was flagged, and the new one comes after it; otherwise it is replaced."""
+        """Ask again for the chat's latest reply. Every version is kept as its own message, so a
+        reported one still shows the teacher what was flagged and the app can switch between them."""
         thread = self._own_thread(user, thread_id)
         messages = self.repo.list_messages(thread.id)
-        if not messages or messages[-1].id != message_id or messages[-1].role != "nudge":
+        latest = messages[-1] if messages else None
+        target = next((m for m in messages if m.id == message_id), None)
+        if (
+            not latest or latest.role != "nudge" or not target or target.role != "nudge"
+            or _first_version(target) != _first_version(latest)
+        ):
             raise ApiError(409, "not_latest_reply", "Only the latest reply can be retried.")
-        old = messages[-1]
-        asked_index = next((i for i in range(len(messages) - 2, -1, -1) if messages[i].role != "nudge"), None)
+        asked_index = next((i for i in range(len(messages) - 1, -1, -1) if messages[i].role != "nudge"), None)
         if asked_index is None:
             raise ApiError(409, "not_latest_reply", "Only the latest reply can be retried.")
         question = messages[asked_index]
-        history = messages[:asked_index]
+        history = current_versions(messages[:asked_index])
         attached = self._attachment_of(question)
         attachment, attachment_mime = attached if attached else (None, None)
         earlier = None if attached else self._latest_attachment(history)
 
         course = self.repo.get_course(thread.course_id)
         answer = self.chat.answer(thread, course, question.content, history, attachment, attachment_mime, earlier)
-        if self.repo.count_flags_for_message(old.id):
-            reply = self.repo.add_message(
-                Message(id=new_id(), thread_id=thread.id, role="nudge", content=answer.content,
-                        created_at=utc_now(), citations=answer.citations)
-            )
-            replaced = False
-        else:
-            reply = self.repo.update_reply(
-                replace(old, content=answer.content, citations=answer.citations, created_at=utc_now())
-            )
-            replaced = True
+        reply = self.repo.add_message(
+            Message(id=new_id(), thread_id=thread.id, role="nudge", content=answer.content,
+                    created_at=utc_now(), citations=answer.citations, retry_of=_first_version(latest))
+        )
         self.repo.touch_thread(thread.id, reply.created_at)
-        return RetryReplyResponse(reply=self.views.message(reply), replaced=replaced)
+        return RetryReplyResponse(reply=self.views.message(reply))
+
+
+def _first_version(message: Message) -> str:
+    return message.retry_of or message.id
+
+
+def current_versions(messages: list[Message]) -> list[Message]:
+    """The chat as the AI sees it: a retried reply counts only as its newest version."""
+    newest = {_first_version(m): m.id for m in messages if m.role == "nudge"}
+    return [m for m in messages if m.role != "nudge" or newest[_first_version(m)] == m.id]

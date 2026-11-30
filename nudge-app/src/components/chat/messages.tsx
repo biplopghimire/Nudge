@@ -14,6 +14,7 @@ import { spring, springs } from "@/lib/motion";
 
 import { ReplyText } from "./reply-text";
 import { Sources } from "./sources";
+import { Thinking } from "./thinking";
 
 const SOURCE_LABEL = { camera: "Photo · sent from camera", library: "Photo · from your library", files: "File" };
 
@@ -67,6 +68,7 @@ export function NudgeReply({
   message,
   reveal,
   viewerRole,
+  version,
   onRetry,
   retrying,
   onFlag,
@@ -74,6 +76,7 @@ export function NudgeReply({
   message: Message;
   reveal: boolean;
   viewerRole: Role;
+  version?: { index: number; count: number; onChange: (index: number) => void }; // the answers a retry made
   onRetry?: () => void; // only the latest reply can be retried
   retrying?: boolean;
   onFlag?: () => void; // students only
@@ -92,7 +95,8 @@ export function NudgeReply({
         {done ? (
           <>
             <Sources citations={message.citations} viewerRole={viewerRole} />
-            <Animated.View entering={FadeIn.delay(180)} className="mt-2.5 flex-row gap-1">
+            <Animated.View entering={FadeIn.delay(180)} className="mt-2.5 flex-row items-center gap-1">
+              {version && version.count > 1 ? <VersionSwitcher {...version} /> : null}
               <Tappable
                 onPress={async () => {
                   await Clipboard.setStringAsync(message.content);
@@ -134,6 +138,78 @@ export function NudgeReply({
         ) : null}
       </View>
     </Animated.View>
+  );
+}
+
+/** One Nudge reply with every answer a retry made. It shows the picked one, or else the newest. */
+export function ReplyVersions({
+  versions,
+  picked,
+  onPick,
+  revealId,
+  viewerRole,
+  onRetry,
+  retrying,
+  onFlag,
+}: {
+  versions: Message[]; // oldest first
+  picked?: number;
+  onPick: (index: number) => void;
+  revealId: string | null;
+  viewerRole: Role;
+  onRetry?: (message: Message) => void; // retries the reply from the version on screen
+  retrying?: boolean;
+  onFlag?: (message: Message) => void; // a report is for the version on screen
+}) {
+  const index = Math.min(picked ?? versions.length - 1, versions.length - 1);
+  const message = versions[index];
+  // While Nudge answers again, show it thinking in the answer's place, as it does for a new question.
+  if (retrying) return <Thinking />;
+  return (
+    <NudgeReply
+      message={message}
+      reveal={message.id === revealId}
+      viewerRole={viewerRole}
+      version={{ index, count: versions.length, onChange: onPick }}
+      onRetry={onRetry ? () => onRetry(message) : undefined}
+      retrying={retrying}
+      onFlag={onFlag ? () => onFlag(message) : undefined}
+    />
+  );
+}
+
+/** "‹ 2/3 ›": steps through the answers a retry made. */
+function VersionSwitcher({ index, count, onChange }: { index: number; count: number; onChange: (index: number) => void }) {
+  const step = (by: number) => {
+    haptics.tap();
+    onChange(index + by);
+  };
+  return (
+    <View className="h-8 flex-row items-center">
+      <Tappable
+        onPress={() => step(-1)}
+        disabled={index === 0}
+        className={`h-8 w-7 items-center justify-center rounded-full ${index === 0 ? "opacity-30" : ""}`}
+        accessibilityLabel="Previous answer"
+      >
+        <Icon name="chevronLeft" size={13} color="muted" weight="medium" />
+      </Tappable>
+      <Text
+        className="text-[12px] font-medium text-muted"
+        style={{ fontVariant: ["tabular-nums"] }}
+        accessibilityLabel={`Answer ${index + 1} of ${count}`}
+      >
+        {index + 1}/{count}
+      </Text>
+      <Tappable
+        onPress={() => step(1)}
+        disabled={index === count - 1}
+        className={`h-8 w-7 items-center justify-center rounded-full ${index === count - 1 ? "opacity-30" : ""}`}
+        accessibilityLabel="Next answer"
+      >
+        <Icon name="chevronRight" size={13} color="muted" weight="medium" />
+      </Tappable>
+    </View>
   );
 }
 

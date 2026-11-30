@@ -1,7 +1,7 @@
 {
   "method": "POST",
   "path": "/threads/{threadId}/messages/{messageId}/retry",
-  "description": "Ask Nudge again for the chat's latest reply (the Retry button under a reply). Only the latest reply can be retried (409 not_latest_reply otherwise). Nudge answers the same question with the same earlier messages and attachment. The reply is replaced in place (replaced: true), unless someone reported it: then it stays, so the teacher still sees what was flagged, and the new reply is added after it with a new id (replaced: false).",
+  "description": "Ask Nudge again for the chat's latest reply (the Retry button under a reply). Nudge answers the same question with the same earlier messages and attachment. The new reply is saved as another version with a new id: every version stays in the chat (so a reported one still shows the teacher what was flagged), and they share retryOf, the id of the first version, so the app shows them as one reply with a 1/2 switcher. messageId can be any version of the latest reply (409 not_latest_reply otherwise). When the chat goes on, the AI sees only the newest version.",
   "usedOn": [
     "Student 3 · Chat (Retry button)",
     "Teacher · Chat"
@@ -20,7 +20,7 @@
     "status": 200,
     "body": {
       "reply": {
-        "id": "f0000000-0000-4000-8000-000000000004",
+        "id": "f0000000-0000-4000-8000-000000000009",
         "threadId": "e0000000-0003-4000-8000-000000000001",
         "role": "nudge",
         "content": "Your substitution is right. On the last line, your answer is still in terms of u. What should it be in terms of?",
@@ -44,9 +44,9 @@
           }
         ],
         "createdAt": "2026-10-04T21:12:36Z",
-        "flagged": false
-      },
-      "replaced": true
+        "flagged": false,
+        "retryOf": "f0000000-0000-4000-8000-000000000004"
+      }
     }
   }
 }

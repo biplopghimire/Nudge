@@ -50,6 +50,7 @@ MIGRATIONS = [
   last_error  text
 );""",
     "alter table flags add column if not exists seen boolean not null default false",
+    "alter table messages add column if not exists retry_of uuid references messages(id) on delete cascade",
 ]
 
 

@@ -164,6 +164,7 @@ class Views:
             citations=[self._citation(c) for c in message.citations],
             created_at=message.created_at,
             flagged=message.role == "nudge" and self.repo.count_flags_for_message(message.id) > 0,
+            retry_of=message.retry_of,
         )
 
     def flag(self, flag: Flag) -> FlagOut:
