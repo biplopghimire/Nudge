@@ -1,5 +1,8 @@
 # Deploys the API to the live Cloud Run service (nudge-api) on every merge to
-# main that touches nudge-api/. The API tests must pass first. GitHub signs in
+# main that touches nudge-api/. The API tests must pass first. Then the live
+# database is migrated (scripts/db.py MIGRATIONS), before the new code goes live.
+# Migrations only add what's missing, so the old code keeps working while the
+# new code starts: never rename or drop a column in the same merge. GitHub signs in
 # to Google Cloud with Workload Identity Federation (no stored keys); only
 # pushes to main of this repository are allowed to. One-time setup:
 # nudge-api/scripts/setup-github-deploy.sh
@@ -54,4 +57,16 @@ jobs:
           workload_identity_provider: projects/214919077406/locations/global/workloadIdentityPools/github/providers/nudge-repo
           service_account: github-deployer@nudge-513020.iam.gserviceaccount.com
       - uses: google-github-actions/setup-gcloud@v2
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: nudge-api/requirements*.txt
+      - run: pip install -r nudge-api/requirements.txt
+      - name: Migrate the live database
+        working-directory: nudge-api
+        run: |
+          url="$(gcloud secrets versions access latest --secret nudge-database-url --project nudge-513020)"
+          echo "::add-mask::$url"
+          NUDGE_DATABASE_URL="$url" python -m scripts.db migrate
       - run: bash nudge-api/scripts/deploy.sh --code-only
