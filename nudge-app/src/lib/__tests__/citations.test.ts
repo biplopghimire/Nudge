@@ -14,4 +14,13 @@ describe("a source under a reply", () => {
     expect(citationTint("assessment")[1]).toMatch(/220,120,110/); // rose, like Quizzes
     expect(citationTint("learning")).toEqual(citationTint(null)); // mint by default
   });
+
+  it("keeps its hue but turns to thin glass in dark mode", () => {
+    expect(citationTint("practice", true)[0]).toMatch(/240,189,110/); // still amber
+    expect(citationTint("assessment", true)[0]).toMatch(/220,120,110/); // still rose
+    for (const level of ["practice", "assessment", "info", null] as const) {
+      const alpha = (c: string) => Number(c.match(/([\d.]+)\)$/)?.[1]);
+      expect(alpha(citationTint(level, true)[0])).toBeLessThan(alpha(citationTint(level)[0]));
+    }
+  });
 });

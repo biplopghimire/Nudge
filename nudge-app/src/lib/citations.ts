@@ -11,16 +11,26 @@ export function citationLabels(citation: Pick<Citation, "kind" | "page">) {
 /**
  * The glass tint of a source, the same family as its folder: mint for course info and
  * learning material, amber for homework, rose for quizzes. Soft, so the glass stays glass.
+ * In dark mode the same hues are thinner, so the dark glass shows through instead of a
+ * bright light-mode pill.
  */
-export function citationTint(level: Citation["helpLevel"]): [string, string] {
+export function citationTint(level: Citation["helpLevel"], dark = false): [string, string] {
   switch (level) {
     case "practice":
-      return ["rgba(249,221,176,0.75)", "rgba(240,189,110,0.45)"];
+      return dark
+        ? ["rgba(240,189,110,0.3)", "rgba(200,140,60,0.16)"]
+        : ["rgba(249,221,176,0.75)", "rgba(240,189,110,0.45)"];
     case "assessment":
-      return ["rgba(246,205,198,0.75)", "rgba(220,120,110,0.4)"];
+      return dark
+        ? ["rgba(220,120,110,0.3)", "rgba(180,80,75,0.16)"]
+        : ["rgba(246,205,198,0.75)", "rgba(220,120,110,0.4)"];
     case "info":
-      return ["rgba(212,240,232,0.8)", "rgba(147,210,193,0.5)"];
+      return dark
+        ? ["rgba(147,210,193,0.28)", "rgba(90,170,150,0.14)"]
+        : ["rgba(212,240,232,0.8)", "rgba(147,210,193,0.5)"];
     default:
-      return ["rgba(220,240,236,0.8)", "rgba(170,214,204,0.45)"];
+      return dark
+        ? ["rgba(170,214,204,0.24)", "rgba(110,170,158,0.12)"]
+        : ["rgba(220,240,236,0.8)", "rgba(170,214,204,0.45)"];
   }
 }
