@@ -1,10 +1,10 @@
 import type { Material } from "@api";
 import { useQueryClient } from "@tanstack/react-query";
-import { router, useLocalSearchParams } from "expo-router";
+import { router } from "expo-router";
 import { Skeleton, Spinner, useToast } from "heroui-native";
-import { useMemo, useState } from "react";
-import { RefreshControl, Text, useWindowDimensions, View } from "react-native";
-import Animated, { FadeIn } from "react-native-reanimated";
+import { type ReactNode, useMemo, useState } from "react";
+import { Text, useWindowDimensions, View } from "react-native";
+import Animated from "react-native-reanimated";
 
 import { AttachSheet, type AttachChoice } from "@/components/chat/attach-sheet";
 import { CanvasSheet } from "@/components/course/canvas-sheet";
@@ -12,7 +12,7 @@ import { GlassFolder } from "@/components/course/glass-folder";
 import { JustAdded, type LocalUpload } from "@/components/course/just-added";
 import { MaterialSheet } from "@/components/course/material-sheet";
 import { Icon } from "@/components/ui/icon";
-import { BackButton, Screen, SectionLabel } from "@/components/ui/screen";
+import { SectionLabel } from "@/components/ui/screen";
 import { Tappable } from "@/components/ui/tappable";
 import { api, ApiError } from "@/lib/api";
 import { haptics } from "@/lib/haptics";
@@ -25,14 +25,18 @@ import {
 import { materialSources, pickMaterials } from "@/lib/materials";
 import { enterRow } from "@/lib/motion";
 import { keys, useCourseCanvas, useTeacherCourse } from "@/lib/queries";
-import { usePullToRefresh } from "@/lib/pull-to-refresh";
 import { startChat } from "@/lib/start-chat";
 import { useMaterialActions } from "@/lib/use-material-actions";
 
-export default function TeacherCourse() {
-  const { id } = useLocalSearchParams<{ id: string }>();
-  const { data, isLoading, refetch } = useTeacherCourse(id);
-  const pullToRefresh = usePullToRefresh(refetch);
+/**
+ * One course section's workspace: the join code, Options and Ask Nudge at the
+ * top, `children` in the middle, and the materials (folders, uploads, Canvas)
+ * at the bottom. Teacher Home renders it inside its own Screen, which owns
+ * pull-to-refresh. Give it `key={id}` so
+ * switching courses starts fresh.
+ */
+export function CourseWorkspace({ id, children }: { id: string; children?: ReactNode }) {
+  const { data, isLoading } = useTeacherCourse(id);
   const client = useQueryClient();
   const { toast } = useToast();
   const [uploading, setUploading] = useState(0);
@@ -130,30 +134,22 @@ export default function TeacherCourse() {
   }
 
   const course = data?.course;
+  // nothing for Nudge to answer from yet (and nothing on its way up)
+  const noMaterials = !!data && data.materials.length === 0 && uploads.length === 0;
   return (
-    <Screen refreshControl={<RefreshControl {...pullToRefresh} />}>
-      <BackButton />
-      {course ? (
-        <Animated.View entering={FadeIn} className="mb-2 mt-5">
-          <Text className="text-[13px] font-medium text-muted">{course.semester}</Text>
-          <Text className="text-[30px] font-bold tracking-tight text-foreground">
-            {course.code} · {course.section}
-          </Text>
-          <Text className="mt-1 text-[14px] text-muted">
-            {course.studentCount} students · {course.materialCount} materials
-          </Text>
-        </Animated.View>
-      ) : (
-        <Skeleton className="mt-5 h-20 rounded-2xl" />
-      )}
-
+    <>
       {course?.joinCode ? (
         <Animated.View entering={enterRow(0)}>
           <Tappable
             onPress={() =>
               router.push({
                 pathname: "/course/[id]/share",
-                params: { id, code: course.joinCode!, name: `${course.code} · ${course.section}` },
+                params: {
+                  id,
+                  code: course.joinCode!,
+                  name: `${course.code} · ${course.section}`,
+                  ...(noMaterials ? { noMaterials: "1" } : {}),
+                },
               })
             }
             className="mt-5 flex-row items-center justify-between rounded-3xl bg-mint-soft px-5 py-4"
@@ -188,6 +184,10 @@ export default function TeacherCourse() {
           }
         />
       </View>
+
+      {noMaterials ? <NoMaterialsCard onAdd={() => setSheetOpen(true)} /> : null}
+
+      {children}
 
       <View className="flex-row items-end justify-between">
         <SectionLabel>Materials</SectionLabel>
@@ -254,7 +254,35 @@ export default function TeacherCourse() {
           router.push({ pathname: "/canvas/review", params: { canvasId: course.id, courseId: id } })
         }
       />
-    </Screen>
+    </>
+  );
+}
+
+/** Stays above everything else until the course has a file, so students never ask an empty course. */
+function NoMaterialsCard({ onAdd }: { onAdd: () => void }) {
+  return (
+    <Animated.View
+      entering={enterRow(1)}
+      className="mt-5 rounded-3xl bg-blush px-5 py-4"
+      style={{ borderCurve: "continuous" }}
+    >
+      <View className="flex-row items-center gap-2">
+        <Icon name="warning" size={15} color="blush-foreground" />
+        <Text className="text-[16px] font-semibold text-blush-foreground">No materials yet</Text>
+      </View>
+      <Text className="mt-1.5 text-[14px] leading-5 text-foreground">
+        Nudge can only answer from what you add. Add slides, notes or homework so your students can
+        ask questions.
+      </Text>
+      <Tappable
+        onPress={onAdd}
+        className="mt-3 flex-row items-center gap-1.5 self-start rounded-full bg-accent px-4 py-2.5"
+        accessibilityRole="button"
+      >
+        <Icon name="plus" size={13} color="accent-foreground" />
+        <Text className="text-[15px] font-semibold text-accent-foreground">Add files</Text>
+      </Tappable>
+    </Animated.View>
   );
 }
 

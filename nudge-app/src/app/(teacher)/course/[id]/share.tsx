@@ -10,11 +10,18 @@ import { NudgeMark } from "@/components/brand/nudge-avatar";
 import { Icon } from "@/components/ui/icon";
 import { Tappable } from "@/components/ui/tappable";
 import { haptics } from "@/lib/haptics";
+import { selectCourse } from "@/lib/selected-course";
 import { enterPop, enterUp } from "@/lib/motion";
 
-/** The join code, big, with copy and share. Shown after creating a course. */
+/** The join code, big, with copy and share. Shown after creating a course, or from Home's join code. */
 export default function ShareCode() {
-  const { id, code = "", name = "" } = useLocalSearchParams<{ id: string; code: string; name: string }>();
+  const { id, code = "", name = "", noMaterials } = useLocalSearchParams<{
+    id: string;
+    code: string;
+    name: string;
+    /** "1" when the course has no files yet: a reminder to add some before sharing the code. */
+    noMaterials?: string;
+  }>();
   const insets = useSafeAreaInsets();
   const [copied, setCopied] = useState(false);
 
@@ -49,6 +56,19 @@ export default function ShareCode() {
           ))}
         </View>
 
+        {noMaterials ? (
+          <Animated.View
+            entering={enterUp(700)}
+            className="mt-8 flex-row items-start gap-2 rounded-2xl bg-blush px-4 py-3"
+            style={{ borderCurve: "continuous" }}
+          >
+            <Icon name="warning" size={14} color="blush-foreground" />
+            <Text className="flex-1 text-[14px] leading-5 text-blush-foreground">
+              Add materials before sharing this code so Nudge has something to answer from.
+            </Text>
+          </Animated.View>
+        ) : null}
+
         <Animated.View entering={enterUp(760)} className="mt-8 flex-row gap-3">
           <Tappable onPress={copy} className="flex-row items-center gap-2 rounded-full bg-surface-secondary px-5 py-3" accessibilityRole="button">
             <Icon name={copied ? "check" : "copy"} size={15} color="accent" />
@@ -65,9 +85,15 @@ export default function ShareCode() {
         </Animated.View>
       </View>
 
-      {/* Opened from the course page, this goes back to that page. Opened after creating a course, there is
-          no course page yet, so it opens one in place of this screen. Either way Back never meets a second copy. */}
-      <Button size="lg" className="rounded-full" onPress={() => router.dismissTo({ pathname: "/course/[id]", params: { id } })}>
+      {/* Back to Home, showing this course: a new one, or the one whose join code was tapped. */}
+      <Button
+        size="lg"
+        className="rounded-full"
+        onPress={() => {
+          selectCourse(id);
+          router.dismissTo("/courses");
+        }}
+      >
         <Button.Label>Done</Button.Label>
       </Button>
     </View>
