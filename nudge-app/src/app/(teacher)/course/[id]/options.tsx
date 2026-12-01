@@ -42,24 +42,17 @@ export default function Options() {
             value={settings.useSolutionKeys}
             onChange={(useSolutionKeys) => update.mutate({ useSolutionKeys })}
           />
-          <SwitchRow
-            index={2}
-            title="Cite course materials"
-            description="Link each answer back to your slides"
-            value={settings.citeMaterials}
-            onChange={(citeMaterials) => update.mutate({ citeMaterials })}
-          />
 
           <SectionLabel>Students</SectionLabel>
           <SwitchRow
-            index={3}
+            index={2}
             title="Deadline reminders"
             description="Remind students before work is due"
             value={settings.deadlineReminders}
             onChange={(deadlineReminders) => update.mutate({ deadlineReminders })}
           />
 
-          <CanvasSection courseId={id} index={4} />
+          <CanvasSection courseId={id} index={3} />
         </>
       )}
     </Screen>
