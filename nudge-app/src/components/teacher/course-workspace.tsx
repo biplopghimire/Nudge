@@ -9,6 +9,7 @@ import Animated from "react-native-reanimated";
 import { AttachSheet, type AttachChoice } from "@/components/chat/attach-sheet";
 import { CanvasSheet } from "@/components/course/canvas-sheet";
 import { GlassFolder } from "@/components/course/glass-folder";
+import { HintsOnlyCard } from "@/components/course/hints-only-card";
 import { JustAdded, type LocalUpload } from "@/components/course/just-added";
 import { MaterialSheet } from "@/components/course/material-sheet";
 import { Icon } from "@/components/ui/icon";
@@ -24,13 +25,13 @@ import {
 } from "@/lib/material-folders";
 import { materialSources, pickMaterials } from "@/lib/materials";
 import { enterRow } from "@/lib/motion";
-import { keys, useCourseCanvas, useTeacherCourse } from "@/lib/queries";
+import { keys, useCourseCanvas, useTeacherCourse, useUpdateSettings } from "@/lib/queries";
 import { startChat } from "@/lib/start-chat";
 import { useMaterialActions } from "@/lib/use-material-actions";
 
 /**
- * One course section's workspace: the join code, Options and Ask Nudge at the
- * top, `children` in the middle, and the materials (folders, uploads, Canvas)
+ * One course section's workspace: the join code, Options, Ask Nudge and the
+ * "Hints only" switch at the top, `children` in the middle, and the materials (folders, uploads, Canvas)
  * at the bottom. Teacher Home renders it inside its own Screen, which owns
  * pull-to-refresh. Give it `key={id}` so
  * switching courses starts fresh.
@@ -49,6 +50,7 @@ export function CourseWorkspace({ id, children }: { id: string; children?: React
   );
   const [uploads, setUploads] = useState<LocalUpload[]>([]);
   const { setLevel, retry } = useMaterialActions(id);
+  const updateSettings = useUpdateSettings(id);
   const { width } = useWindowDimensions();
   const folderWidth = Math.floor((width - 40 - 16) / 2);
   const canvasLink = useCourseCanvas(id).data?.link;
@@ -184,6 +186,15 @@ export function CourseWorkspace({ id, children }: { id: string; children?: React
           }
         />
       </View>
+
+      {data ? (
+        <Animated.View entering={enterRow(1)} className="mt-3">
+          <HintsOnlyCard
+            value={data.settings.hintsOnly}
+            onChange={(hintsOnly) => updateSettings.mutate({ hintsOnly })}
+          />
+        </Animated.View>
+      ) : null}
 
       {noMaterials ? <NoMaterialsCard onAdd={() => setSheetOpen(true)} /> : null}
 

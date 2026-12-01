@@ -30,13 +30,6 @@ export default function Options() {
           <SectionLabel>How Nudge helps</SectionLabel>
           <SwitchRow
             index={0}
-            title="Hints only"
-            description="Guide students, never hand over answers"
-            value={settings.hintsOnly}
-            onChange={(hintsOnly) => update.mutate({ hintsOnly })}
-          />
-          <SwitchRow
-            index={1}
             title="Use solution keys"
             description="Check students' work against your keys, never shown to them"
             value={settings.useSolutionKeys}
@@ -45,14 +38,14 @@ export default function Options() {
 
           <SectionLabel>Students</SectionLabel>
           <SwitchRow
-            index={2}
+            index={1}
             title="Deadline reminders"
             description="Remind students before work is due"
             value={settings.deadlineReminders}
             onChange={(deadlineReminders) => update.mutate({ deadlineReminders })}
           />
 
-          <CanvasSection courseId={id} index={3} />
+          <CanvasSection courseId={id} index={2} />
         </>
       )}
     </Screen>

@@ -10,6 +10,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AttachSheet, type AttachChoice } from "@/components/chat/attach-sheet";
 import { CanvasTile } from "@/components/brand/canvas-logo";
 import { CanvasSheet } from "@/components/course/canvas-sheet";
+import { HintsOnlyCard } from "@/components/course/hints-only-card";
 import { Icon } from "@/components/ui/icon";
 import { Badge } from "@/components/ui/list";
 import { BackButton } from "@/components/ui/screen";
@@ -35,6 +36,8 @@ export default function NewCourse() {
   const [code, setCode] = useState("");
   const [section, setSection] = useState("Sec 1");
   const [semester, setSemester] = useState<(typeof SEMESTERS)[number]>("Fall 2026");
+  // new courses start with "hints only" on (the API default)
+  const [hintsOnly, setHintsOnly] = useState(true);
   const [files, setFiles] = useState<PickedFile[]>([]);
   const [step, setStep] = useState<Step>("idle");
   const [uploaded, setUploaded] = useState(0);
@@ -91,14 +94,28 @@ export default function NewCourse() {
     }
   }
 
+  /** Courses are created with "hints only" on; this turns it off. A problem becomes a toast. */
+  async function saveHintsOff(courseId: string) {
+    try {
+      await api.updateSettings(courseId, { hintsOnly: false });
+    } catch {
+      toast.show({
+        variant: "warning",
+        label: "Hints only is still on",
+        description: "Your course is ready. Turn it off from Home.",
+      });
+    }
+  }
+
   async function create() {
     if (!ready) return;
     haptics.press();
     setStep("creating");
     try {
       const { course } = await api.createCourse({ code: code.trim(), section: section.trim(), semester });
-      setStep("uploading");
       // The course exists now, so never go back to the form (that would create a duplicate).
+      if (!hintsOnly) await saveHintsOff(course.id);
+      setStep("uploading");
       const failed: string[] = [];
       for (const [index, file] of files.entries()) {
         try {
@@ -171,6 +188,9 @@ export default function NewCourse() {
             <Segmented value={semester} onChange={setSemester} options={SEMESTERS.map((s) => ({ value: s, label: s }))} />
           </View>
         </View>
+
+        <Text className="mb-3 mt-8 text-[13px] font-medium text-muted">How Nudge helps</Text>
+        <HintsOnlyCard value={hintsOnly} onChange={setHintsOnly} disabled={step !== "idle"} />
 
         <Text className="mb-3 mt-8 text-[13px] font-medium text-muted">Course materials</Text>
 
