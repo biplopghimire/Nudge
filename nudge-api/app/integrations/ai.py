@@ -97,6 +97,18 @@ Reply with the title only: 2 to 6 words naming the topic, like "Integration by p
 No quotes and no ending punctuation.
 """
 TITLE_WORDS = 6  # the mock's titles, and the fallback when the AI can't name a chat
+TOPIC_RULES = """\
+You help a teacher understand what their students are struggling with this week.
+You get a topic, the questions students asked Nudge about it (anonymous, newest first), what Nudge replied to each,
+and the course files Nudge cited. Use only what is given; do not invent questions, students or numbers.
+Write for the teacher, in plain words:
+- overview: 2 or 3 sentences on what students are trying to do and where they get stuck.
+- misconceptions: up to 3 recurring mistakes or misunderstandings that the questions or Nudge's replies show.
+  Leave the list empty if the questions don't show any.
+Never name or quote individual students.
+Return JSON: {"overview": "...", "misconceptions": ["..."]}.
+"""
+TOPIC_LIST_MAX = 3
 
 
 class AIUnavailable(RuntimeError):
@@ -159,6 +171,26 @@ class Reply:
 
 
 @dataclass
+class TopicQuestion:
+    question: str
+    reply: str | None = None  # what Nudge answered
+
+
+@dataclass
+class TopicRequest:
+    """A trending topic for the teacher: the week's questions about it, newest first."""
+    title: str
+    questions: list[TopicQuestion]
+    materials: list[str] = field(default_factory=list)  # titles of the files Nudge cited most
+
+
+@dataclass
+class TopicSummary:
+    overview: str
+    misconceptions: list[str] = field(default_factory=list)
+
+
+@dataclass
 class TranscribedPage:
     page: int
     text: str
@@ -212,6 +244,10 @@ class AIClient(ABC):
     def check_reply(self, request: CheckRequest) -> CheckResult:
         """Second look at a strict reply. The base version only runs the rule checks in code."""
         return rule_check(request)
+
+    @abstractmethod
+    def summarize_topic(self, request: TopicRequest) -> TopicSummary:
+        """Why students are asking about a trending topic, for their teacher. Raises AIUnavailable."""
 
 
 # ---- checks in code, before (and as a backstop to) the AI's own review ----
@@ -308,6 +344,15 @@ class MockAIClient(AIClient):
             return Reply(f"{opener} Look at {where}. What is the first step it shows for a problem like this?",
                          [top.number])
         return Reply(f"{opener} {where} covers this: {top.content[:200]}", [top.number])
+
+    def summarize_topic(self, request: TopicRequest) -> TopicSummary:
+        count = len(request.questions)
+        where = f" Nudge pointed them to {request.materials[0]}." if request.materials else ""
+        return TopicSummary(
+            overview=f"Students asked {count} {'question' if count == 1 else 'questions'} about "
+            f"{request.title} this week.{where}",
+            misconceptions=[f"Mixing up the steps in {request.title}."] if count > 1 else [],
+        )
 
     def generate_title(self, question: str, attachment: bytes | None = None, attachment_mime: str | None = None) -> str:
         if question.strip():

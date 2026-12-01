@@ -23,7 +23,6 @@ from app.domain import (
     MaterialStatus,
     Message,
     Thread,
-    TrendingTopic,
     User,
 )
 from app.repositories.base import Repository
@@ -44,7 +43,6 @@ class InMemoryRepository(Repository):
         self.threads = {t.id: t for t in seed.threads}
         self.messages = {m.id: m for m in seed.messages}
         self.flags = {f.id: f for f in seed.flags}
-        self.trending = {t.id: t for t in seed.trending}
         self.canvas_connections: dict[str, CanvasConnection] = {}
         self.canvas_links: dict[str, CanvasLink] = {}
 
@@ -354,6 +352,9 @@ class InMemoryRepository(Repository):
         students = {threads[m.thread_id].user_id for m in questions}
         return len(questions), len(students)
 
-    def list_trending_topics(self, course_id: str, limit: int) -> list[TrendingTopic]:
-        items = [t for t in self.trending.values() if t.course_id == course_id]
-        return sorted(items, key=lambda t: t.student_count, reverse=True)[:limit]
+    def list_recent_student_threads(self, course_id: str, since: datetime) -> list[Thread]:
+        return [
+            t
+            for t in self.threads.values()
+            if t.course_id == course_id and t.owner_role == "student" and t.updated_at >= since
+        ]

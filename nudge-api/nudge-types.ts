@@ -181,9 +181,12 @@ export interface DashboardStats {
 }
 
 export interface TrendingTopic {
-  id: string;
-  title: string;
-  studentCount: number;
+  id: string; // the assignment's id, or one made from the topic's key words
+  courseId: string;
+  courseCode: string;
+  section: string; // "Sec 1": named on Home when the teacher has more than one current class or section
+  title: string; // "PS 4", or a chat title like "Chain rule vs. u-sub"
+  studentCount: number; // different students who chatted about it this week (at least 2)
 }
 
 // ---------------------------------------------------------------------------
@@ -399,6 +402,28 @@ export interface GetDashboardResponse {
   stats: DashboardStats;
   trending: TrendingTopic[];
   needsReview: Flag[];
+}
+
+// GET /teacher/trending (Trending this week on teacher Home, current-semester courses)
+export interface GetTrendingResponse {
+  topics: TrendingTopic[];
+}
+
+// GET /teacher/courses/{courseId}/trending/{topicId} (a trending topic, opened from Home)
+export interface TopicMaterial {
+  id: string;
+  title: string;
+  kind: MaterialKind;
+  pages: number[]; // pages Nudge cited, in order
+  citationCount: number; // how many of Nudge's replies this week cited it
+}
+export interface GetTrendingTopicResponse {
+  topic: TrendingTopic;
+  questionCount: number; // student questions about it this week
+  questions: string[]; // up to 5 recent ones, newest first, without who asked
+  overview: string | null; // AI summary of where students get stuck; null if it couldn't be written
+  misconceptions: string[];
+  materials: TopicMaterial[]; // the assignment's file first, then the files Nudge cited most
 }
 
 // GET /teacher/reports (the Reports inbox on teacher Home)

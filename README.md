@@ -201,6 +201,8 @@ Every request except login sends `Authorization: Bearer {token}`. After login, s
 | POST | `/teacher/courses/{courseId}/canvas/sync` | Sync with Canvas now (new files and deadlines, changed due dates) |
 | GET | `/teacher/reports` | Replies students reported, across your courses, with the unread count |
 | POST | `/teacher/reports/{messageId}/read` | Mark a reported reply as read |
+| GET | `/teacher/trending` | This week's trending topics across your current-semester courses |
+| GET | `/teacher/courses/{courseId}/trending/{topicId}` | One trending topic: counts, example questions, cited files and an AI summary |
 
 A deadline reminder is sent only when both switches are on: the course's `deadlineReminders` setting (set by the teacher) and the student's own `deadlineReminders` switch on `/student/me`.
 

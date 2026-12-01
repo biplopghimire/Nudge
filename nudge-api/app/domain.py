@@ -135,14 +135,6 @@ class Flag:
 
 
 @dataclass
-class TrendingTopic:
-    id: str
-    course_id: str
-    title: str
-    student_count: int
-
-
-@dataclass
 class CanvasConnection:
     """A teacher's Canvas account. The access token is stored encrypted."""
 

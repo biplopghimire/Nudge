@@ -26,7 +26,6 @@ from app.domain import (
     MaterialStatus,
     Message,
     Thread,
-    TrendingTopic,
     User,
 )
 
@@ -248,4 +247,5 @@ class Repository(ABC):
         """(student questions, distinct students asking) since a time. Teacher threads don't count."""
 
     @abstractmethod
-    def list_trending_topics(self, course_id: str, limit: int) -> list[TrendingTopic]: ...
+    def list_recent_student_threads(self, course_id: str, since: datetime) -> list[Thread]:
+        """Students' chats in a course that were active since a time (teacher chats left out)."""

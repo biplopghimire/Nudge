@@ -1,0 +1,28 @@
+{
+  "method": "GET",
+  "path": "/teacher/trending",
+  "description": "What students asked Nudge about most this week, across the teacher's current-semester courses, top 5. Student chats from the last 7 days are grouped by assignment, or by similar chat titles when a chat has none ('Understanding breadth first search' and 'Breadth first search' are one topic); studentCount is how many different students chatted about it; a topic needs at least 2. Teacher chats are left out.",
+  "usedOn": [
+    "Teacher · Home (Trending this week)"
+  ],
+  "types": {
+    "request": null,
+    "response": "GetTrendingResponse"
+  },
+  "request": {},
+  "response": {
+    "status": 200,
+    "body": {
+      "topics": [
+        {
+          "id": "b0000000-0004-4000-8000-000000000001",
+          "courseId": "c0000000-0272-4000-8000-000000000001",
+          "courseCode": "67-272",
+          "section": "Sec 1",
+          "title": "PS 4",
+          "studentCount": 2
+        }
+      ]
+    }
+  }
+}

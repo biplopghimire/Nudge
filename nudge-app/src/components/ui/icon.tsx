@@ -48,6 +48,7 @@ const ICONS = {
   warning: ["exclamationmark.triangle.fill", "warning"],
   lock: ["lock.fill", "lock-closed"],
   flash: ["bolt.fill", "flash"],
+  trending: ["chart.line.uptrend.xyaxis", "trending-up"],
 } as const satisfies Record<string, readonly [SFSymbol, keyof typeof Ionicons.glyphMap]>;
 
 export type IconName = keyof typeof ICONS;

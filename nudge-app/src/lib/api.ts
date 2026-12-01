@@ -22,6 +22,8 @@ import type {
   FlagReason,
   GetMaterialLinkResponse,
   GetReportsResponse,
+  GetTrendingResponse,
+  GetTrendingTopicResponse,
   GetStudentCourseResponse,
   GetStudentCoursesResponse,
   GetStudentMeResponse,
@@ -207,6 +209,9 @@ export const api = {
     request<UpdateMaterialResponse>("PATCH", `/teacher/materials/${materialId}`, { json: { helpLevel } }),
 
   reports: () => request<GetReportsResponse>("GET", "/teacher/reports"),
+  trending: () => request<GetTrendingResponse>("GET", "/teacher/trending"),
+  trendingTopic: (courseId: string, topicId: string) =>
+    request<GetTrendingTopicResponse>("GET", `/teacher/courses/${courseId}/trending/${topicId}`),
   readReport: (messageId: string) =>
     request<ReadReportResponse>("POST", `/teacher/reports/${messageId}/read`),
   retryMaterial: (materialId: string) =>

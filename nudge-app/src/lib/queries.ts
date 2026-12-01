@@ -19,6 +19,8 @@ export const keys = {
     ["teacher", "canvas", "preview", canvasCourseId, courseId ?? ""] as const,
   courseCanvas: (courseId: string) => ["teacher", "course", courseId, "canvas"] as const,
   reports: ["teacher", "reports"] as const,
+  trending: ["teacher", "trending"] as const,
+  trendingTopic: (courseId: string, topicId: string) => ["teacher", "trending", courseId, topicId] as const,
   threads: ["threads"] as const,
   thread: (id: string) => ["thread", id] as const,
 };
@@ -53,6 +55,16 @@ export const useTeacherMe = () => useQuery({ queryKey: keys.teacherMe, queryFn: 
 
 /** Reported replies across the teacher's courses, and how many are unread. */
 export const useReports = () => useQuery({ queryKey: keys.reports, queryFn: api.reports });
+
+/** This week's most-asked topics across the teacher's current-semester courses. */
+export const useTrending = () => useQuery({ queryKey: keys.trending, queryFn: api.trending });
+
+/** One trending topic: counts, example questions, cited files and an AI summary. */
+export const useTrendingTopic = (courseId: string, topicId: string) =>
+  useQuery({
+    queryKey: keys.trendingTopic(courseId, topicId),
+    queryFn: () => api.trendingTopic(courseId, topicId),
+  });
 
 export const useThreads = () => useQuery({ queryKey: keys.threads, queryFn: () => api.threads() });
 

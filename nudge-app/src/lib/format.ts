@@ -1,5 +1,9 @@
 /** Small text helpers shared by screens. */
 
+import type { GetTeacherCoursesResponse, TopicMaterial, TrendingTopic } from "@api";
+
+import { KIND_LABEL } from "./materials";
+
 export function greetingDate(date = new Date()) {
   return date.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
 }
@@ -70,4 +74,32 @@ export function readableMath(text: string) {
 
 function startOfDay(date: Date) {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+}
+
+/** The class and section a trending topic comes from: "67-272 · Sec 1". */
+export function courseLabel(topic: Pick<TrendingTopic, "courseCode" | "section">) {
+  return `${topic.courseCode} · ${topic.section}`;
+}
+
+/** Whether the teacher has more than one class or section this semester, so topics need their course named. */
+export function hasManyClasses(courses: GetTeacherCoursesResponse | undefined) {
+  return (courses?.semesters.find((s) => s.isCurrent)?.courses.length ?? 0) > 1;
+}
+
+/** A trending topic's "N students asked", with its class and section when the teacher has more than one. */
+export function trendingSubtitle(topic: TrendingTopic, showCourse: boolean) {
+  const asked = `${topic.studentCount} ${topic.studentCount === 1 ? "student" : "students"} asked`;
+  return showCourse ? `${asked} · ${courseLabel(topic)}` : asked;
+}
+
+/** A related file on a trending topic: "Slides · pages 4, 5 · cited 3 times". */
+export function topicMaterialSubtitle(material: TopicMaterial) {
+  const parts = [KIND_LABEL[material.kind]];
+  if (material.pages.length > 0) {
+    parts.push(`${material.pages.length === 1 ? "page" : "pages"} ${material.pages.join(", ")}`);
+  }
+  if (material.citationCount > 0) {
+    parts.push(`cited ${material.citationCount === 1 ? "once" : `${material.citationCount} times`}`);
+  }
+  return parts.join(" · ");
 }
