@@ -14,7 +14,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import * as WebBrowser from "expo-web-browser";
 import { Spinner, useToast } from "heroui-native";
 import { type ReactNode, useState } from "react";
-import { Text, View } from "react-native";
+import { Text, useColorScheme, View } from "react-native";
 import Animated, {
   Easing,
   Extrapolation,
@@ -35,19 +35,32 @@ import { haptics } from "@/lib/haptics";
 
 const HEIGHT = 34;
 
+/** Whether the pills should be dark glass, following the phone's appearance. */
+function useDark() {
+  return useColorScheme() === "dark";
+}
+
+/** The bright rim around a pill: crisp white on light glass, a faint edge on dark glass. */
+const rim = (dark: boolean, alpha = 0.9) => `rgba(255,255,255,${dark ? alpha * 0.2 : alpha})`;
+
 /** The glass every pill is made of: a blur, the source's tint, a bright top edge and rim. */
-function Glass({ tint }: { tint: [string, string] }) {
+function Glass({ level }: { level: Citation["helpLevel"] }) {
+  const dark = useDark();
   return (
     <>
-      <BlurView intensity={24} tint="light" style={{ position: "absolute", inset: 0 }} />
+      <BlurView
+        intensity={dark ? 40 : 24}
+        tint={dark ? "dark" : "light"}
+        style={{ position: "absolute", inset: 0 }}
+      />
       <LinearGradient
-        colors={tint}
+        colors={citationTint(level, dark)}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={{ position: "absolute", inset: 0 }}
       />
       <LinearGradient
-        colors={["rgba(255,255,255,0.75)", "rgba(255,255,255,0)"]}
+        colors={[dark ? "rgba(255,255,255,0.12)" : "rgba(255,255,255,0.75)", "rgba(255,255,255,0)"]}
         locations={[0, 0.55]}
         style={{ position: "absolute", inset: 0 }}
       />
@@ -148,6 +161,7 @@ function SourcePill({
   onPress: () => void;
 }) {
   const { where } = citationLabels(citation);
+  const dark = useDark();
   return (
     <Tappable
       onPress={onPress}
@@ -159,14 +173,14 @@ function SourcePill({
       style={{
         height: HEIGHT,
         borderWidth: 1,
-        borderColor: "rgba(255,255,255,0.9)",
+        borderColor: rim(dark),
         shadowColor: "#0b2b2b",
         shadowOpacity: 0.1,
         shadowRadius: 8,
         shadowOffset: { width: 0, height: 3 },
       }}
     >
-      <Glass tint={citationTint(citation.helpLevel)} />
+      <Glass level={citation.helpLevel} />
       <View className="flex-row items-center gap-2 pl-2.5 pr-3.5">
         <NudgeDot />
         {opening ? <Spinner size="sm" color="accent" /> : <MiniPage citation={citation} />}
@@ -190,6 +204,7 @@ const LESS = 30; // the "Less" chip under the fanned-out pills
 /** Several sources as one pill: their pages fanned, and how many. Tap to fan them out. */
 function StackPill({ citations, onPress }: { citations: Citation[]; onPress: () => void }) {
   const shown = citations.slice(0, 3);
+  const dark = useDark();
   return (
     <Tappable
       onPress={onPress}
@@ -201,14 +216,14 @@ function StackPill({ citations, onPress }: { citations: Citation[]; onPress: () 
       style={{
         height: HEIGHT,
         borderWidth: 1,
-        borderColor: "rgba(255,255,255,0.9)",
+        borderColor: rim(dark),
         shadowColor: "#0b2b2b",
         shadowOpacity: 0.12,
         shadowRadius: 8,
         shadowOffset: { width: 0, height: 3 },
       }}
     >
-      <Glass tint={citationTint(citations[0].helpLevel)} />
+      <Glass level={citations[0].helpLevel} />
       <View className="flex-row items-center gap-2 pl-2.5 pr-3.5">
         <NudgeDot />
         <View style={{ width: 28 + (shown.length - 1) * 7, height: 22, justifyContent: "center" }}>
@@ -281,14 +296,15 @@ function Layer({
 function Sheet({
   depth,
   width,
-  tint,
+  level,
   progress,
 }: {
   depth: number;
   width: number;
-  tint: [string, string];
+  level: Citation["helpLevel"];
   progress: SharedValue<number>;
 }) {
+  const dark = useDark();
   const style = useAnimatedStyle(() => ({
     opacity: 1 - Math.min(1, progress.value * 3),
     transform: [{ translateY: depth * PEEK }, { scaleX: 1 - depth * 0.05 }],
@@ -306,13 +322,13 @@ function Sheet({
           borderRadius: HEIGHT / 2,
           overflow: "hidden",
           borderWidth: 1,
-          borderColor: "rgba(255,255,255,0.85)",
+          borderColor: rim(dark, 0.85),
           zIndex: 29 - depth,
         },
         style,
       ]}
     >
-      <Glass tint={tint} />
+      <Glass level={level} />
     </Animated.View>
   );
 }
@@ -381,7 +397,7 @@ export function Sources({ citations, viewerRole }: { citations: Citation[]; view
                 key={depth}
                 depth={depth}
                 width={stackWidth}
-                tint={citationTint(citations[depth]?.helpLevel ?? null)}
+                level={citations[depth]?.helpLevel ?? null}
                 progress={progress}
               />
             ))
