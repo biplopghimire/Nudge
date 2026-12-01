@@ -21,6 +21,8 @@ from app.integrations.ai import (
     EMBEDDING_SIZE,
     HISTORY_TURNS,
     TITLE_RULES,
+    TOPIC_LIST_MAX,
+    TOPIC_RULES,
     AIClient,
     AIUnavailable,
     CheckRequest,
@@ -28,6 +30,8 @@ from app.integrations.ai import (
     EmbedTask,
     Reply,
     ReplyRequest,
+    TopicRequest,
+    TopicSummary,
     TranscribedPage,
     build_instructions,
     format_sources,
@@ -79,6 +83,16 @@ CHECK_SCHEMA = {
     },
     "required": ["ok", "problem", "rewrite"],
 }
+
+TOPIC_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "overview": {"type": "string"},
+        "misconceptions": {"type": "array", "items": {"type": "string"}},
+    },
+    "required": ["overview", "misconceptions"],
+}
+TOPIC_TEXT_CHARS = 400  # of each question and reply sent for a topic summary
 
 REPLY_SCHEMA = {
     "type": "object",
@@ -367,6 +381,35 @@ class GeminiClient(AIClient):
         ok = bool(result.get("ok")) and found.ok
         rewrite = (result.get("rewrite") or "").strip() or None
         return CheckResult(ok, rewrite if not ok else None, result.get("problem") or found.problem)
+
+    # ---- trending topics ----
+
+    def summarize_topic(self, request: TopicRequest) -> TopicSummary:
+        lines = [f"TOPIC: {request.title}", "", "QUESTIONS (newest first):"]
+        for number, item in enumerate(request.questions, 1):
+            lines.append(f"{number}. Student: {item.question[:TOPIC_TEXT_CHARS]}")
+            if item.reply:
+                lines.append(f"   Nudge: {item.reply[:TOPIC_TEXT_CHARS]}")
+        lines += ["", "FILES NUDGE CITED: " + (", ".join(request.materials) or "(none)")]
+        body = {
+            "systemInstruction": {"parts": [{"text": TOPIC_RULES}]},
+            "contents": [{"role": "user", "parts": [{"text": "\n".join(lines)}]}],
+            "generationConfig": {
+                "temperature": 0.3,
+                "responseMimeType": "application/json",
+                "responseSchema": TOPIC_SCHEMA,
+            },
+        }
+        try:
+            result = json.loads(_text_of(self._call(self.chat_models, "generateContent", body, self.timeout)))
+        except (GeminiError, json.JSONDecodeError) as error:
+            raise AIUnavailable(f"Couldn't summarize the topic: {error}") from error
+
+        misconceptions = [str(x).strip() for x in result.get("misconceptions") or [] if str(x).strip()]
+        return TopicSummary(
+            overview=str(result.get("overview") or "").strip(),
+            misconceptions=misconceptions[:TOPIC_LIST_MAX],
+        )
 
     # ---- chat titles ----
 

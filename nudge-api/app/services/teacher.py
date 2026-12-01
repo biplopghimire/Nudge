@@ -27,16 +27,14 @@ from app.schemas.teacher import (
     TeacherNotifications,
     TeacherStatsOut,
     TeacherUserOut,
-    TrendingTopicOut,
 )
 from app.services.canvas_items import label_upload
 from app.services.common import new_id, normalize_course_code, semester_sort_key, semester_start, utc_now
+from app.services.trending import ACTIVITY_WINDOW, TRENDING_LIMIT, trending_topics
 from app.services.views import Views
 
 JOIN_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # no 0/O or 1/I
 JOIN_CODE_LENGTH = 6
-ACTIVITY_WINDOW = timedelta(days=7)
-TRENDING_LIMIT = 5
 ALLOWED_UPLOADS = {"application/pdf", "image/jpeg", "image/png", "image/heic", "image/webp"}
 MAX_UPLOAD_BYTES = 50 * 1024 * 1024
 
@@ -268,10 +266,7 @@ class TeacherService:
         flags = self.repo.list_open_flags(course.id)
         return DashboardResponse(
             stats=CourseStatsOut(question_count=questions, active_students=students, flagged_count=len(flags)),
-            trending=[
-                TrendingTopicOut(id=t.id, title=t.title, student_count=t.student_count)
-                for t in self.repo.list_trending_topics(course.id, TRENDING_LIMIT)
-            ],
+            trending=trending_topics(self.repo, course)[:TRENDING_LIMIT],
             needs_review=[self.views.flag(f) for f in flags],
         )
 

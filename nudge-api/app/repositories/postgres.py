@@ -29,7 +29,6 @@ from app.domain import (
     MaterialStatus,
     Message,
     Thread,
-    TrendingTopic,
     User,
 )
 from app.repositories.base import Repository
@@ -542,10 +541,10 @@ class PostgresRepository(Repository):
         )
         return row["questions"], row["students"]
 
-    def list_trending_topics(self, course_id: str, limit: int) -> list[TrendingTopic]:
+    def list_recent_student_threads(self, course_id: str, since: datetime) -> list[Thread]:
         rows = self._all(
-            "select id, course_id, title, student_count from trending_topics "
-            "where course_id = %(c)s order by student_count desc limit %(limit)s",
-            {"c": course_id, "limit": limit},
+            f"select {THREAD_COLUMNS} from threads where course_id = %(c)s and owner_role = 'student' "
+            "and updated_at >= %(since)s",
+            {"c": course_id, "since": since},
         )
-        return [TrendingTopic(**r) for r in rows]
+        return [Thread(**r) for r in rows]

@@ -1,10 +1,12 @@
 import pytest
 
 from app.services.common import normalize_course_code
+from tests.conftest import ALEX, login
 
 C272 = "c0000000-0272-4000-8000-000000000001"
 C213 = "c0000000-0213-4000-8000-00000000000a"  # Prof. K's
 C272_S26 = "c0000000-0272-4000-8000-000000000a26"
+PS4 = "b0000000-0004-4000-8000-000000000001"
 
 
 def test_courses_grouped_newest_semester_first(client, prof_h):
@@ -145,8 +147,58 @@ def test_upload_rejects_other_file_types(client, prof_h):
 def test_dashboard(client, prof_h):
     body = client.get(f"/teacher/courses/{C272}/dashboard", headers=prof_h).json()
     assert body["stats"]["activeStudents"] >= 1
-    assert body["trending"][0]["title"] == "Substitution in PS 4"
+    assert body["trending"][0] == {
+        "id": PS4,
+        "courseId": C272,
+        "courseCode": "67-272",
+        "section": "Sec 1",
+        "title": "PS 4",
+        "studentCount": 2,  # Sam and Alex; Prof H's own PS 4 chat doesn't count
+    }
     assert body["needsReview"][0]["flagCount"] == 2
+
+
+def test_trending_this_week(client, prof_h):
+    topics = client.get("/teacher/trending", headers=prof_h).json()["topics"]
+    # Only PS 4 has two students (Sam and Alex). Priya's chain rule chat and Sam's lecture review
+    # have one each, Prof H's own PS 4 rubric chat doesn't count, and Lab 3 is Prof K's course.
+    assert [(t["title"], t["studentCount"]) for t in topics] == [("PS 4", 2)]
+
+
+def trending_titles(client, prof_h):
+    return [t["title"] for t in client.get("/teacher/trending", headers=prof_h).json()["topics"]]
+
+
+def test_a_second_student_makes_a_topic_trend(client, prof_h, sam):
+    assert "Chain rule vs. u-sub" not in trending_titles(client, prof_h)  # Priya alone
+    client.post("/threads", headers=sam, json={"courseId": C272, "title": "chain rule  vs. U-sub"})
+    # Same title ignoring case and spaces; the topic shows the newest chat's spelling.
+    assert [t.lower() for t in trending_titles(client, prof_h)] == ["chain rule vs. u-sub", "ps 4"]
+
+
+def test_similar_titles_trend_as_one_topic(client, prof_h, sam):
+    alex = login(client, ALEX)
+    client.post("/threads", headers=sam, json={"courseId": C272, "title": "Understanding breadth first search"})
+    client.post("/threads", headers=alex, json={"courseId": C272, "title": "Breadth first search"})
+    topics = client.get("/teacher/trending", headers=prof_h).json()["topics"]
+    assert {"title": "Breadth first search", "studentCount": 2}.items() <= topics[0].items()
+
+
+def test_one_student_with_many_chats_is_not_a_trend(client, prof_h, sam):
+    for _ in range(5):
+        client.post("/threads", headers=sam, json={"courseId": C272, "title": "u-sub help"})
+    assert "u-sub help" not in trending_titles(client, prof_h)
+
+
+def test_trending_skips_unnamed_chats(client, prof_h, sam):
+    alex = login(client, ALEX)
+    for headers in (sam, alex):
+        client.post("/threads", headers=headers, json={"courseId": C272, "title": "New chat"})
+    assert "New chat" not in trending_titles(client, prof_h)
+
+
+def test_trending_requires_teacher(client, sam):
+    assert client.get("/teacher/trending", headers=sam).status_code == 403
 
 
 def test_teacher_profile_counts(client, prof_h):

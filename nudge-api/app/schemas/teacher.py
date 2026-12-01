@@ -1,6 +1,7 @@
 from datetime import datetime
 from typing import Literal
 
+from app.domain import MaterialKind
 from app.schemas.common import (
     CamelModel,
     CourseOut,
@@ -101,9 +102,39 @@ class CourseStatsOut(CamelModel):
 
 
 class TrendingTopicOut(CamelModel):
+    """What students in one course asked Nudge about most this week."""
+
+    id: str  # the assignment's id, or one made from the chat title
+    course_id: str
+    course_code: str
+    section: str  # "Sec 1": Home names it when the teacher has more than one current class or section
+    title: str  # "PS 4", or a chat title like "Chain rule vs. u-sub"
+    student_count: int  # distinct students who chatted about it this week
+
+
+class TrendingResponse(CamelModel):
+    topics: list[TrendingTopicOut]
+
+
+class TopicMaterialOut(CamelModel):
+    """A course file related to a trending topic: its assignment's file, or one Nudge cited."""
+
     id: str
     title: str
-    student_count: int
+    kind: MaterialKind
+    pages: list[int]  # pages Nudge cited, in order
+    citation_count: int  # how many of Nudge's replies this week cited it
+
+
+class TopicDetailResponse(CamelModel):
+    """One trending topic up close, for the teacher."""
+
+    topic: TrendingTopicOut
+    question_count: int  # student questions about it this week
+    questions: list[str]  # up to 5 recent ones, without who asked
+    overview: str | None  # AI summary of where students get stuck; null when it couldn't be written
+    misconceptions: list[str]
+    materials: list[TopicMaterialOut]
 
 
 class DashboardResponse(CamelModel):

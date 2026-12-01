@@ -5,16 +5,31 @@ import Animated from "react-native-reanimated";
 
 import { NudgeMark } from "@/components/brand/nudge-avatar";
 import { ReportsRow } from "@/components/teacher/reports-row";
+import { TrendingCard } from "@/components/teacher/trending-card";
 import { Badge, EmptyState, Row } from "@/components/ui/list";
 import { LargeTitle, Screen, SectionLabel } from "@/components/ui/screen";
+import { hasManyClasses, relativeTime } from "@/lib/format";
 import { enterRow } from "@/lib/motion";
-import { useReports, useTeacherCourses } from "@/lib/queries";
+import { useReports, useTeacherCourses, useThreads, useTrending } from "@/lib/queries";
 import { usePullToRefresh } from "@/lib/pull-to-refresh";
+
+/** How many of the teacher's latest chats Home shows. */
+const RECENT_CHATS = 5;
+
+function Hint({ children }: { children: string }) {
+  return <Text className="py-2 text-[15px] leading-5 text-muted">{children}</Text>;
+}
 
 export default function Courses() {
   const { data, isLoading, refetch } = useTeacherCourses();
   const reports = useReports();
-  const pullToRefresh = usePullToRefresh(() => Promise.all([refetch(), reports.refetch()]));
+  const trending = useTrending();
+  const threads = useThreads();
+  const pullToRefresh = usePullToRefresh(() =>
+    Promise.all([refetch(), reports.refetch(), trending.refetch(), threads.refetch()]),
+  );
+  const topics = trending.data?.topics ?? [];
+  const recentChats = (threads.data?.threads ?? []).slice(0, RECENT_CHATS);
   const current = data?.semesters.find((s) => s.isCurrent);
   const past = data?.semesters.filter((s) => !s.isCurrent) ?? [];
 
@@ -52,6 +67,41 @@ export default function Courses() {
               ))}
             </Animated.View>
           ) : null}
+
+          {current ? (
+            <TrendingCard
+              topics={topics}
+              isLoading={trending.isLoading}
+              isError={trending.isError}
+              showCourse={hasManyClasses(data)}
+            />
+          ) : null}
+
+          <SectionLabel>Your chats</SectionLabel>
+          {threads.isLoading ? (
+            <Skeleton className="h-14 rounded-xl" />
+          ) : threads.isError ? (
+            <Hint>Couldn’t load your chats. Pull down to try again.</Hint>
+          ) : recentChats.length === 0 ? (
+            <Hint>Open a course and tap Ask Nudge to try it the way your students do.</Hint>
+          ) : (
+            recentChats.map((thread, index) => (
+              <Row
+                key={thread.id}
+                index={index + 1}
+                title={thread.title}
+                trailing={
+                  <View className="items-end gap-1">
+                    <Badge tone="mint">{thread.courseCode}</Badge>
+                    <Text className="text-[12px] text-muted">{relativeTime(thread.updatedAt)}</Text>
+                  </View>
+                }
+                divider={index < recentChats.length - 1}
+                chevron={false}
+                onPress={() => router.push({ pathname: "/chat/[id]", params: { id: thread.id } })}
+              />
+            ))
+          )}
 
           {past.length > 0 ? <SectionLabel>Past semesters</SectionLabel> : null}
           {past.map((semester, index) => (

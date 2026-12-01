@@ -1,4 +1,14 @@
-import { dayGroup, dueLabel, fileSize, initials, readableMath, relativeTime } from "../format";
+import {
+  dayGroup,
+  dueLabel,
+  fileSize,
+  hasManyClasses,
+  initials,
+  readableMath,
+  relativeTime,
+  topicMaterialSubtitle,
+  trendingSubtitle,
+} from "../format";
 
 // Wednesday, November 5, 2025, 10:00 local time.
 const NOW = new Date(2025, 10, 5, 10, 0);
@@ -88,5 +98,74 @@ describe("readableMath", () => {
 
   it("leaves text without math alone", () => {
     expect(readableMath("Costs 5 dollars")).toBe("Costs 5 dollars");
+  });
+});
+
+describe("trendingSubtitle", () => {
+  const topic = (studentCount: number) => ({
+    id: "t1",
+    courseId: "c1",
+    courseCode: "67-272",
+    section: "Sec 2",
+    title: "Substitution in PS 4",
+    studentCount,
+  });
+
+  it("says how many students asked", () => {
+    expect(trendingSubtitle(topic(12), false)).toBe("12 students asked");
+  });
+
+  it("names the class and section when the teacher has more than one", () => {
+    expect(trendingSubtitle(topic(7), true)).toBe("7 students asked · 67-272 · Sec 2");
+  });
+});
+
+describe("hasManyClasses", () => {
+  const course = (section: string) => ({
+    id: section,
+    code: "67-272",
+    section,
+    semester: "Fall 2026",
+    teacherName: "Prof. H",
+    studentCount: 30,
+    materialCount: 8,
+  });
+  const semesters = (current: string[]) => ({
+    semesters: [
+      { name: "Fall 2026", isCurrent: true, courses: current.map(course) },
+      { name: "Spring 2026", isCurrent: false, courses: [course("Sec 1"), course("Sec 2")] },
+    ],
+  });
+
+  it("is true for two sections this semester", () => {
+    expect(hasManyClasses(semesters(["Sec 1", "Sec 2"]))).toBe(true);
+  });
+
+  it("ignores past semesters and courses that haven't loaded", () => {
+    expect(hasManyClasses(semesters(["Sec 1"]))).toBe(false);
+    expect(hasManyClasses(undefined)).toBe(false);
+  });
+});
+
+describe("topicMaterialSubtitle", () => {
+  const material = {
+    id: "m1",
+    title: "Lecture 6",
+    kind: "slides" as const,
+    pages: [4],
+    citationCount: 3,
+  };
+
+  it("gives the kind, pages and how often Nudge cited it", () => {
+    expect(topicMaterialSubtitle(material)).toBe("Slides · page 4 · cited 3 times");
+    expect(topicMaterialSubtitle({ ...material, pages: [4, 5], citationCount: 1 })).toBe(
+      "Slides · pages 4, 5 · cited once"
+    );
+  });
+
+  it("leaves out what it doesn't know", () => {
+    expect(
+      topicMaterialSubtitle({ ...material, kind: "homework", pages: [], citationCount: 0 })
+    ).toBe("Homework");
   });
 });

@@ -1,7 +1,7 @@
 {
   "method": "GET",
   "path": "/teacher/courses/{courseId}/dashboard",
-  "description": "Teacher home for one course: question count, active students, flagged count, trending topics and flagged answers waiting for review. Counts and trending topics include student questions only.",
+  "description": "Teacher home for one course: question count, active students, flagged count, this week's trending topics (student chats grouped by assignment, or by similar titles when a chat has none; at least 2 different students) and flagged answers waiting for review. Counts and this week's trending topics (student chats grouped by assignment, or by title when a chat has none; at least 2 different students) include student questions only.",
   "usedOn": [
     "Teacher · Home"
   ],
@@ -24,14 +24,12 @@
       },
       "trending": [
         {
-          "id": "70000000-0000-4000-8000-000000000001",
-          "title": "Substitution in PS 4",
-          "studentCount": 12
-        },
-        {
-          "id": "70000000-0000-4000-8000-000000000002",
-          "title": "Chain rule vs. u-sub",
-          "studentCount": 7
+          "id": "b0000000-0004-4000-8000-000000000001",
+          "courseId": "c0000000-0272-4000-8000-000000000001",
+          "courseCode": "67-272",
+          "section": "Sec 1",
+          "title": "PS 4",
+          "studentCount": 2
         }
       ],
       "needsReview": [

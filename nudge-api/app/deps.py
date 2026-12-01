@@ -27,6 +27,7 @@ from app.services.material_files import MaterialFiles
 from app.services.student import StudentService
 from app.services.teacher import TeacherService
 from app.services.threads import ThreadService
+from app.services.trending import TrendingService
 from app.services.views import Views
 
 
@@ -115,6 +116,10 @@ class Container:
         return TeacherService(self.repo, self.storage, self.views, self.settings)
 
     @property
+    def trending(self) -> TrendingService:
+        return TrendingService(self.repo, self.ai, self.settings)
+
+    @property
     def ingestion(self) -> IngestionService:
         delay = self.settings.mock_processing_seconds if self.settings.ai == "mock" else 0.0
         return IngestionService(self.repo, self.ai, self.storage, mock_delay_seconds=delay)
@@ -148,6 +153,10 @@ def get_thread_service(container: Container = Depends(get_container)) -> ThreadS
 
 def get_teacher_service(container: Container = Depends(get_container)) -> TeacherService:
     return container.teacher
+
+
+def get_trending_service(container: Container = Depends(get_container)) -> TrendingService:
+    return container.trending
 
 
 def get_ingestion_service(container: Container = Depends(get_container)) -> IngestionService:

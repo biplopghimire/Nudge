@@ -6,7 +6,13 @@ from urllib.parse import unquote
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, Query, UploadFile
 
-from app.deps import current_teacher, get_canvas_service, get_ingestion_service, get_teacher_service
+from app.deps import (
+    current_teacher,
+    get_canvas_service,
+    get_ingestion_service,
+    get_teacher_service,
+    get_trending_service,
+)
 from app.domain import MaterialKind, User
 from app.errors import bad_request
 from app.schemas.student import MaterialLinkResponse
@@ -22,6 +28,8 @@ from app.schemas.teacher import (
     TeacherCourseResponse,
     TeacherCoursesResponse,
     TeacherMeResponse,
+    TopicDetailResponse,
+    TrendingResponse,
     UpdateCourseSettingsRequest,
     UpdateMaterialRequest,
     UpdateTeacherMeRequest,
@@ -29,6 +37,7 @@ from app.schemas.teacher import (
 from app.services.canvas import CanvasService
 from app.services.ingestion import IngestionService
 from app.services.teacher import TeacherService
+from app.services.trending import TrendingService
 
 router = APIRouter(prefix="/teacher", tags=["teacher"])
 
@@ -150,6 +159,22 @@ def material_link(
 def dashboard(course_id: str, teacher: User = Teacher, service: TeacherService = Service):
     """Question count, active students, flagged count, trending topics and answers to review."""
     return service.dashboard(teacher, course_id)
+
+
+Trending = Depends(get_trending_service)
+
+
+@router.get("/trending", response_model=TrendingResponse)
+def trending(teacher: User = Teacher, service: TrendingService = Trending):
+    """What students asked about most this week, across your current-semester courses. Student chats only."""
+    return service.trending(teacher)
+
+
+@router.get("/courses/{course_id}/trending/{topic_id}", response_model=TopicDetailResponse)
+def trending_topic(course_id: str, topic_id: str, teacher: User = Teacher, service: TrendingService = Trending):
+    """One trending topic: student and question counts, example questions (anonymous), the files
+    Nudge cited, and an AI summary with common misconceptions."""
+    return service.topic(teacher, course_id, topic_id)
 
 
 @router.get("/reports", response_model=ReportsResponse)

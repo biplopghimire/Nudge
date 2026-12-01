@@ -18,7 +18,6 @@ from app.domain import (
     Material,
     Message,
     Thread,
-    TrendingTopic,
     User,
 )
 
@@ -55,7 +54,6 @@ class SeedData:
     threads: list[Thread] = field(default_factory=list)
     messages: list[Message] = field(default_factory=list)
     flags: list[Flag] = field(default_factory=list)
-    trending: list[TrendingTopic] = field(default_factory=list)
 
 
 def _material(id, course_id, title, kind, size, restricted=False) -> Material:
@@ -197,10 +195,5 @@ def default_seed(now: datetime | None = None) -> SeedData:
              "wrong answer", ago(hours=4), note="Missing the 1/2."),
     ]
 
-    trending = [
-        TrendingTopic("70000000-0000-4000-8000-000000000001", C272, "Substitution in PS 4", 12),
-        TrendingTopic("70000000-0000-4000-8000-000000000002", C272, "Chain rule vs. u-sub", 7),
-    ]
-
     return SeedData(users, courses, enrollments, materials, assignments, chunks,
-                    threads, messages, flags, trending)
+                    threads, messages, flags)

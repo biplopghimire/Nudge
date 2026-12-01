@@ -45,9 +45,3 @@ def insert_seed(
         repo.add_message(message)
     for flag in seed.flags:
         repo.add_flag(flag)
-    for topic in seed.trending:
-        repo._execute(
-            "insert into trending_topics (id, course_id, title, student_count) "
-            "values (%(id)s, %(course_id)s, %(title)s, %(student_count)s)",
-            topic.__dict__,
-        )

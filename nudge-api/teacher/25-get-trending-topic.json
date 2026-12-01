@@ -1,0 +1,61 @@
+{
+  "method": "GET",
+  "path": "/teacher/courses/{courseId}/trending/{topicId}",
+  "description": "One trending topic up close, opened from Trending on teacher Home. questionCount counts every student question about it this week; questions are up to 5 recent ones, newest first, without who asked (the asker's name and any email are replaced). materials lists the assignment's own file first, then the files Nudge cited most. overview and misconceptions are written by the AI from the week's questions and Nudge's replies, and are rewritten only when someone asks something new; if the AI can't answer, overview is null and misconceptions is empty.",
+  "usedOn": [
+    "Teacher · Trending topic"
+  ],
+  "types": {
+    "request": null,
+    "response": "GetTrendingTopicResponse"
+  },
+  "request": {
+    "params": {
+      "courseId": "c0000000-0272-4000-8000-000000000001",
+      "topicId": "b0000000-0004-4000-8000-000000000001"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "topic": {
+        "id": "b0000000-0004-4000-8000-000000000001",
+        "courseId": "c0000000-0272-4000-8000-000000000001",
+        "courseCode": "67-272",
+        "section": "Sec 1",
+        "title": "PS 4",
+        "studentCount": 2
+      },
+      "questionCount": 3,
+      "questions": [
+        "I'm stuck on the integral in #3",
+        "Is the answer to Q2 sin(x^2)?"
+      ],
+      "overview": "Students are working through the substitution problems in PS 4. They can pick u, but get stuck finishing: answers are left in terms of u, or the constant from du is dropped.",
+      "misconceptions": [
+        "Leaving the final answer in terms of u instead of substituting back to x.",
+        "Dropping the 1/2 that comes from du = 2x dx."
+      ],
+      "materials": [
+        {
+          "id": "d0000000-0004-4000-8000-000000000002",
+          "title": "PS 4",
+          "kind": "homework",
+          "pages": [
+            1
+          ],
+          "citationCount": 1
+        },
+        {
+          "id": "d0000000-0006-4000-8000-000000000001",
+          "title": "Lecture 6 - Substitution",
+          "kind": "slides",
+          "pages": [
+            4
+          ],
+          "citationCount": 3
+        }
+      ]
+    }
+  }
+}
