@@ -1,5 +1,5 @@
 import type { Report } from "@api";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { Skeleton } from "heroui-native";
 import { RefreshControl, Text, View } from "react-native";
 import Animated from "react-native-reanimated";
@@ -14,21 +14,29 @@ import { useReports } from "@/lib/queries";
 import { usePullToRefresh } from "@/lib/pull-to-refresh";
 import { reasonSummary, reportCount, reportTitle } from "@/lib/reports";
 
-/** Every reply students reported, newest first. Unread ones have a dot until opened. */
+/**
+ * Replies students reported, newest first. Unread ones have a dot until opened.
+ * Home opens it for one course: `courseIds` (comma-separated sections) narrows the list.
+ */
 export default function Reports() {
+  const { courseIds, course } = useLocalSearchParams<{ courseIds?: string; course?: string }>();
   const { data, isLoading, refetch } = useReports();
   const pullToRefresh = usePullToRefresh(refetch);
-  const unread = data?.unreadCount ?? 0;
+  const reports = forCourses(data?.reports ?? [], courseIds);
+  const unread = reports.filter((r) => r.unread).length;
 
   return (
     <Screen refreshControl={<RefreshControl {...pullToRefresh} />}>
       <BackButton />
       <View className="h-4" />
-      <LargeTitle title="Reports" caption={unread > 0 ? `${unread} unread` : undefined} />
+      <LargeTitle
+        title="Reports"
+        caption={[course, unread > 0 ? `${unread} unread` : null].filter(Boolean).join(" · ") || undefined}
+      />
 
       {isLoading ? (
         <Skeleton className="h-28 rounded-3xl" />
-      ) : !data || data.reports.length === 0 ? (
+      ) : reports.length === 0 ? (
         <EmptyState
           art={<NudgeMark size={72} />}
           title="No reports"
@@ -36,13 +44,19 @@ export default function Reports() {
         />
       ) : (
         <View className="gap-3">
-          {data.reports.map((report, index) => (
+          {reports.map((report, index) => (
             <ReportCard key={report.id} report={report} index={index} />
           ))}
         </View>
       )}
     </Screen>
   );
+}
+
+function forCourses(reports: Report[], courseIds?: string) {
+  if (!courseIds) return reports;
+  const ids = new Set(courseIds.split(","));
+  return reports.filter((r) => ids.has(r.courseId));
 }
 
 function ReportCard({ report, index }: { report: Report; index: number }) {

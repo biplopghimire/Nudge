@@ -85,7 +85,7 @@ export default function NewCourse() {
       toast.show({
         variant: "warning",
         label: "Couldn't import from Canvas",
-        description: error instanceof ApiError ? error.message : "Your course is ready. Add files from the course page.",
+        description: error instanceof ApiError ? error.message : "Your course is ready. Add files from Home.",
       });
       return false;
     }
@@ -115,14 +115,23 @@ export default function NewCourse() {
         toast.show({
           variant: "warning",
           label: `${failed.length} ${failed.length === 1 ? "file" : "files"} didn't upload`,
-          description: "Your course is ready. Add them again from the course page.",
+          description: "Your course is ready. Add them again from Home.",
         });
       } else if (imported) {
         haptics.success();
       } else {
         haptics.error();
       }
-      router.replace({ pathname: "/course/[id]/share", params: { id: course.id, code: course.joinCode ?? "", name: `${course.code} · ${course.section}` } });
+      const added = files.length - failed.length > 0 || (!!canvasImport && imported);
+      router.replace({
+        pathname: "/course/[id]/share",
+        params: {
+          id: course.id,
+          code: course.joinCode ?? "",
+          name: `${course.code} · ${course.section}`,
+          ...(added ? {} : { noMaterials: "1" }),
+        },
+      });
     } catch (error) {
       haptics.error();
       setStep("idle");

@@ -6,14 +6,29 @@ import { Icon } from "@/components/ui/icon";
 import { Badge } from "@/components/ui/list";
 import { Tappable } from "@/components/ui/tappable";
 import { enterRow } from "@/lib/motion";
-/** Reported answers, above the courses. The badge stays until each one is opened, so none go unseen. */
-export function ReportsRow({ reportCount, unread }: { reportCount: number; unread: number }) {
+/**
+ * Reported answers for the course on Home. The badge stays until each one is opened, so none go unseen.
+ * `courseIds` and `course` pass through to the Reports screen so it shows only this course's.
+ */
+export function ReportsRow({
+  reportCount,
+  unread,
+  courseIds,
+  course,
+}: {
+  reportCount: number;
+  unread: number;
+  courseIds: string[];
+  course: string;
+}) {
   if (reportCount === 0) return null;
   const label = unread > 0 ? `${unread} new` : `${reportCount}`;
   return (
     <Animated.View entering={enterRow(0)} className="mb-4">
       <Tappable
-        onPress={() => router.push("/reports")}
+        onPress={() =>
+          router.push({ pathname: "/reports", params: { courseIds: courseIds.join(","), course } })
+        }
         scale={0.98}
         accessibilityRole="button"
         accessibilityLabel={unread > 0 ? `Reports, ${unread} unread` : "Reports"}
