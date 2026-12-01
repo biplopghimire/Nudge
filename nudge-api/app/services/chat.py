@@ -120,7 +120,7 @@ class ChatService:
             checked = True
 
         used = [s for s in sources if s.number in reply.used_sources]
-        citations = self._citations(chunks, used) if settings.cite_materials else []
+        citations = self._citations(chunks, used)  # always cited; the course's cite_materials setting is no longer used
         return Answer(content=text, citations=citations, help_level=level, checked=checked, rewritten=rewritten)
 
     def _checked(self, question: str, text: str, level: str, private: list[str]) -> tuple[str, bool]:
