@@ -1,5 +1,7 @@
-from datetime import datetime
-from typing import Literal
+from datetime import date, datetime
+from typing import Annotated, Literal
+
+from pydantic import Field, StringConstraints
 
 from app.domain import MaterialKind
 from app.schemas.common import (
@@ -91,8 +93,17 @@ class MaterialResponse(CamelModel):
     material: MaterialOut
 
 
+Topic = Annotated[str, StringConstraints(strip_whitespace=True, max_length=60)]
+
+
 class UpdateMaterialRequest(CamelModel):
-    help_level: Literal["info", "learning", "practice", "assessment", "solution"]
+    """Send only what changes. An empty label or summary, or a null date, clears it."""
+
+    help_level: Literal["info", "learning", "practice", "assessment", "solution"] | None = None
+    label: str | None = Field(None, max_length=60)
+    summary: str | None = Field(None, max_length=600)
+    topics: list[Topic] | None = Field(None, max_length=8)
+    date_in_file: date | None = None
 
 
 class CourseStatsOut(CamelModel):

@@ -8,6 +8,10 @@ this finishes, then "ready" (or "failed").
 3. Each chunk starts with a label like "Lecture 6, page 4 (Substitution)" so search
    can match the file and page.
 4. Chunks are embedded and saved with the material's restricted flag.
+5. Once the file is ready, the AI writes a short summary of it (what it calls itself, what it
+   covers, any date it shows), so Nudge knows what the file is even when its name doesn't say.
+   A summary that fails leaves the file ready without one; scripts/summarize_materials.py
+   fills in any that are missing.
 """
 
 import logging
@@ -140,6 +144,23 @@ def failure_reason(error: Exception) -> str:
     return "Something went wrong while reading this file. Tap Retry to try again."
 
 
+def summarize_material(repo: Repository, ai: AIClient, material: Material, chunks: list[Chunk]) -> bool:
+    """Ask the AI what a processed file is and save it on the material. Never raises: the file
+    is already usable without a summary. Solution keys aren't summarized, since they're never
+    listed to students. Returns whether a summary was saved."""
+    if material.restricted or not chunks:
+        return False
+    course = repo.get_course(material.course_id)
+    text = "\n\n".join(c.content for c in chunks)
+    try:
+        summary = ai.summarize_material(material.title, material.kind, course.semester if course else "", text)
+        repo.set_material_summary(material.id, summary)
+    except Exception:
+        log.warning("Couldn't summarize material %s; it stays ready without a summary", material.id, exc_info=True)
+        return False
+    return True
+
+
 class IngestionService:
     def __init__(
         self,
@@ -169,6 +190,13 @@ class IngestionService:
         except Exception as error:
             log.exception("Processing failed for material %s", material.id)
             self.repo.set_material_status(material.id, "failed", failure_reason(error))
+            return
+        summarize_material(self.repo, self.ai, material, chunks)
+
+    def summarize(self, material: Material) -> bool:
+        """Write a file's summary again, e.g. when a teacher asks. Returns whether it worked."""
+        chunks = sorted(self.repo.list_chunks(material.id), key=lambda c: (c.page or 0, c.id))
+        return summarize_material(self.repo, self.ai, material, chunks)
 
     def _progress(self, material_id: str, progress: float, stage: str) -> None:
         self.repo.set_material_progress(material_id, max(1, min(99, round(progress))), stage)

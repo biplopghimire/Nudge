@@ -100,6 +100,10 @@ class Views:
             stage=material.stage if material.status == "processing" else None,
             eta_seconds=self._eta(material),
             error=material.error if material.status == "failed" else None,
+            label=material.label,
+            summary=material.summary,
+            topics=list(material.topics),
+            date_in_file=material.date_in_file,
             **self._links(material),
         )
 

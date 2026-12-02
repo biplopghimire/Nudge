@@ -30,7 +30,6 @@ import type {
   GetTeacherCourseResponse,
   GetTeacherCoursesResponse,
   GetTeacherMeResponse,
-  HelpLevel,
   GetThreadResponse,
   GetThreadsResponse,
   JoinCourseResponse,
@@ -44,6 +43,7 @@ import type {
   StudentNotifications,
   TeacherNotifications,
   UpdateCourseSettingsResponse,
+  UpdateMaterialRequest,
   UpdateMaterialResponse,
   UpdateStudentMeResponse,
   UpdateTeacherMeResponse,
@@ -59,7 +59,7 @@ export class ApiError extends Error {
   constructor(
     public status: number,
     public code: string,
-    message: string,
+    message: string
   ) {
     super(message);
   }
@@ -99,7 +99,7 @@ async function request<T>(method: string, path: string, body: Body = {}): Promis
     throw new ApiError(
       response.status,
       data?.error ?? "error",
-      data?.message ?? "Something went wrong. Try again.",
+      data?.message ?? "Something went wrong. Try again."
     );
   }
   return data as T;
@@ -135,7 +135,7 @@ export const api = {
   sendMessage: (
     threadId: string,
     content: string,
-    attachment?: { file: UploadFile; source: AttachmentSource },
+    attachment?: { file: UploadFile; source: AttachmentSource }
   ) => {
     const form = new FormData();
     form.append("content", content);
@@ -163,7 +163,7 @@ export const api = {
   materialLink: (materialId: string, page?: number | null) =>
     request<GetMaterialLinkResponse>(
       "GET",
-      `/student/materials/${materialId}/link${page ? `?page=${page}` : ""}`,
+      `/student/materials/${materialId}/link${page ? `?page=${page}` : ""}`
     ),
 
   // ---- teachers ----
@@ -171,7 +171,7 @@ export const api = {
   teacherMaterialLink: (materialId: string, page?: number | null) =>
     request<GetMaterialLinkResponse>(
       "GET",
-      `/teacher/materials/${materialId}/link${page ? `?page=${page}` : ""}`,
+      `/teacher/materials/${materialId}/link${page ? `?page=${page}` : ""}`
     ),
   updateTeacherNotifications: (notifications: Partial<TeacherNotifications>) =>
     request<UpdateTeacherMeResponse>("PATCH", "/teacher/me", { json: { notifications } }),
@@ -193,20 +193,29 @@ export const api = {
   canvasPreview: (canvasCourseId: string, courseId?: string) =>
     request<CanvasPreviewResponse>(
       "GET",
-      `/teacher/canvas/courses/${canvasCourseId}/preview${courseId ? `?courseId=${courseId}` : ""}`,
+      `/teacher/canvas/courses/${canvasCourseId}/preview${courseId ? `?courseId=${courseId}` : ""}`
     ),
   canvasImport: (courseId: string, body: CanvasImportRequest) =>
-    request<CanvasImportResponse>("POST", `/teacher/courses/${courseId}/canvas/import`, { json: body }),
-  courseCanvas: (courseId: string) => request<CanvasLinkResponse>("GET", `/teacher/courses/${courseId}/canvas`),
+    request<CanvasImportResponse>("POST", `/teacher/courses/${courseId}/canvas/import`, {
+      json: body,
+    }),
+  courseCanvas: (courseId: string) =>
+    request<CanvasLinkResponse>("GET", `/teacher/courses/${courseId}/canvas`),
   updateCourseCanvas: (courseId: string, autoSync: boolean) =>
-    request<CanvasLinkResponse>("PATCH", `/teacher/courses/${courseId}/canvas`, { json: { autoSync } }),
+    request<CanvasLinkResponse>("PATCH", `/teacher/courses/${courseId}/canvas`, {
+      json: { autoSync },
+    }),
   syncCourseCanvas: (courseId: string) =>
     request<CanvasSyncResponse>("POST", `/teacher/courses/${courseId}/canvas/sync`),
   unlinkCourseCanvas: (courseId: string) =>
     request<CanvasLinkResponse>("DELETE", `/teacher/courses/${courseId}/canvas`),
 
-  updateMaterial: (materialId: string, helpLevel: HelpLevel) =>
-    request<UpdateMaterialResponse>("PATCH", `/teacher/materials/${materialId}`, { json: { helpLevel } }),
+  /** Change how Nudge helps with a file, or what it knows about it. Send only what changes. */
+  updateMaterial: (materialId: string, changes: UpdateMaterialRequest) =>
+    request<UpdateMaterialResponse>("PATCH", `/teacher/materials/${materialId}`, { json: changes }),
+  /** Have Nudge read a file again and rewrite its label, summary, topics and date. */
+  summarizeMaterial: (materialId: string) =>
+    request<UpdateMaterialResponse>("POST", `/teacher/materials/${materialId}/summarize`),
 
   reports: () => request<GetReportsResponse>("GET", "/teacher/reports"),
   trending: () => request<GetTrendingResponse>("GET", "/teacher/trending"),
@@ -216,11 +225,18 @@ export const api = {
     request<ReadReportResponse>("POST", `/teacher/reports/${messageId}/read`),
   retryMaterial: (materialId: string) =>
     request<RetryMaterialResponse>("POST", `/teacher/materials/${materialId}/retry`),
-  uploadMaterial: (courseId: string, upload: UploadFile, kind: MaterialKind, restricted = false) => {
+  uploadMaterial: (
+    courseId: string,
+    upload: UploadFile,
+    kind: MaterialKind,
+    restricted = false
+  ) => {
     const form = new FormData();
     form.append("file", file(upload));
     form.append("kind", kind);
     form.append("restricted", String(restricted));
-    return request<UploadMaterialResponse>("POST", `/teacher/courses/${courseId}/materials`, { form });
+    return request<UploadMaterialResponse>("POST", `/teacher/courses/${courseId}/materials`, {
+      form,
+    });
   },
 };

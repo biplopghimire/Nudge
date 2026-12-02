@@ -38,7 +38,7 @@ That runs on mocks (in-memory data, canned AI replies). To run the real engine l
 
 - Interactive docs: http://localhost:8000/docs
 - From the Expo app on a phone, use your computer's LAN IP, for example `uvicorn app.main:app --reload --host 0.0.0.0`, then call `http://192.168.x.x:8000`.
-- Tests: `pytest`. To also run every API test against Postgres: `createdb nudge_test`, `NUDGE_DATABASE_URL=postgresql:///nudge_test python -m scripts.db reset`, then `NUDGE_TEST_DATABASE_URL=postgresql:///nudge_test pytest`. `tests/test_examples.py` checks every endpoint returns the same shape as its example JSON file (planned endpoints are skipped).
+- Tests: `pytest`. `pytest --cov` also reports coverage of `app/` and fails under 90%, as CI does. To also run every API test against Postgres: `createdb nudge_test`, `NUDGE_DATABASE_URL=postgresql:///nudge_test python -m scripts.db reset`, then `NUDGE_TEST_DATABASE_URL=postgresql:///nudge_test pytest`. `tests/test_examples.py` checks every endpoint returns the same shape as its example JSON file (planned endpoints are skipped).
 
 ### Example accounts
 

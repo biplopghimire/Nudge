@@ -100,6 +100,12 @@ export interface Material {
   stage: string | null; // while processing, e.g. "Reading page 16 of 40"
   etaSeconds: number | null; // rough time left while processing
   error: string | null; // why it failed, when status is "failed"
+  // What Nudge knows about the file: written by the AI once it's read, editable by the teacher.
+  // Nudge lists every file with these, so it can find "lecture 10" even in a file named scan0042.pdf.
+  label: string | null; // what the file calls itself: "Lecture 10", "Homework 3"
+  summary: string | null; // 1-2 sentences on what it is and covers
+  topics: string[];
+  dateInFile: string | null; // "2026-11-04": a lecture or due date printed in it
   // Signed links that open without logging in, for a few hours. Prefix with the API URL.
   thumbnailPath: string | null; // a JPEG of the first page (PDFs and photos only)
   filePath: string | null; // the whole file
@@ -564,10 +570,16 @@ export interface CanvasSyncResponse {
   link: CanvasLink;
 }
 
-// PATCH /teacher/materials/{materialId}
+// PATCH /teacher/materials/{materialId}. Send only what changes; "" or null clears a label, summary or date.
 export interface UpdateMaterialRequest {
-  helpLevel: HelpLevel;
+  helpLevel?: HelpLevel;
+  label?: string | null; // up to 60 characters
+  summary?: string | null; // up to 600 characters
+  topics?: string[]; // up to 8, each up to 60 characters
+  dateInFile?: string | null; // "YYYY-MM-DD"
 }
+// POST /teacher/materials/{materialId}/summarize: Nudge reads the file again and rewrites the
+// label, summary, topics and date (replacing edits). Returns UpdateMaterialResponse.
 export interface UpdateMaterialResponse {
   material: Material;
 }

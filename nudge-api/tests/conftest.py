@@ -9,6 +9,7 @@ Postgres when NUDGE_TEST_DATABASE_URL is set, for example:
 import copy
 import os
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 
@@ -23,6 +24,21 @@ PROF_H = "profh@cmu.edu"
 PROF_K = "profk@cmu.edu"
 
 TEST_DATABASE_URL = os.environ.get("NUDGE_TEST_DATABASE_URL")
+
+
+@pytest.fixture(autouse=True)
+def no_real_services(monkeypatch):
+    """Tests never reach Gemini, Canvas or Google Cloud, so they can't use up API quota.
+    Shell settings like NUDGE_AI=gemini are ignored, and any real HTTP request fails the
+    test (fake transports such as httpx.MockTransport and the app's TestClient still work)."""
+    for name in list(os.environ):
+        if name.startswith("NUDGE_") and name != "NUDGE_TEST_DATABASE_URL":
+            monkeypatch.delenv(name)
+
+    def blocked(self, request):
+        raise RuntimeError(f"Tests must not make real network calls: {request.method} {request.url}")
+
+    monkeypatch.setattr(httpx.HTTPTransport, "handle_request", blocked)
 BACKENDS = ["memory"] + (["postgres"] if TEST_DATABASE_URL else [])
 
 

@@ -40,6 +40,10 @@
           "etaSeconds": null,
           "error": null,
           "helpLevel": "learning",
+          "label": null,
+          "summary": null,
+          "topics": [],
+          "dateInFile": null,
           "thumbnailPath": "/materials/thumbnails/gAAAAABm-example-signed-token",
           "filePath": "/materials/files/gAAAAABm-example-signed-token"
         },
@@ -56,6 +60,10 @@
           "etaSeconds": null,
           "error": null,
           "helpLevel": "practice",
+          "label": null,
+          "summary": null,
+          "topics": [],
+          "dateInFile": null,
           "thumbnailPath": "/materials/thumbnails/gAAAAABm-example-signed-token",
           "filePath": "/materials/files/gAAAAABm-example-signed-token"
         },
@@ -72,6 +80,10 @@
           "etaSeconds": null,
           "error": null,
           "helpLevel": "info",
+          "label": null,
+          "summary": null,
+          "topics": [],
+          "dateInFile": null,
           "thumbnailPath": "/materials/thumbnails/gAAAAABm-example-signed-token",
           "filePath": "/materials/files/gAAAAABm-example-signed-token"
         }

@@ -14,7 +14,7 @@ from app.deps import (
     get_trending_service,
 )
 from app.domain import MaterialKind, User
-from app.errors import bad_request
+from app.errors import ApiError, bad_request
 from app.schemas.student import MaterialLinkResponse
 from app.schemas.teacher import (
     CreateCourseRequest,
@@ -126,8 +126,27 @@ def upload_material(
 def update_material(
     material_id: str, body: UpdateMaterialRequest, teacher: User = Teacher, service: TeacherService = Service
 ):
-    """Change how Nudge helps with a file: info, learning, practice, assessment, or solution (private key)."""
-    return service.update_material(teacher, material_id, body.help_level)
+    """Change how Nudge helps with a file (info, learning, practice, assessment, or solution: a private key),
+    or correct what Nudge knows about it: label, summary, topics, date. Send only what changes."""
+    return service.update_material(teacher, material_id, body)
+
+
+@router.post("/materials/{material_id}/summarize", response_model=MaterialResponse)
+def summarize_material(
+    material_id: str,
+    teacher: User = Teacher,
+    service: TeacherService = Service,
+    ingestion: IngestionService = Depends(get_ingestion_service),
+):
+    """Have Nudge read a file again and rewrite its label, summary, topics and date. Replaces any edits."""
+    material = service.own_material(teacher, material_id)
+    if material.restricted:
+        raise ApiError(400, "solution_key", "Solution keys aren't summarized, since students never see them.")
+    if material.status != "ready":
+        raise ApiError(409, "not_ready", "Nudge can describe this file once it has finished reading it.")
+    if not ingestion.summarize(material):
+        raise ApiError(503, "nudge_busy", "Nudge couldn't describe this file right now. Try again in a minute.")
+    return service.material_response(material.id)
 
 
 @router.post("/materials/{material_id}/retry", response_model=MaterialResponse)

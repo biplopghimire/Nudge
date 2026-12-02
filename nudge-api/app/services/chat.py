@@ -8,9 +8,12 @@ search also runs on the question plus the last few messages, and the earlier
 messages go to the AI with it.
 """
 
+import re
 from dataclasses import dataclass, replace
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
 
-from app.domain import Chunk, Citation, Course, Message, Thread
+from app.domain import Chunk, Citation, Course, Material, MaterialOutline, Message, Thread
 from app.errors import ApiError
 from app.integrations.ai import (
     HISTORY_TURNS,
@@ -19,6 +22,7 @@ from app.integrations.ai import (
     AIClient,
     AIUnavailable,
     CheckRequest,
+    MaterialEntry,
     ReplyRequest,
     Source,
     Turn,
@@ -34,6 +38,8 @@ RRF_K = 60         # reciprocal rank fusion constant
 CONTEXT_MESSAGES = 3      # earlier messages added to the search for follow-ups
 CONTEXT_REPLY_CHARS = 300  # how much of each Nudge reply goes into that search
 MAX_TITLE_CHARS = 60
+OPENING_WORDS = 25  # of each material's first page, in the materials list
+MAX_SECTIONS = 8    # section headings per material in the materials list
 
 
 @dataclass
@@ -53,6 +59,35 @@ class Answer:
     rewritten: bool = False  # ...and was rewritten because it gave too much away
 
 
+def listed_title(material: Material) -> str:
+    """The full title without its file extension ('Lecture 10 - Augmented BSTs'). Photos get
+    their short name, since a camera file name means nothing to the model."""
+    if material.kind == "photo":
+        return citation_title(material.title)
+    return re.sub(r"\.[A-Za-z0-9]{2,5}$", "", material.title).strip() or citation_title(material.title)
+
+
+def opening_words(outline: MaterialOutline, words: int = OPENING_WORDS) -> str:
+    """The first words of a material's text, without the label ingestion puts on every chunk."""
+    text = outline.opening
+    for heading in outline.headings[:1]:
+        text = text.removeprefix(f"{heading}. ")
+    parts = text.split()
+    return " ".join(parts[:words]) + (" ..." if len(parts) > words else "")
+
+
+def section_names(headings: list[str], limit: int = MAX_SECTIONS) -> list[str]:
+    """'Lecture 6, page 4 (Substitution)' -> 'Substitution': the part in brackets ingestion
+    added from the page's own heading. Pages without one are skipped; repeats are dropped."""
+    names: list[str] = []
+    for heading in headings:
+        match = re.search(r"\((.+)\)$", heading)
+        name = match.group(1).strip() if match else ""
+        if name and name not in names:
+            names.append(name)
+    return names[:limit]
+
+
 def merge_rankings(*rankings: list[Chunk], keep: int = KEEP) -> list[Chunk]:
     """Reciprocal rank fusion: a chunk ranked well in both lists comes first."""
     scores: dict[str, float] = {}
@@ -66,9 +101,10 @@ def merge_rankings(*rankings: list[Chunk], keep: int = KEEP) -> list[Chunk]:
 
 
 class ChatService:
-    def __init__(self, repo: Repository, ai: AIClient):
+    def __init__(self, repo: Repository, ai: AIClient, timezone: str = "America/New_York"):
         self.repo = repo
         self.ai = ai
+        self.zone = ZoneInfo(timezone)
 
     def answer(
         self,
@@ -108,6 +144,8 @@ class ChatService:
                     attachment_mime=attachment_mime,
                     history=self._turns(history, earlier_attachment),
                     help_level=level,
+                    materials=self._materials(course.id),
+                    today=datetime.now(self.zone).date(),
                 )
             )
         except AIUnavailable as error:
@@ -137,6 +175,40 @@ class ChatService:
         if rewrite and rule_check(CheckRequest(question, rewrite, level, private)).ok:
             return rewrite, True
         return SAFE_FALLBACK.get(level, SAFE_FALLBACK["practice"]), True
+
+    def _materials(self, course_id: str) -> list[MaterialEntry]:
+        """Every file in the course except solution keys and failed uploads, so Nudge knows what
+        exists even when the search didn't pick it, and can match "lecture 10" or "yesterday"."""
+        due = {a.material_id: a.due_at for a in self.repo.list_assignments(course_id) if a.material_id and a.due_at}
+        outlines = self.repo.material_outlines(course_id)
+        entries = []
+        for m in self.repo.list_materials(course_id, include_restricted=False):
+            if m.status == "failed" or m.restricted:
+                continue
+            outline = outlines.get(m.id, MaterialOutline())
+            entries.append(
+                MaterialEntry(
+                    title=listed_title(m),
+                    kind=m.kind,
+                    level=level_of(m),
+                    added=self._local_day(m.uploaded_at),
+                    due=self._local_day(due.get(m.id)),
+                    processing=m.status == "processing",
+                    label=m.label,
+                    dated=m.date_in_file,
+                    summary=m.summary or "",
+                    topics=list(m.topics),
+                    # Only needed for files without a summary yet.
+                    opening="" if m.summary else opening_words(outline),
+                    sections=[] if m.summary else section_names(outline.headings),
+                )
+            )
+        return entries
+
+    def _local_day(self, moment: datetime | None) -> date | None:
+        if moment is None:
+            return None
+        return (moment.astimezone(self.zone) if moment.tzinfo else moment).date()
 
     def _assignment_level(self, thread: Thread) -> HelpLevel | None:
         """A chat started from an assignment is held to that assignment's level (practice by default)."""
@@ -212,7 +284,10 @@ class ChatService:
         for chunk in chunks:
             if chunk.material_id not in titles:
                 material = self.repo.get_material(chunk.material_id)
-                titles[chunk.material_id] = citation_title(material.title) if material else "Course material"
+                # The file's own name for itself ("Lecture 7") beats a file name like scan0042.pdf.
+                titles[chunk.material_id] = (
+                    (material.label or citation_title(material.title)) if material else "Course material"
+                )
                 levels[chunk.material_id] = level_of(material) if material else "learning"
         return [
             Source(

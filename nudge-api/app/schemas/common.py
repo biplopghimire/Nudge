@@ -4,7 +4,7 @@ Python fields are snake_case. JSON is camelCase, matching the TypeScript types
 in nudge-types.ts and the example JSON files.
 """
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
@@ -69,6 +69,12 @@ class MaterialOut(CamelModel):
     stage: str | None = None  # "Reading page 16 of 40"
     eta_seconds: int | None = None  # rough time left while processing
     error: str | None = None  # why it failed, when status is "failed"
+    # What Nudge knows about the file: written by the AI once it's read, and editable by the teacher.
+    # Nudge lists every file with these, so it can find "lecture 10" even in a file named scan0042.pdf.
+    label: str | None = None  # what the file calls itself: "Lecture 10", "Homework 3"
+    summary: str | None = None  # 1-2 sentences on what it is and covers
+    topics: list[str] = []
+    date_in_file: date | None = None  # a lecture or due date printed in it, for "yesterday's lecture"
     # Links that open without logging in, for a few hours: the first page as a JPEG
     # (PDFs and photos only) and the whole file.
     thumbnail_path: str | None = None

@@ -35,7 +35,9 @@ describe("api requests", () => {
 
     respond(201, { flag: {}, officeHours: null });
     await api.flagMessage("r1", "other", "Lecture used a different u");
-    expect(lastCall().init.body).toBe(JSON.stringify({ reason: "other", note: "Lecture used a different u" }));
+    expect(lastCall().init.body).toBe(
+      JSON.stringify({ reason: "other", note: "Lecture used a different u" })
+    );
   });
 
   it("loads the Reports inbox and marks a report read", async () => {
@@ -148,5 +150,20 @@ describe("api errors", () => {
       code: "invalid_credentials",
     });
     expect(onUnauthorized).not.toHaveBeenCalled();
+  });
+});
+
+describe("what Nudge knows about a file", () => {
+  it("sends only the changes, and asks Nudge to describe a file again", async () => {
+    respond(200, { material: {} });
+    await api.updateMaterial("m1", { label: "Lecture 10", dateInFile: null });
+    expect(lastCall().url).toBe(`${API_URL}/teacher/materials/m1`);
+    expect(lastCall().init.method).toBe("PATCH");
+    expect(lastCall().init.body).toBe(JSON.stringify({ label: "Lecture 10", dateInFile: null }));
+
+    respond(200, { material: {} });
+    await api.summarizeMaterial("m1");
+    expect(lastCall().url).toBe(`${API_URL}/teacher/materials/m1/summarize`);
+    expect(lastCall().init.method).toBe("POST");
   });
 });

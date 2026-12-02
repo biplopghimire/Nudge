@@ -5,8 +5,8 @@ docs and the mock agree. Dates are relative to server start so "Up next",
 "Today" and "This week" always have something to show.
 """
 
-from dataclasses import dataclass, field
-from datetime import UTC, datetime, timedelta
+from dataclasses import dataclass, field, replace
+from datetime import UTC, date, datetime, timedelta
 
 from app.domain import (
     Assignment,
@@ -106,8 +106,19 @@ def default_seed(now: datetime | None = None) -> SeedData:
     enrollments = [(SAM, C272), (SAM, C213), (ALEX, C272), (PRIYA, C272), (ALEX, C272_SEC2)]
 
     materials = [
-        _material(LECTURE_6, C272, "Lecture 6 - Substitution.pdf", "slides", 2_516_582),
-        _material(PS4_FILE, C272, "Problem Set 4.pdf", "homework", 317_440),
+        replace(
+            _material(LECTURE_6, C272, "Lecture 6 - Substitution.pdf", "slides", 2_516_582),
+            label="Lecture 6",
+            summary="Slides on integration by substitution: choosing u, rewriting du, and definite integrals.",
+            topics=["Choosing u", "Rewriting du", "Changing the limits"],
+            date_in_file=date(2026, 9, 22),
+        ),
+        replace(
+            _material(PS4_FILE, C272, "Problem Set 4.pdf", "homework", 317_440),
+            label="Problem Set 4",
+            summary="Homework on substitution integrals; problem 3 asks for the integral of x cos(x²).",
+            topics=["Substitution", "Definite integrals"],
+        ),
         _material(SYLLABUS, C272, "Syllabus.pdf", "syllabus", 184_320),
         _material(PS4_SOLUTIONS, C272, "PS 4 Solutions.pdf", "other", 402_112, restricted=True),
         _material("d0000000-0213-4000-8000-000000000005", C213, "Lab 3 Handout.pdf", "homework", 220_160),

@@ -23,11 +23,15 @@ from app.domain import (
     CourseSettings,
     Flag,
     Material,
+    MaterialOutline,
     MaterialStatus,
+    MaterialSummary,
     Message,
     Thread,
     User,
 )
+
+OPENING_CHARS = 400  # how much of a material's first chunk material_outlines returns
 
 
 class Repository(ABC):
@@ -113,6 +117,10 @@ class Repository(ABC):
     @abstractmethod
     def set_material_progress(self, material_id: str, progress: int, stage: str) -> None: ...
 
+    @abstractmethod
+    def set_material_summary(self, material_id: str, summary: MaterialSummary) -> None:
+        """Save the AI's description of a file (summary, topics, label, date in the file)."""
+
     # ---- assignments ----
 
     @abstractmethod
@@ -164,6 +172,11 @@ class Repository(ABC):
 
     @abstractmethod
     def list_chunks(self, material_id: str) -> list[Chunk]: ...
+
+    @abstractmethod
+    def material_outlines(self, course_id: str) -> dict[str, MaterialOutline]:
+        """For each material with chunks, keyed by material id: the start of its first chunk and
+        its distinct chunk headings in page order. Solution keys are left out."""
 
     @abstractmethod
     def add_chunks(self, chunks: list[Chunk]) -> None: ...

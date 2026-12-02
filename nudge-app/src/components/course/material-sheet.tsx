@@ -1,11 +1,13 @@
-import type { HelpLevel, Material } from "@api";
+import type { HelpLevel, Material, UpdateMaterialRequest } from "@api";
 import { Image } from "expo-image";
 import * as WebBrowser from "expo-web-browser";
 import { BottomSheet, Spinner } from "heroui-native";
+import { useState } from "react";
 import { Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { TONE } from "@/components/course/canvas-items";
+import { MaterialDescription } from "@/components/course/material-description";
 import { timeLeft } from "@/components/course/material-row";
 import { Icon } from "@/components/ui/icon";
 import { Tappable } from "@/components/ui/tappable";
@@ -26,8 +28,8 @@ export async function openMaterial(material: Material) {
 
 /**
  * Tap a file in a folder to see this: a big look at its first page (tap to open the whole
- * file), what it is, and how Nudge helps with it as a row of chips. Only the chosen one
- * explains itself, in one line.
+ * file), what it is, how Nudge helps with it as a row of chips (only the chosen one explains
+ * itself, in one line), and what Nudge knows about it, which the teacher can correct.
  */
 export function MaterialSheet({
   material,
@@ -35,19 +37,37 @@ export function MaterialSheet({
   onChangeLevel,
   onRetry,
   retrying = false,
+  onSaveDescription,
+  onRewriteDescription,
+  savingDescription = false,
+  rewritingDescription = false,
 }: {
   material: Material | null;
   onClose: () => void;
   onChangeLevel: (level: HelpLevel) => void;
   onRetry: () => void;
   retrying?: boolean;
+  onSaveDescription: (changes: UpdateMaterialRequest) => Promise<unknown>;
+  onRewriteDescription: () => void;
+  savingDescription?: boolean;
+  rewritingDescription?: boolean;
 }) {
   const insets = useSafeAreaInsets();
+  // Editing belongs to one file: opening another one, or closing the sheet, ends it.
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const editing = !!material && editingId === material.id;
+  const setEditing = (on: boolean) => setEditingId(on && material ? material.id : null);
+  const close = () => {
+    setEditingId(null);
+    onClose();
+  };
+  // Solution keys are never listed to students, so there's nothing for Nudge to know about them.
+  const describable = material?.status === "ready" && material.helpLevel !== "solution";
   const { width } = useWindowDimensions();
   const inner = width - 24 - 40;
   const level = material ? HELP_LEVEL[material.helpLevel] : null;
   return (
-    <BottomSheet isOpen={!!material} onOpenChange={(open) => !open && onClose()}>
+    <BottomSheet isOpen={!!material} onOpenChange={(open) => !open && close()}>
       <BottomSheet.Portal>
         <BottomSheet.Overlay />
         <BottomSheet.Content
@@ -58,46 +78,48 @@ export function MaterialSheet({
         >
           {material && level ? (
             <View className="gap-5 px-1 pb-1">
-              <Tappable
-                onPress={() => openMaterial(material)}
-                disabled={!material.filePath}
-                haptic="none"
-                scale={0.98}
-                className="overflow-hidden rounded-2xl border border-separator bg-white"
-                accessibilityRole="imagebutton"
-                accessibilityLabel={`Open ${material.title}`}
-              >
-                {material.thumbnailPath ? (
-                  <Image
-                    source={{
-                      uri: `${API_URL}${material.thumbnailPath}`,
-                      cacheKey: `material-${material.id}`,
-                    }}
-                    style={{ width: inner, height: Math.round(inner * 0.56) }}
-                    contentFit="cover"
-                    contentPosition="top"
-                    transition={150}
-                    cachePolicy="memory-disk"
-                    accessibilityIgnoresInvertColors
-                  />
-                ) : (
-                  <View
-                    style={{ width: inner, height: Math.round(inner * 0.4) }}
-                    className="items-center justify-center"
-                  >
-                    <Icon name={KIND_ICON[material.kind]} size={28} color="muted" />
-                  </View>
-                )}
-                {material.filePath ? (
-                  <View
-                    pointerEvents="none"
-                    className="absolute bottom-2.5 right-2.5 flex-row items-center gap-1 rounded-full bg-black/60 px-2.5 py-1"
-                  >
-                    <Icon name="search" size={10} color="#fff" />
-                    <Text className="text-[12px] font-semibold text-white">Open</Text>
-                  </View>
-                ) : null}
-              </Tappable>
+              {editing ? null : (
+                <Tappable
+                  onPress={() => openMaterial(material)}
+                  disabled={!material.filePath}
+                  haptic="none"
+                  scale={0.98}
+                  className="overflow-hidden rounded-2xl border border-separator bg-white"
+                  accessibilityRole="imagebutton"
+                  accessibilityLabel={`Open ${material.title}`}
+                >
+                  {material.thumbnailPath ? (
+                    <Image
+                      source={{
+                        uri: `${API_URL}${material.thumbnailPath}`,
+                        cacheKey: `material-${material.id}`,
+                      }}
+                      style={{ width: inner, height: Math.round(inner * 0.56) }}
+                      contentFit="cover"
+                      contentPosition="top"
+                      transition={150}
+                      cachePolicy="memory-disk"
+                      accessibilityIgnoresInvertColors
+                    />
+                  ) : (
+                    <View
+                      style={{ width: inner, height: Math.round(inner * 0.4) }}
+                      className="items-center justify-center"
+                    >
+                      <Icon name={KIND_ICON[material.kind]} size={28} color="muted" />
+                    </View>
+                  )}
+                  {material.filePath ? (
+                    <View
+                      pointerEvents="none"
+                      className="absolute bottom-2.5 right-2.5 flex-row items-center gap-1 rounded-full bg-black/60 px-2.5 py-1"
+                    >
+                      <Icon name="search" size={10} color="#fff" />
+                      <Text className="text-[12px] font-semibold text-white">Open</Text>
+                    </View>
+                  ) : null}
+                </Tappable>
+              )}
 
               <View className="gap-0.5">
                 <Text
@@ -176,6 +198,18 @@ export function MaterialSheet({
                   {nudgeHelps(material.helpLevel)}
                 </Text>
               </View>
+
+              {describable ? (
+                <MaterialDescription
+                  material={material}
+                  editing={editing}
+                  onEditingChange={setEditing}
+                  onSave={onSaveDescription}
+                  onRewrite={onRewriteDescription}
+                  saving={savingDescription}
+                  rewriting={rewritingDescription}
+                />
+              ) : null}
             </View>
           ) : null}
         </BottomSheet.Content>
