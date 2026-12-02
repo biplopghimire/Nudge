@@ -31,7 +31,15 @@ jobs:
       - run: echo '/// <reference types="expo/types" />' > expo-env.d.ts
       - run: npm run typecheck
       - run: npm run lint
-      - run: npm test -- --ci
+      # Fails if line or statement coverage drops under 90% (package.json).
+      - run: npm run test:coverage -- --ci
+      # Shows the coverage table on the run's summary page.
+      - name: Coverage summary
+        if: always()
+        run: |
+          if [ -f coverage/coverage-summary.json ]; then
+            node scripts/coverage-summary.mjs >> "$GITHUB_STEP_SUMMARY"
+          fi
 
   api:
     name: API (ruff, pytest on memory and Postgres)
@@ -65,4 +73,21 @@ jobs:
       - run: pip install -r requirements-dev.txt
       - run: ruff check .
       - run: python -m scripts.db reset
-      - run: pytest
+      # Fails if coverage of app/ drops under 90% (pyproject.toml).
+      - run: pytest --cov
+      # Shows the coverage table on the run's summary page.
+      - name: Coverage summary
+        if: always()
+        run: |
+          if [ -f .coverage ]; then
+            total=$(coverage report --format=total --fail-under=0)
+            {
+              echo "### API test coverage: ${total}% of app/ (minimum 90%)"
+              echo
+              echo "<details><summary>Files below 100%</summary>"
+              echo
+              coverage report --format=markdown --fail-under=0
+              echo
+              echo "</details>"
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi

@@ -25,7 +25,7 @@ Use your Mac's Wi-Fi address (`ipconfig getifaddr en0`); `localhost` only works 
 `npx expo start` after changing it. The main [README](../README.md#running-nudge) walks through both setups and
 running on a phone, including `--tunnel` for networks that block it.
 
-Checks: `npm run typecheck`, `npm run lint` and `npm test` (Jest unit tests, next to the code in `__tests__` folders).
+Checks: `npm run typecheck`, `npm run lint` and `npm test` (Jest unit tests, next to the code in `__tests__` folders). `npm run test:coverage` also reports coverage and fails under 90% of lines or statements, as CI does.
 
 ## What's inside
 

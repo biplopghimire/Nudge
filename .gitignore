@@ -15,3 +15,8 @@ service-account*.json
 
 # local file storage (NUDGE_STORAGE=local)
 .storage/
+
+# Test coverage reports
+coverage/
+.coverage
+htmlcov/
