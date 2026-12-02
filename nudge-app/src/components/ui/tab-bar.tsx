@@ -1,7 +1,8 @@
 /**
  * The floating pill tab bar from the wireframes. The active tab is a teal
  * circle that springs between positions; the pill is frosted glass where the
- * OS supports it.
+ * OS supports it. Content scrolling under the bar is frosted edge to edge, so it
+ * doesn't show through sharply beside and below the pill.
  */
 import { BlurView } from "expo-blur";
 import { GlassView, isLiquidGlassAvailable } from "expo-glass-effect";
@@ -13,6 +14,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { springs } from "@/lib/motion";
 
+import { BottomBackdrop } from "./bottom-backdrop";
 import { Icon, type IconName } from "./icon";
 import { Tappable } from "./tappable";
 
@@ -35,7 +37,8 @@ export function FloatingTabBar({ state, descriptors, emitter, navigateToTab }: B
   const containerProps = glass ? { glassEffectStyle: "regular" as const } : { intensity: 60, tint: "systemChromeMaterial" as const };
 
   return (
-    <View pointerEvents="box-none" className="absolute inset-x-0 bottom-0 items-center" style={{ paddingBottom: insets.bottom + 6 }}>
+    <View pointerEvents="box-none" className="absolute inset-x-0 bottom-0 items-center" style={{ paddingTop: 8, paddingBottom: insets.bottom + 6 }}>
+      <BottomBackdrop />
       <Container
         {...containerProps}
         style={{ borderRadius: 999, overflow: "hidden", padding: 6, borderCurve: "continuous" }}
