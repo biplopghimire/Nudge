@@ -1,7 +1,7 @@
 import type { Role } from "@api";
 import { router } from "expo-router";
-import { Button, FieldError, Input, Label, Spinner, TextField, useToast } from "heroui-native";
-import { useState } from "react";
+import { Button, FieldError, Input, type InputRef, Label, Spinner, TextField, useToast } from "heroui-native";
+import { useRef, useState } from "react";
 import { Text, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import Animated from "react-native-reanimated";
@@ -32,6 +32,9 @@ export default function Welcome() {
   // A field shows its error once the person has left it, or after they try to submit.
   const [touched, setTouched] = useState<Partial<Record<keyof AuthFields, boolean>>>({});
   const [attempted, setAttempted] = useState(false);
+  // Return on one field moves to the next, so nobody has to tap down the form.
+  const emailRef = useRef<InputRef>(null);
+  const passwordRef = useRef<InputRef>(null);
 
   const errors = validateAuth(mode, { name, email, password });
   const errorFor = (field: keyof AuthFields) => (attempted || touched[field] ? errors[field] : undefined);
@@ -111,6 +114,9 @@ export default function Welcome() {
                 placeholder="Sam Lee"
                 autoComplete="name"
                 textContentType="name"
+                returnKeyType="next"
+                submitBehavior="submit"
+                onSubmitEditing={() => emailRef.current?.focus()}
               />
               <FieldError>{errorFor("name")}</FieldError>
             </TextField>
@@ -121,6 +127,7 @@ export default function Welcome() {
           <TextField isInvalid={!!errorFor("email")}>
             <Label>Email</Label>
             <Input
+              ref={emailRef}
               value={email}
               onChangeText={setEmail}
               onBlur={touch("email")}
@@ -129,6 +136,9 @@ export default function Welcome() {
               autoComplete="email"
               keyboardType="email-address"
               textContentType="emailAddress"
+              returnKeyType="next"
+              submitBehavior="submit"
+              onSubmitEditing={() => passwordRef.current?.focus()}
             />
             <FieldError>{errorFor("email")}</FieldError>
           </TextField>
@@ -138,6 +148,7 @@ export default function Welcome() {
           <TextField isInvalid={!!errorFor("password")}>
             <Label>Password</Label>
             <Input
+              ref={passwordRef}
               value={password}
               onChangeText={setPassword}
               onBlur={touch("password")}
