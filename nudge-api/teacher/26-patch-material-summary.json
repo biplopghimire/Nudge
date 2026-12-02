@@ -1,0 +1,56 @@
+{
+  "method": "PATCH",
+  "path": "/teacher/materials/{materialId}",
+  "description": "Correct what Nudge knows about a file. Nudge writes these after reading the file and lists every file with them, so it can tell what a file is when its name doesn't say and match 'lecture 6' or 'yesterday's lecture'. Send only what changes; an empty label or summary, or a null dateInFile, clears it. Limits: label 60 characters, summary 600, up to 8 topics of 60.",
+  "usedOn": [
+    "Teacher · Course (file sheet: What Nudge knows)"
+  ],
+  "types": {
+    "request": "UpdateMaterialRequest",
+    "response": "UpdateMaterialResponse"
+  },
+  "request": {
+    "params": {
+      "materialId": "d0000000-0006-4000-8000-000000000001"
+    },
+    "body": {
+      "label": "Lecture 6",
+      "summary": "Slides on integration by substitution: choosing u, rewriting du, and definite integrals.",
+      "topics": [
+        "Choosing u",
+        "Rewriting du",
+        "Changing the limits"
+      ],
+      "dateInFile": "2026-09-22"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "material": {
+        "id": "d0000000-0006-4000-8000-000000000001",
+        "courseId": "c0000000-0272-4000-8000-000000000001",
+        "title": "Lecture 6 - Substitution.pdf",
+        "kind": "slides",
+        "sizeBytes": 2516582,
+        "restricted": false,
+        "status": "ready",
+        "progress": 100,
+        "stage": null,
+        "etaSeconds": null,
+        "error": null,
+        "helpLevel": "learning",
+        "label": "Lecture 6",
+        "summary": "Slides on integration by substitution: choosing u, rewriting du, and definite integrals.",
+        "topics": [
+          "Choosing u",
+          "Rewriting du",
+          "Changing the limits"
+        ],
+        "dateInFile": "2026-09-22",
+        "thumbnailPath": "/materials/thumbnails/gAAAAABm-example-signed-token",
+        "filePath": "/materials/files/gAAAAABm-example-signed-token"
+      }
+    }
+  }
+}

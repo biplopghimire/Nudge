@@ -9,9 +9,10 @@ import re
 from abc import ABC, abstractmethod
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from datetime import date
 from typing import Literal
 
-from app.domain import CourseSettings, Role
+from app.domain import CourseSettings, MaterialSummary, Role
 
 EMBEDDING_SIZE = 768
 HISTORY_TURNS = 12  # earlier messages sent with each question
@@ -25,8 +26,18 @@ Use the same notation, terms and methods as the course material.
 The earlier messages in this chat are included. Read each new message in light of them: short follow-ups
 like "can I have the answer?", "I have no idea" or "what about step 2?" are about the topic already being discussed,
 and your earlier replies there were based on the course material too.
-Only if the question is about something the sources and the earlier replies don't cover, say so plainly
-instead of guessing, and suggest asking the teacher.
+COURSE MATERIALS lists every file in this course. SOURCES are only the passages that best matched this
+question, not everything the course has.
+Students name materials loosely ("lecture 10", "lesson 2", "range lab hw", "yesterday's lecture", "the last
+problem set"). Match what they say against COURSE MATERIALS by title, what each file calls itself, its topics and
+its dates, using TODAY for words like "yesterday" or "last week", and say which material you mean. "dated" is a
+date printed in the file, the best guide to when it was taught; "added" is only when it was uploaded.
+Never say you can't see, don't have, or weren't given a course material, and never send the student to Canvas,
+the course website or anywhere else to look something up. You are where they look things up.
+If the SOURCES don't include the part they mean, name the material from COURSE MATERIALS, help with what you
+can from the sources, and ask which part or question they're on so you can go through it together.
+Only for things no course material could answer (their grade, an extension, a personal situation) suggest the
+teacher. Don't guess at content that isn't in the sources.
 Keep replies short and conversational: a few sentences or a short list. Light markdown (bold, lists) is fine.
 Write math with plain Unicode symbols, like x², ∫ x cos(x²) dx, √x, ½, θ, ≤. Never use LaTeX or $ signs.
 """
@@ -109,6 +120,20 @@ Never name or quote individual students.
 Return JSON: {"overview": "...", "misconceptions": ["..."]}.
 """
 TOPIC_LIST_MAX = 3
+SUMMARY_RULES = """\
+You describe one file from a university course, so a study assistant knows what it is and can find it when
+students refer to it loosely ("lecture 10", "the range lab", "yesterday's slides"). File names are often unhelpful,
+so go by the text. Use only the text given.
+- label: what the file calls itself, short, in its own words and numbering: "Lecture 10", "Homework 3",
+  "RangeLab", "Midterm 1 Review", "Syllabus". "" if the text doesn't say.
+- summary: 1 or 2 plain sentences on what kind of file it is and what it covers.
+- topics: 3 to 8 main topics, as short phrases in the course's own terms, in the order they come up.
+- date: the date the file shows for when it was given or is due (like a date on a title slide), as YYYY-MM-DD.
+  If it shows a day and month but no year, use the year from COURSE TERM. "" if it shows no such date.
+Write math with plain Unicode symbols, like x², eˣ, ∫ x cos(x²) dx. Never use LaTeX, ^ or $ signs.
+Return JSON: {"label": "...", "summary": "...", "topics": ["..."], "date": "..."}.
+"""
+SUMMARY_TOPICS_MAX = 8
 
 
 class AIUnavailable(RuntimeError):
@@ -136,6 +161,24 @@ class Turn:
 
 
 @dataclass
+class MaterialEntry:
+    """One file in the course, as listed for the model. Solution keys are never listed."""
+    title: str             # "Lecture 10 - Augmented BSTs"
+    kind: str              # "slides", "homework", ...
+    level: str | None = None   # help level
+    added: date | None = None  # when it was uploaded or imported
+    due: date | None = None    # for an assignment's own file
+    processing: bool = False   # not searchable yet
+    label: str | None = None   # what the file calls itself ("Lecture 10"), from its summary
+    dated: date | None = None  # a lecture or due date printed in the file
+    summary: str = ""          # what it is and covers, written by the AI after processing
+    topics: list[str] = field(default_factory=list)
+    # Without a summary: its first words and section headings, since file names are often unhelpful.
+    opening: str = ""
+    sections: list[str] = field(default_factory=list)
+
+
+@dataclass
 class ReplyRequest:
     question: str
     settings: CourseSettings
@@ -146,6 +189,8 @@ class ReplyRequest:
     attachment_mime: str | None = None
     history: list[Turn] = field(default_factory=list)
     help_level: str = "learning"  # for student questions: how much Nudge may help
+    materials: list[MaterialEntry] = field(default_factory=list)  # every file in the course
+    today: date | None = None  # in the course's time zone, for "yesterday" and "this week"
 
 
 @dataclass
@@ -208,6 +253,57 @@ def build_instructions(request: ReplyRequest) -> str:
     return rules + OUTPUT_RULE
 
 
+MAX_LISTED_MATERIALS = 200
+KIND_NAMES = {
+    "slides": "slides", "notes": "notes", "homework": "homework", "syllabus": "syllabus",
+    "photo": "photo", "other": "file",
+}
+
+
+def _day(d: date) -> str:
+    return f"{d:%a %b} {d.day}, {d.year}"
+
+
+def format_materials(materials: list[MaterialEntry], today: date | None) -> str:
+    """The course's files, newest first, so the model knows what exists and can match
+    "lecture 10" or "yesterday's lecture" to one of them. Each file's first words and section
+    headings come with it, because teachers often upload files with names like "scan0042"."""
+    lines = []
+    if today:
+        lines.append(f"TODAY: {_day(today)}")
+    if not materials:
+        lines.append("COURSE MATERIALS: none uploaded yet.")
+        return "\n".join(lines)
+    newest = sorted(materials, key=lambda m: m.dated or m.added or date.min, reverse=True)[:MAX_LISTED_MATERIALS]
+    lines.append("COURSE MATERIALS (every file in the course, newest first):")
+    for m in newest:
+        details = [KIND_NAMES.get(m.kind, m.kind)]
+        if m.label and m.label.lower() != m.title.lower():
+            details.append(f'calls itself "{m.label}"')
+        if m.dated:
+            details.append(f"dated {_day(m.dated)}")
+        if m.added:
+            details.append(f"added {_day(m.added)}")
+        if m.due:
+            details.append(f"due {_day(m.due)}")
+        if m.level in LEVEL_LABELS:
+            details.append(LEVEL_LABELS[m.level])
+        if m.processing:
+            details.append("still being processed, not searchable yet")
+        lines.append(f"- {m.title} ({'; '.join(details)})")
+        if m.summary:
+            lines.append(f"  about: {m.summary}")
+        if m.topics:
+            lines.append(f"  topics: {' | '.join(m.topics)}")
+        if m.summary or m.topics:
+            continue  # the summary says more than the first words and headings
+        if m.opening:
+            lines.append(f"  starts: {m.opening}")
+        if m.sections:
+            lines.append(f"  sections: {' | '.join(m.sections)}")
+    return "\n".join(lines)
+
+
 def format_sources(sources: list[Source]) -> str:
     if not sources:
         return "SOURCES: none found for this question."
@@ -244,6 +340,10 @@ class AIClient(ABC):
     def check_reply(self, request: CheckRequest) -> CheckResult:
         """Second look at a strict reply. The base version only runs the rule checks in code."""
         return rule_check(request)
+
+    @abstractmethod
+    def summarize_material(self, title: str, kind: str, term: str, text: str) -> MaterialSummary:
+        """What one course file is and covers, from its processed text. Raises AIUnavailable."""
 
     @abstractmethod
     def summarize_topic(self, request: TopicRequest) -> TopicSummary:
@@ -331,8 +431,8 @@ class MockAIClient(AIClient):
         visible = [s for s in request.sources if not s.restricted]
         if not visible:
             return Reply(
-                "I couldn't find this in your course materials. "
-                "Try asking your teacher or bringing it to office hours.",
+                "I couldn't find that part of the course materials. "
+                "Which lecture or assignment is it from, and which part are you on?",
                 [],
             )
         top = visible[0]
@@ -344,6 +444,20 @@ class MockAIClient(AIClient):
             return Reply(f"{opener} Look at {where}. What is the first step it shows for a problem like this?",
                          [top.number])
         return Reply(f"{opener} {where} covers this: {top.content[:200]}", [top.number])
+
+    def summarize_material(self, title: str, kind: str, term: str, text: str) -> MaterialSummary:
+        """The first sentence of the text, and the page headings ingestion put in brackets as topics."""
+        topics: list[str] = []
+        for name in re.findall(r"\(([^()]+)\)\. ", text):
+            if name not in topics:
+                topics.append(name)
+        body = re.sub(r"^[^.]*\. ", "", text.strip(), count=1)  # drop the first chunk's label
+        words = body.split()
+        return MaterialSummary(
+            summary=" ".join(words[:20]) + (" ..." if len(words) > 20 else ""),
+            topics=topics[:SUMMARY_TOPICS_MAX],
+            label=None,
+        )
 
     def summarize_topic(self, request: TopicRequest) -> TopicSummary:
         count = len(request.questions)

@@ -51,6 +51,10 @@ MIGRATIONS = [
 );""",
     "alter table flags add column if not exists seen boolean not null default false",
     "alter table messages add column if not exists retry_of uuid references messages(id) on delete cascade",
+    "alter table materials add column if not exists summary text",
+    "alter table materials add column if not exists topics text[] not null default '{}'",
+    "alter table materials add column if not exists label text",
+    "alter table materials add column if not exists date_in_file date",
 ]
 
 

@@ -327,3 +327,78 @@ def test_other_teachers_cannot_see_or_read_the_report(client, prof_k):
 
 def test_a_reply_with_no_reports_is_not_found(client, prof_h):
     assert client.post("/teacher/reports/f0000000-0000-4000-8000-000000000011/read", headers=prof_h).status_code == 404
+
+
+# ---- what Nudge knows about a file ----
+
+LECTURE_6 = "d0000000-0006-4000-8000-000000000001"
+PS4_SOLUTIONS = "d0000000-0004-4000-8000-000000000004"
+
+
+def test_teacher_sees_what_nudge_knows_about_a_file(client, prof_h):
+    materials = client.get(f"/teacher/courses/{C272}", headers=prof_h).json()["materials"]
+    lecture = next(m for m in materials if m["id"] == LECTURE_6)
+    assert lecture["label"] == "Lecture 6"
+    assert lecture["summary"].startswith("Slides on integration by substitution")
+    assert lecture["topics"] == ["Choosing u", "Rewriting du", "Changing the limits"]
+    assert lecture["dateInFile"] == "2026-09-22"
+
+
+def test_teacher_edits_only_what_they_send(client, prof_h):
+    url = f"/teacher/materials/{LECTURE_6}"
+    edited = client.patch(url, headers=prof_h, json={"label": "  Lecture   6b ", "topics": ["u-sub", " ", "u-sub"]})
+    material = edited.json()["material"]
+    assert material["label"] == "Lecture 6b"
+    assert material["topics"] == ["u-sub"]
+    assert material["summary"].startswith("Slides on integration")  # not sent, so unchanged
+    assert material["helpLevel"] == "learning" and material["dateInFile"] == "2026-09-22"
+
+    cleared = client.patch(url, headers=prof_h, json={"summary": "", "dateInFile": None}).json()["material"]
+    assert cleared["summary"] is None and cleared["dateInFile"] is None
+    assert cleared["label"] == "Lecture 6b"
+
+
+def test_edited_description_reaches_nudge(client, prof_h, sam, monkeypatch):
+    client.patch(f"/teacher/materials/{LECTURE_6}", headers=prof_h,
+                 json={"label": "Lecture 6", "summary": "Taught on the Tuesday before fall break."})
+    seen = []
+    ai = client.app.state.container.ai
+    original = ai.generate_reply
+    monkeypatch.setattr(ai, "generate_reply", lambda request: seen.append(request) or original(request))
+    from tests.test_threads import PROBLEM_3, send
+
+    send(client, sam, PROBLEM_3, "What was the lecture before fall break about?")
+    entry = next(m for m in seen[-1].materials if m.title == "Lecture 6 - Substitution")
+    assert entry.summary == "Taught on the Tuesday before fall break."
+
+
+def test_description_edits_are_checked(client, prof_h, prof_k):
+    url = f"/teacher/materials/{LECTURE_6}"
+    assert client.patch(url, headers=prof_h, json={"label": "x" * 61}).status_code == 422
+    assert client.patch(url, headers=prof_h, json={"summary": "x" * 601}).status_code == 422
+    assert client.patch(url, headers=prof_h, json={"topics": ["t"] * 9}).status_code == 422
+    assert client.patch(url, headers=prof_h, json={"dateInFile": "next tuesday"}).status_code == 422
+    assert client.patch(url, headers=prof_k, json={"label": "Mine now"}).status_code == 404  # not their course
+
+
+def test_teacher_can_have_nudge_rewrite_a_summary(client, prof_h, prof_k):
+    url = f"/teacher/materials/{LECTURE_6}/summarize"
+    material = client.post(url, headers=prof_h).json()["material"]
+    assert material["summary"] and material["summary"] != "Slides on integration by substitution"
+    assert client.post(url, headers=prof_k).status_code == 404
+    key = client.post(f"/teacher/materials/{PS4_SOLUTIONS}/summarize", headers=prof_h)
+    assert key.status_code == 400 and key.json()["error"] == "solution_key"
+
+
+def test_rewrite_says_when_nudge_is_busy(client, prof_h, monkeypatch):
+    from app.integrations.ai import AIUnavailable
+
+    def busy(*args):
+        raise AIUnavailable("busy")
+
+    monkeypatch.setattr(client.app.state.container.ai, "summarize_material", busy)
+    response = client.post(f"/teacher/materials/{LECTURE_6}/summarize", headers=prof_h)
+    assert response.status_code == 503
+    materials = client.get(f"/teacher/courses/{C272}", headers=prof_h).json()["materials"]
+    lecture = next(m for m in materials if m["id"] == LECTURE_6)
+    assert lecture["status"] == "ready" and lecture["label"] == "Lecture 6"  # the old summary stays

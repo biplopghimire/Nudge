@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 
+from app.domain import MaterialSummary
 from app.repositories.postgres import PostgresRepository
 from app.repositories.seed import SeedData
 
@@ -31,6 +32,11 @@ def insert_seed(
         repo.enroll(user_id, course_id)
     for material in seed.materials:
         repo.create_material(material)
+        if material.summary or material.topics or material.label or material.date_in_file:
+            repo.set_material_summary(
+                material.id,
+                MaterialSummary(material.summary, material.topics, material.label, material.date_in_file),
+            )
     for assignment in seed.assignments:
         repo.create_assignment(assignment)
 

@@ -109,7 +109,8 @@ class Container:
 
     @property
     def threads(self) -> ThreadService:
-        return ThreadService(self.repo, self.storage, ChatService(self.repo, self.ai), self.views)
+        chat = ChatService(self.repo, self.ai, self.settings.timezone)
+        return ThreadService(self.repo, self.storage, chat, self.views)
 
     @property
     def teacher(self) -> TeacherService:

@@ -1,0 +1,46 @@
+{
+  "method": "POST",
+  "path": "/teacher/materials/{materialId}/summarize",
+  "description": "Have Nudge read a ready file again and rewrite its label, summary, topics and date, replacing any edits. 400 for a solution key (never summarized), 409 while the file is still being read, 503 if the AI is busy.",
+  "usedOn": [
+    "Teacher · Course (file sheet: Rewrite)"
+  ],
+  "types": {
+    "request": null,
+    "response": "UpdateMaterialResponse"
+  },
+  "request": {
+    "params": {
+      "materialId": "d0000000-0006-4000-8000-000000000001"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "material": {
+        "id": "d0000000-0006-4000-8000-000000000001",
+        "courseId": "c0000000-0272-4000-8000-000000000001",
+        "title": "Lecture 6 - Substitution.pdf",
+        "kind": "slides",
+        "sizeBytes": 2516582,
+        "restricted": false,
+        "status": "ready",
+        "progress": 100,
+        "stage": null,
+        "etaSeconds": null,
+        "error": null,
+        "helpLevel": "learning",
+        "label": "Lecture 6",
+        "summary": "Slides on integration by substitution: choosing u, rewriting du, and definite integrals.",
+        "topics": [
+          "Choosing u",
+          "Rewriting du",
+          "Changing the limits"
+        ],
+        "dateInFile": "2026-09-22",
+        "thumbnailPath": "/materials/thumbnails/gAAAAABm-example-signed-token",
+        "filePath": "/materials/files/gAAAAABm-example-signed-token"
+      }
+    }
+  }
+}

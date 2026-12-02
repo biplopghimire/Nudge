@@ -5,7 +5,7 @@ Field names are snake_case to match the database columns.
 """
 
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal
 
 Role = Literal["student", "teacher"]
@@ -65,6 +65,12 @@ class Material:
     processing_started_at: datetime | None = None
     # How much Nudge may help with it (services/help_levels.py). None: follows from kind.
     help_level: str | None = None
+    # Written by the AI after processing (services/ingestion.py), so Nudge knows what the file
+    # is even when its name doesn't say. None until summarized; solution keys never are.
+    summary: str | None = None
+    topics: list[str] = field(default_factory=list)
+    label: str | None = None         # what the file calls itself: 'Lecture 10', 'Homework 3'
+    date_in_file: date | None = None  # a lecture or due date printed in the file
 
 
 @dataclass
@@ -87,6 +93,23 @@ class Chunk:
     heading: str | None = None
     restricted: bool = False
     embedding: list[float] | None = None
+
+
+@dataclass
+class MaterialSummary:
+    """The AI's description of one file (see Material). Teachers can edit it."""
+    summary: str | None
+    topics: list[str] = field(default_factory=list)
+    label: str | None = None
+    date_in_file: date | None = None
+
+
+@dataclass
+class MaterialOutline:
+    """What a file contains, for listing it to the model when its name says little:
+    the start of its first chunk and its chunk headings in page order."""
+    opening: str = ""
+    headings: list[str] = field(default_factory=list)
 
 
 @dataclass

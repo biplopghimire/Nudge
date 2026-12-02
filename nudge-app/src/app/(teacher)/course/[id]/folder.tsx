@@ -32,7 +32,7 @@ export default function CourseFolder() {
   const { width } = useWindowDimensions();
   const placeholder = useCSSVariable("--field-placeholder");
   const { data, isLoading } = useTeacherCourse(id);
-  const { setLevel, retry } = useMaterialActions(id);
+  const { setLevel, retry, describe, rewrite } = useMaterialActions(id);
   const [query, setQuery] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
 
@@ -125,6 +125,12 @@ export default function CourseFolder() {
         onChangeLevel={(level) => opened && setLevel.mutate({ materialId: opened.id, level })}
         onRetry={() => opened && retry.mutate(opened.id)}
         retrying={retry.isPending}
+        onSaveDescription={(changes) =>
+          opened ? describe.mutateAsync({ materialId: opened.id, changes }) : Promise.resolve()
+        }
+        onRewriteDescription={() => opened && rewrite.mutate(opened.id)}
+        savingDescription={describe.isPending}
+        rewritingDescription={rewrite.isPending}
       />
     </View>
   );

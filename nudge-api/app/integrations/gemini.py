@@ -12,14 +12,18 @@ import logging
 import math
 import time
 from collections.abc import Callable
+from datetime import date
 from typing import Any
 
 import httpx
 
+from app.domain import MaterialSummary
 from app.integrations.ai import (
     CHECK_RULES,
     EMBEDDING_SIZE,
     HISTORY_TURNS,
+    SUMMARY_RULES,
+    SUMMARY_TOPICS_MAX,
     TITLE_RULES,
     TOPIC_LIST_MAX,
     TOPIC_RULES,
@@ -34,6 +38,7 @@ from app.integrations.ai import (
     TopicSummary,
     TranscribedPage,
     build_instructions,
+    format_materials,
     format_sources,
     rule_check,
 )
@@ -92,6 +97,17 @@ TOPIC_SCHEMA = {
     },
     "required": ["overview", "misconceptions"],
 }
+SUMMARY_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "label": {"type": "string"},
+        "summary": {"type": "string"},
+        "topics": {"type": "array", "items": {"type": "string"}},
+        "date": {"type": "string"},
+    },
+    "required": ["label", "summary", "topics", "date"],
+}
+SUMMARY_TEXT_CHARS = 60_000  # of a file's text sent to be summarized (about 15k tokens)
 TOPIC_TEXT_CHARS = 400  # of each question and reply sent for a topic summary
 
 REPLY_SCHEMA = {
@@ -172,6 +188,13 @@ def split_pdf(data: bytes, pages_per_part: int = PAGES_PER_PART) -> list[tuple[i
         writer.write(out)
         parts.append((start + 1, out.getvalue()))
     return parts
+
+
+def _parse_date(value: object) -> date | None:
+    try:
+        return date.fromisoformat(str(value).strip()[:10])
+    except ValueError:
+        return None
 
 
 class GeminiClient(AIClient):
@@ -323,7 +346,7 @@ class GeminiClient(AIClient):
             if parts:
                 contents.append({"role": "model" if turn.role == "nudge" else "user", "parts": parts})
 
-        prompt = [format_sources(request.sources)]
+        prompt = [format_materials(request.materials, request.today), format_sources(request.sources)]
         if request.assignment_text:
             prompt.append(f"CURRENT ASSIGNMENT (the chat is about this):\n{request.assignment_text}")
         question = request.question or "Here is my work. Can you check it?"
@@ -383,6 +406,37 @@ class GeminiClient(AIClient):
         return CheckResult(ok, rewrite if not ok else None, result.get("problem") or found.problem)
 
     # ---- trending topics ----
+
+    def summarize_material(self, title: str, kind: str, term: str, text: str) -> MaterialSummary:
+        shown = text[:SUMMARY_TEXT_CHARS]
+        if len(text) > SUMMARY_TEXT_CHARS:
+            shown += "\n[... the rest of the file is cut off]"
+        prompt = f"FILE NAME: {title}\nTYPE: {kind}\nCOURSE TERM: {term or 'unknown'}\n\nTEXT:\n{shown}"
+        body = {
+            "systemInstruction": {"parts": [{"text": SUMMARY_RULES}]},
+            "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+            "generationConfig": {
+                "temperature": 0,
+                "responseMimeType": "application/json",
+                "responseSchema": SUMMARY_SCHEMA,
+            },
+        }
+        try:
+            result = json.loads(_text_of(self._call(self.chat_models, "generateContent", body, self.timeout)))
+        except (GeminiError, json.JSONDecodeError) as error:
+            raise AIUnavailable(f"Couldn't summarize the file: {error}") from error
+
+        summary = " ".join(str(result.get("summary") or "").split())
+        if not summary:
+            raise AIUnavailable("The file summary came back empty")
+        topics = [" ".join(str(t).split()) for t in result.get("topics") or []]
+        label = " ".join(str(result.get("label") or "").split())[:60]
+        return MaterialSummary(
+            summary=summary,
+            topics=[t for t in topics if t][:SUMMARY_TOPICS_MAX],
+            label=label or None,
+            date_in_file=_parse_date(result.get("date")),
+        )
 
     def summarize_topic(self, request: TopicRequest) -> TopicSummary:
         lines = [f"TOPIC: {request.title}", "", "QUESTIONS (newest first):"]

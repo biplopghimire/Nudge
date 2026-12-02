@@ -20,12 +20,14 @@ from app.domain import (
     CourseSettings,
     Flag,
     Material,
+    MaterialOutline,
     MaterialStatus,
+    MaterialSummary,
     Message,
     Thread,
     User,
 )
-from app.repositories.base import Repository
+from app.repositories.base import OPENING_CHARS, Repository
 from app.repositories.seed import SeedData, default_seed
 
 
@@ -210,6 +212,18 @@ class InMemoryRepository(Repository):
     def list_chunks(self, material_id: str) -> list[Chunk]:
         return [c for c in self.chunks.values() if c.material_id == material_id]
 
+    def material_outlines(self, course_id: str) -> dict[str, MaterialOutline]:
+        chunks = sorted(
+            (c for c in self.chunks.values() if c.course_id == course_id and not c.restricted),
+            key=lambda c: (c.page or 0, c.id),
+        )
+        outlines: dict[str, MaterialOutline] = {}
+        for chunk in chunks:
+            outline = outlines.setdefault(chunk.material_id, MaterialOutline(opening=chunk.content[:OPENING_CHARS]))
+            if chunk.heading and chunk.heading not in outline.headings:
+                outline.headings.append(chunk.heading)
+        return outlines
+
     def add_chunks(self, chunks: list[Chunk]) -> None:
         with self._lock:
             for chunk in chunks:
@@ -228,6 +242,12 @@ class InMemoryRepository(Repository):
         with self._lock:
             self.materials[material_id].progress = progress
             self.materials[material_id].stage = stage
+
+    def set_material_summary(self, material_id: str, summary: MaterialSummary) -> None:
+        with self._lock:
+            material = self.materials[material_id]
+            material.summary, material.topics = summary.summary, list(summary.topics)
+            material.label, material.date_in_file = summary.label, summary.date_in_file
 
     def delete_chunks(self, material_id: str) -> None:
         with self._lock:

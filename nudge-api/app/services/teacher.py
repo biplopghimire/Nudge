@@ -5,7 +5,7 @@ from dataclasses import replace
 from datetime import timedelta
 
 from app.config import Settings
-from app.domain import Assignment, Course, CourseSettings, Material, MaterialKind, User
+from app.domain import Assignment, Course, CourseSettings, Material, MaterialKind, MaterialSummary, User
 from app.errors import ApiError, bad_request, not_found
 from app.integrations.storage import StorageClient
 from app.repositories.base import Repository
@@ -27,6 +27,7 @@ from app.schemas.teacher import (
     TeacherNotifications,
     TeacherStatsOut,
     TeacherUserOut,
+    UpdateMaterialRequest,
 )
 from app.services.canvas_items import label_upload
 from app.services.common import new_id, normalize_course_code, semester_sort_key, semester_start, utc_now
@@ -239,15 +240,40 @@ class TeacherService:
         self.repo.start_processing(material.id)
         return MaterialResponse(material=self.views.material(self.repo.get_material(material.id)))
 
-    def update_material(self, teacher: User, material_id: str, help_level: str) -> MaterialResponse:
-        """Change how Nudge helps with a file. "solution" makes it a private key (hidden from students)."""
+    def update_material(self, teacher: User, material_id: str, changes: UpdateMaterialRequest) -> MaterialResponse:
+        """Change how Nudge helps with a file ("solution" makes it a private key, hidden from students),
+        or correct what Nudge knows about it: its label, summary, topics and date. Only sent fields change."""
+        material = self.own_material(teacher, material_id)
+        sent = changes.model_fields_set
+        if "help_level" in sent and changes.help_level:
+            restricted = changes.help_level == "solution"
+            self.repo.set_material_help(material.id, None if restricted else changes.help_level, restricted)
+        if sent & {"label", "summary", "topics", "date_in_file"}:
+            def text(field: str, current: str | None) -> str | None:
+                value = getattr(changes, field) if field in sent else current
+                return " ".join((value or "").split()) or None
+
+            topics = (changes.topics or []) if "topics" in sent else material.topics
+            self.repo.set_material_summary(
+                material.id,
+                MaterialSummary(
+                    summary=text("summary", material.summary),
+                    topics=list(dict.fromkeys(t for t in topics if t)),
+                    label=text("label", material.label),
+                    date_in_file=changes.date_in_file if "date_in_file" in sent else material.date_in_file,
+                ),
+            )
+        return self.material_response(material.id)
+
+    def own_material(self, teacher: User, material_id: str) -> Material:
         material = self.repo.get_material(material_id)
         if not material:
             raise not_found("File")
         self._own_course(teacher, material.course_id)
-        restricted = help_level == "solution"
-        self.repo.set_material_help(material.id, None if restricted else help_level, restricted)
-        return MaterialResponse(material=self.views.material(self.repo.get_material(material.id)))
+        return material
+
+    def material_response(self, material_id: str) -> MaterialResponse:
+        return MaterialResponse(material=self.views.material(self.repo.get_material(material_id)))
 
     def material_link(self, teacher: User, material_id: str, page: int | None) -> MaterialLinkResponse:
         """Teachers can open any file in their own course, hidden ones included."""

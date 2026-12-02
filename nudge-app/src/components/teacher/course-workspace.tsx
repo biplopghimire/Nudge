@@ -49,7 +49,7 @@ export function CourseWorkspace({ id, children }: { id: string; children?: React
     () => new Set((data?.materials ?? []).filter((m) => m.status !== "ready").map((m) => m.id))
   );
   const [uploads, setUploads] = useState<LocalUpload[]>([]);
-  const { setLevel, retry } = useMaterialActions(id);
+  const { setLevel, retry, describe, rewrite } = useMaterialActions(id);
   const updateSettings = useUpdateSettings(id);
   const { width } = useWindowDimensions();
   const folderWidth = Math.floor((width - 40 - 16) / 2);
@@ -257,6 +257,12 @@ export function CourseWorkspace({ id, children }: { id: string; children?: React
         onChangeLevel={(level) => opened && setLevel.mutate({ materialId: opened.id, level })}
         onRetry={() => opened && retry.mutate(opened.id)}
         retrying={retry.isPending}
+        onSaveDescription={(changes) =>
+          opened ? describe.mutateAsync({ materialId: opened.id, changes }) : Promise.resolve()
+        }
+        onRewriteDescription={() => opened && rewrite.mutate(opened.id)}
+        savingDescription={describe.isPending}
+        rewritingDescription={rewrite.isPending}
       />
       <CanvasSheet
         isOpen={canvasOpen}

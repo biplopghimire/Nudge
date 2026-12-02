@@ -50,6 +50,10 @@ create table materials (
   stage       text,                       -- added: 'Reading pages 9-16 of 40'
   processing_started_at timestamptz,      -- added: for the time-left estimate
   help_level  text check (help_level in ('info', 'learning', 'practice', 'assessment')),  -- added: null follows kind
+  summary     text,                       -- added: 1-2 sentences from the AI on what the file is and covers
+  topics      text[] not null default '{}', -- added: its main topics, in order
+  label       text,                       -- added: what the file calls itself, like 'Lecture 10'
+  date_in_file date,                      -- added: a lecture or due date printed in the file
   uploaded_at timestamptz not null default now()
 );
 

@@ -26,12 +26,14 @@ from app.domain import (
     CourseSettings,
     Flag,
     Material,
+    MaterialOutline,
     MaterialStatus,
+    MaterialSummary,
     Message,
     Thread,
     User,
 )
-from app.repositories.base import Repository
+from app.repositories.base import OPENING_CHARS, Repository
 
 SETTINGS_COLUMNS = ("hints_only", "use_solution_keys", "cite_materials", "deadline_reminders")
 
@@ -40,7 +42,7 @@ COURSE_COLUMNS = (
 )
 MATERIAL_COLUMNS = (
     "id, course_id, title, kind, size_bytes, storage_path, restricted, status, uploaded_at, error, "
-    "progress, stage, processing_started_at, help_level"
+    "progress, stage, processing_started_at, help_level, summary, topics, label, date_in_file"
 )
 CHUNK_COLUMNS = "id, course_id, material_id, content, page, heading, restricted"
 THREAD_COLUMNS = "id, user_id, course_id, title, updated_at, assignment_id, owner_role"
@@ -245,6 +247,14 @@ class PostgresRepository(Repository):
         )
         return Material(**row)
 
+    def set_material_summary(self, material_id: str, summary: MaterialSummary) -> None:
+        self._execute(
+            "update materials set summary = %(s)s, topics = %(t)s, label = %(l)s, date_in_file = %(d)s "
+            "where id = %(id)s",
+            {"s": summary.summary, "t": list(summary.topics), "l": summary.label, "d": summary.date_in_file,
+             "id": material_id},
+        )
+
     def set_material_help(self, material_id: str, help_level: str | None, restricted: bool) -> None:
         with self.pool.connection() as conn, conn.transaction():
             conn.execute(
@@ -373,6 +383,30 @@ class PostgresRepository(Repository):
         for row in rows:
             row["embedding"] = row["embedding"].to_list() if row["embedding"] is not None else None
         return [_chunk(r) for r in rows]
+
+    def material_outlines(self, course_id: str) -> dict[str, MaterialOutline]:
+        params = {"c": course_id, "n": OPENING_CHARS}
+        openings = self._all(
+            """
+            select distinct on (material_id) material_id::text as material_id, left(content, %(n)s) as opening
+            from chunks where course_id = %(c)s and not restricted
+            order by material_id, page nulls first, id
+            """,
+            params,
+        )
+        outlines = {r["material_id"]: MaterialOutline(opening=r["opening"]) for r in openings}
+        headings = self._all(
+            """
+            select material_id::text as material_id, heading
+            from chunks where course_id = %(c)s and not restricted and heading is not null
+            group by material_id, heading
+            order by material_id, min(page) nulls first
+            """,
+            params,
+        )
+        for r in headings:
+            outlines.setdefault(r["material_id"], MaterialOutline()).headings.append(r["heading"])
+        return outlines
 
     def add_chunks(self, chunks: list[Chunk]) -> None:
         if not chunks:
