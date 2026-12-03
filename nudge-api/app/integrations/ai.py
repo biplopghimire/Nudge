@@ -375,11 +375,6 @@ def rule_check(request: CheckRequest) -> CheckResult:
 
 SAFE_FALLBACK = {
     "practice": "Let's work through it together. What have you tried so far, and where does it stop making sense?",
-    "assessment": (
-        "I can't help with the graded questions themselves, but I'd love to help you prepare. I can make up "
-        "practice questions on the topics it covers, quiz you, or go over any idea from the lectures. "
-        "Where should we start?"
-    ),
 }
 
 

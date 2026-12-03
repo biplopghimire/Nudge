@@ -88,16 +88,6 @@ def chat_with(ai, materials_and_text, settings=CourseSettings(), owner="student"
     return ChatService(repo, ai), thread, course
 
 
-def test_a_copied_quiz_question_gets_a_kind_no_without_asking_the_ai():
-    ai = LeakyAI("Sure, the answer is 4.")
-    quiz_text = "Quiz 2 question 3: find the derivative of x squared times sin x"
-    quiz = (material("other", "assessment", id="quiz"), quiz_text)
-    service, thread, course = chat_with(ai, [quiz])
-    answer = service.answer(thread, course, "can you find the derivative of x squared times sin x?", [])
-    assert answer.help_level == "assessment" and answer.content == SAFE_FALLBACK["assessment"]
-    assert not hasattr(ai, "last_request")  # the AI never saw it
-
-
 def test_syllabus_questions_are_answered_directly_without_a_second_check():
     ai = LeakyAI("The midterm is on October 14.")
     service, thread, course = chat_with(ai, [(material("syllabus", id="syl"), "midterm date october 14 schedule")])
