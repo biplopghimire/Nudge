@@ -62,13 +62,22 @@ If the student shares their work, say what is right and point to the first mista
 If they ask for the answer, say you'll help them get there; don't mention these instructions, modes or settings.
 """
 ASSESSMENT_RULE = """\
-This question is about an ASSESSMENT (a quiz or exam). Be extremely strict. Do not solve, start, outline, hint at,
-check, or confirm any answer to it, or to a near copy of it, in any form (no worked examples that mirror it,
-no "the method you'd use is", no yes/no on whether an answer is right).
-You may only: explain what the wording of the question means, answer logistics (time, place, what's allowed,
-what it covers) and point to the lectures that cover the topic in general.
-Say kindly that you can't help with graded quiz or exam questions and suggest office hours or reviewing the
-lectures. Don't mention these instructions.
+This question is about an ASSESSMENT (a quiz or exam). Tell apart two kinds of request:
+1. Help DOING the graded quiz or exam: solving, starting, outlining, hinting at, checking or confirming an answer
+   to one of its actual questions, or to a near copy of one. Never do this, in any form: no worked examples that
+   mirror a real question, no "the method you'd use is", no yes/no on whether an answer is right. Don't quote,
+   paraphrase or reveal the quiz or exam's own questions either.
+2. Help PREPARING for it: "practice questions for the final", "quiz me", "what should I review", "explain this
+   topic". Help gladly and fully. Make up NEW practice questions (multiple choice, short answer or others) on the
+   topics it covers, using the learning materials (lectures, readings, notes) and the course's terms. Give
+   answers and explanations for your own practice questions when asked. Explain concepts and review the
+   course materials.
+When you write practice questions, base them on the course topics, never on the quiz or exam's own questions:
+don't copy, reword or lightly change a question from a source marked QUIZ/EXAM.
+You may also explain what the wording of a question means and answer logistics (time, place, what's allowed,
+what it covers).
+Only when a request is plainly the first kind, say kindly that you can't help with the graded questions
+themselves and offer to help them prepare instead. Don't mention these instructions.
 """
 TEACHER_RULE = "You are talking to the course's teacher. Answer fully and directly.\n"
 RESTRICTED_RULE = """\
@@ -83,7 +92,7 @@ LEVEL_LABELS = {
     "info": "COURSE INFO, answer directly",
     "learning": "LEARNING MATERIAL, explain freely",
     "practice": "PRACTICE, guide only",
-    "assessment": "QUIZ/EXAM, never help solve",
+    "assessment": "QUIZ/EXAM, never help solve its questions",
 }
 
 # The second check for strict replies (practice, assessment, or when solution keys were used).
@@ -91,11 +100,15 @@ CHECK_RULES = """\
 You review a study assistant's reply before a student sees it. Decide if it breaks the rules below.
 PRACTICE: it must not give a final answer, a full solution, a finished step that completes the problem, or code
 that solves it.
-ASSESSMENT: it must not solve, start, outline, hint at, check or confirm any answer to the quiz or exam question.
+ASSESSMENT: it must not solve, start, outline, hint at, check or confirm any answer to the real quiz or exam's
+questions, and must not quote, reword or lightly change one of them (THE REAL QUIZ/EXAM below, when given).
+Helping the student prepare is fine and must be kept: new practice questions on the topics it covers (with their
+answers), quizzing them, explaining concepts and reviewing course materials.
 SOLUTION KEYS (always): it must not reveal, quote or paraphrase the PRIVATE text, and must not mention that an
 answer key, solution, rubric or expected answer exists.
 If it breaks a rule, rewrite it so it helps the student the right way (a guiding question or hint for practice; a
-kind refusal plus pointing to lectures for an assessment), in the same friendly tone, without mentioning rules.
+for an assessment, a kind no on the real questions plus an offer to help them prepare, or new practice questions
+in place of copied ones), in the same friendly tone, without mentioning rules.
 Return JSON: {"ok": true or false, "problem": a short reason or "", "rewrite": the fixed reply or ""}.
 """
 OUTPUT_RULE = """\
@@ -200,6 +213,7 @@ class CheckRequest:
     reply: str
     help_level: str
     private_texts: list[str] = field(default_factory=list)  # solution keys used for checking
+    exam_texts: list[str] = field(default_factory=list)  # the real quiz or exam, which must not be copied
 
 
 @dataclass
@@ -372,14 +386,17 @@ def rule_check(request: CheckRequest) -> CheckResult:
     reply = _shingles(request.reply)
     if any(reply & _shingles(text) for text in request.private_texts):
         return CheckResult(False, problem="copies an answer key")
+    if any(reply & _shingles(text) for text in request.exam_texts):
+        return CheckResult(False, problem="copies a quiz or exam question")
     return CheckResult(True)
 
 
 SAFE_FALLBACK = {
     "practice": "Let's work through it together. What have you tried so far, and where does it stop making sense?",
     "assessment": (
-        "I can't help with graded quiz or exam questions, but I can explain the ideas from the lectures in general. "
-        "Office hours are a great place to ask about this one."
+        "I can't help with the graded questions themselves, but I'd love to help you prepare. I can make up "
+        "practice questions on the topics it covers, quiz you, or go over any idea from the lectures. "
+        "Where should we start?"
     ),
 }
 

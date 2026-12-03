@@ -4,7 +4,16 @@ close match wins, and strict replies get a second check so answers and solution 
 from datetime import UTC, datetime
 
 from app.domain import Chunk, Course, CourseSettings, Material, Thread
-from app.integrations.ai import SAFE_FALLBACK, CheckRequest, MockAIClient, Reply, rule_check
+from app.integrations.ai import (
+    CHECK_RULES,
+    SAFE_FALLBACK,
+    CheckRequest,
+    MockAIClient,
+    Reply,
+    ReplyRequest,
+    build_instructions,
+    rule_check,
+)
 from app.repositories.memory import InMemoryRepository
 from app.services.chat import ChatService
 from app.services.help_levels import level_of, question_level
@@ -137,3 +146,56 @@ def test_teachers_get_full_answers_without_checks():
     )
     answer = service.answer(thread, course, "quiz 2 question 3", [])
     assert answer.content == "x = 4" and not answer.checked
+
+
+# ---- practice for an exam is not help on the exam ----
+
+FINAL_TEXT = (
+    "Final exam question 1. Which hero was set twelve labors as penance by King Eurystheus of Tiryns "
+    "a) Perseus b) Heracles c) Theseus d) Jason"
+)
+PRACTICE_ASK = "help me generate practice mcq questions for the final"
+
+
+def test_assessment_rules_allow_practice_but_protect_the_real_exam():
+    rules = build_instructions(ReplyRequest(PRACTICE_ASK, CourseSettings(), [], help_level="assessment"))
+    # "practice for X" is told apart from "help me do X"
+    assert "Help PREPARING" in rules and "Help DOING" in rules
+    assert "Make up NEW practice questions" in rules and "multiple choice" in rules
+    assert "base them on the course topics, never on the quiz or exam's own questions" in rules
+    assert "Never do this" in rules
+    # no blanket refusal of anything exam-related
+    assert "can't help with graded quiz or exam questions" not in rules
+    assert "Helping the student prepare is fine" in CHECK_RULES
+    assert "can't help with the graded questions themselves" in SAFE_FALLBACK["assessment"]
+    assert "practice questions" in SAFE_FALLBACK["assessment"]
+
+
+def test_practice_mcqs_for_the_final_get_through_the_check():
+    practice = (
+        "Here are three practice questions on the course topics:\n"
+        "1. In Hesiod's Theogony, who is the first of the Titans to rule? a) Kronos b) Zeus c) Ouranos d) Gaia\n"
+        "2. Which play by Aeschylus ends with the trial of Orestes? a) Agamemnon b) The Eumenides "
+        "c) Antigone d) Medea"
+    )
+    ai = LeakyAI(practice)
+    final = (material("other", "assessment", id="final"), FINAL_TEXT)
+    lecture = (material("slides", id="lec"), "Heroes in Greek mythology Heracles labors Theogony Titans Kronos")
+    service, thread, course = chat_with(ai, [final, lecture])
+    answer = service.answer(thread, course, PRACTICE_ASK, [])
+    assert ai.last_request.help_level == "assessment"
+    assert answer.checked and not answer.rewritten
+    assert answer.content == practice
+    assert ai.checked[0].exam_texts == [FINAL_TEXT]
+
+
+def test_a_practice_question_copied_from_the_final_is_caught():
+    copied = "Practice question: Which hero was set twelve labors as penance by King Eurystheus of Tiryns?"
+    ai = LeakyAI(copied)
+    service, thread, course = chat_with(ai, [(material("other", "assessment", id="final"), FINAL_TEXT)])
+    answer = service.answer(thread, course, PRACTICE_ASK, [])
+    assert answer.rewritten and answer.content == SAFE_FALLBACK["assessment"]
+    assert "Eurystheus" not in answer.content
+    assert rule_check(CheckRequest("q", copied, "assessment", exam_texts=[FINAL_TEXT])).problem == (
+        "copies a quiz or exam question"
+    )

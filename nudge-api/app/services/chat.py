@@ -153,18 +153,22 @@ class ChatService:
 
         text, checked, rewritten = reply.text, False, False
         private = [s.content for s in sources if s.restricted]
+        exam = [s.content for s in sources if not s.restricted and s.level == "assessment"]
         if thread.owner_role == "student" and (level in ("practice", "assessment") or private):
-            text, rewritten = self._checked(question, text, level, private)
+            text, rewritten = self._checked(question, text, level, private, exam)
             checked = True
 
         used = [s for s in sources if s.number in reply.used_sources]
         citations = self._citations(chunks, used)  # always cited; the course's cite_materials setting is no longer used
         return Answer(content=text, citations=citations, help_level=level, checked=checked, rewritten=rewritten)
 
-    def _checked(self, question: str, text: str, level: str, private: list[str]) -> tuple[str, bool]:
+    def _checked(
+        self, question: str, text: str, level: str, private: list[str], exam: list[str] | None = None
+    ) -> tuple[str, bool]:
         """The second check: a strict reply is reviewed, and rewritten if it gives an answer away
         or mentions a solution key. If even the rewrite fails the code checks, a safe reply is sent."""
-        request = CheckRequest(question=question, reply=text, help_level=level, private_texts=private)
+        request = CheckRequest(question=question, reply=text, help_level=level, private_texts=private,
+                               exam_texts=exam or [])
         try:
             result = self.ai.check_reply(request)
         except AIUnavailable:
@@ -172,7 +176,7 @@ class ChatService:
         if result.ok:
             return text, False
         rewrite = result.rewrite
-        if rewrite and rule_check(CheckRequest(question, rewrite, level, private)).ok:
+        if rewrite and rule_check(CheckRequest(question, rewrite, level, private, exam or [])).ok:
             return rewrite, True
         return SAFE_FALLBACK.get(level, SAFE_FALLBACK["practice"]), True
 
