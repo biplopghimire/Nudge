@@ -1,5 +1,9 @@
 """Answering a question with the course's materials (Part 4, "Answering a question").
 
+Students' questions are answered without the course's quizzes and exams: their text is never
+searched, sent or summarised to the AI, so Nudge can't give them away and helps students
+prepare from everything else. A message that copies an exam question gets a kind no.
+
 The same flow runs with the mock or Gemini, and with the in-memory or Postgres
 repository: embed the question, search two ways, merge, ask the AI, cite.
 
@@ -40,6 +44,7 @@ CONTEXT_REPLY_CHARS = 300  # how much of each Nudge reply goes into that search
 MAX_TITLE_CHARS = 60
 OPENING_WORDS = 25  # of each material's first page, in the materials list
 MAX_SECTIONS = 8    # section headings per material in the materials list
+EXAM_MATCH_WORDS = 6  # a run this long shared with a quiz or exam means the student copied a question
 
 
 @dataclass
@@ -88,6 +93,11 @@ def section_names(headings: list[str], limit: int = MAX_SECTIONS) -> list[str]:
     return names[:limit]
 
 
+def word_runs(text: str, length: int = EXAM_MATCH_WORDS) -> set[str]:
+    words = re.findall(r"[a-z0-9]+", text.lower())
+    return {" ".join(words[i : i + length]) for i in range(len(words) - length + 1)}
+
+
 def merge_rankings(*rankings: list[Chunk], keep: int = KEEP) -> list[Chunk]:
     """Reciprocal rank fusion: a chunk ranked well in both lists comes first."""
     scores: dict[str, float] = {}
@@ -123,14 +133,20 @@ class ChatService:
         # Solution keys are only searched when the student has sent their own work.
         include_restricted = settings.use_solution_keys and (attachment is not None or earlier_attachment is not None)
 
+        # Students never get quizzes and exams searched or sent; a copied exam question gets a kind no.
+        exams = self._exam_ids(course.id) if thread.owner_role == "student" else set()
+        if self._copies_exam(question, exams):
+            return Answer(content=SAFE_FALLBACK["assessment"], citations=[], help_level="assessment")
+
         try:
-            chunks = self.retrieve(course.id, question, include_restricted, self._search_context(history))
+            chunks = self.retrieve(course.id, question, include_restricted, self._search_context(history), exams)
             sources = self._sources(chunks)
             level: HelpLevel = "learning"
             if thread.owner_role == "student":
+                assignment_level = self._assignment_level(thread)
                 level = question_level(
                     [s.level for s in sources if not s.restricted and s.level],
-                    self._assignment_level(thread),
+                    None if assignment_level == "assessment" else assignment_level,
                     settings.hints_only,
                 )
             reply = self.ai.generate_reply(
@@ -139,12 +155,12 @@ class ChatService:
                     settings=settings,
                     sources=sources,
                     asker_role=thread.owner_role,
-                    assignment_text=self._assignment_text(thread),
+                    assignment_text=self._assignment_text(thread, exams),
                     attachment=attachment,
                     attachment_mime=attachment_mime,
                     history=self._turns(history, earlier_attachment),
                     help_level=level,
-                    materials=self._materials(course.id),
+                    materials=self._materials(course.id, exams),
                     today=datetime.now(self.zone).date(),
                 )
             )
@@ -153,22 +169,18 @@ class ChatService:
 
         text, checked, rewritten = reply.text, False, False
         private = [s.content for s in sources if s.restricted]
-        exam = [s.content for s in sources if not s.restricted and s.level == "assessment"]
         if thread.owner_role == "student" and (level in ("practice", "assessment") or private):
-            text, rewritten = self._checked(question, text, level, private, exam)
+            text, rewritten = self._checked(question, text, level, private)
             checked = True
 
         used = [s for s in sources if s.number in reply.used_sources]
         citations = self._citations(chunks, used)  # always cited; the course's cite_materials setting is no longer used
         return Answer(content=text, citations=citations, help_level=level, checked=checked, rewritten=rewritten)
 
-    def _checked(
-        self, question: str, text: str, level: str, private: list[str], exam: list[str] | None = None
-    ) -> tuple[str, bool]:
+    def _checked(self, question: str, text: str, level: str, private: list[str]) -> tuple[str, bool]:
         """The second check: a strict reply is reviewed, and rewritten if it gives an answer away
         or mentions a solution key. If even the rewrite fails the code checks, a safe reply is sent."""
-        request = CheckRequest(question=question, reply=text, help_level=level, private_texts=private,
-                               exam_texts=exam or [])
+        request = CheckRequest(question=question, reply=text, help_level=level, private_texts=private)
         try:
             result = self.ai.check_reply(request)
         except AIUnavailable:
@@ -176,13 +188,29 @@ class ChatService:
         if result.ok:
             return text, False
         rewrite = result.rewrite
-        if rewrite and rule_check(CheckRequest(question, rewrite, level, private, exam or [])).ok:
+        if rewrite and rule_check(CheckRequest(question, rewrite, level, private)).ok:
             return rewrite, True
         return SAFE_FALLBACK.get(level, SAFE_FALLBACK["practice"]), True
 
-    def _materials(self, course_id: str) -> list[MaterialEntry]:
+    def _exam_ids(self, course_id: str) -> set[str]:
+        """The course's quizzes and exams (materials at the assessment level)."""
+        return {
+            m.id for m in self.repo.list_materials(course_id, include_restricted=False)
+            if not m.restricted and level_of(m) == "assessment"
+        }
+
+    def _copies_exam(self, question: str, exams: set[str]) -> bool:
+        """True when the student's message shares a run of words with a quiz or exam: they
+        pasted or typed out a real question, rather than asking to practise."""
+        asked = word_runs(question)
+        if not asked:
+            return False
+        return any(asked & word_runs(c.content) for m in exams for c in self.repo.list_chunks(m))
+
+    def _materials(self, course_id: str, exams: set[str] = frozenset()) -> list[MaterialEntry]:
         """Every file in the course except solution keys and failed uploads, so Nudge knows what
-        exists even when the search didn't pick it, and can match "lecture 10" or "yesterday"."""
+        exists even when the search didn't pick it, and can match "lecture 10" or "yesterday".
+        For `exams` only the title and dates are listed: what's on an exam isn't given away."""
         due = {a.material_id: a.due_at for a in self.repo.list_assignments(course_id) if a.material_id and a.due_at}
         outlines = self.repo.material_outlines(course_id)
         entries = []
@@ -190,6 +218,7 @@ class ChatService:
             if m.status == "failed" or m.restricted:
                 continue
             outline = outlines.get(m.id, MaterialOutline())
+            hidden = m.id in exams
             entries.append(
                 MaterialEntry(
                     title=listed_title(m),
@@ -200,11 +229,11 @@ class ChatService:
                     processing=m.status == "processing",
                     label=m.label,
                     dated=m.date_in_file,
-                    summary=m.summary or "",
-                    topics=list(m.topics),
+                    summary="" if hidden else m.summary or "",
+                    topics=[] if hidden else list(m.topics),
                     # Only needed for files without a summary yet.
-                    opening="" if m.summary else opening_words(outline),
-                    sections=[] if m.summary else section_names(outline.headings),
+                    opening="" if hidden or m.summary else opening_words(outline),
+                    sections=[] if hidden or m.summary else section_names(outline.headings),
                 )
             )
         return entries
@@ -239,11 +268,13 @@ class ChatService:
         return title[:MAX_TITLE_CHARS] or None
 
     def retrieve(
-        self, course_id: str, question: str, include_restricted: bool, context: str = ""
+        self, course_id: str, question: str, include_restricted: bool, context: str = "",
+        exclude: set[str] = frozenset(),
     ) -> list[Chunk]:
         """Search by meaning and by keyword. With earlier chat, the keyword search and a
         second meaning search use the conversation too, so a follow-up stays on topic,
-        while the question's own meaning search still finds a brand-new topic."""
+        while the question's own meaning search still finds a brand-new topic.
+        Chunks of the `exclude` materials (quizzes and exams, for students) are left out."""
         if not question.strip():
             question = "student work"
         conversation = f"{context}\n{question}" if context else question
@@ -253,6 +284,8 @@ class ChatService:
             self.repo.search_chunks_by_keyword(course_id, conversation, SEARCH_LIMIT, include_restricted),
             *(self.repo.search_chunks_by_embedding(course_id, e, SEARCH_LIMIT, include_restricted) for e in embeddings),
         ]
+        if exclude:
+            rankings = [[c for c in ranking if c.material_id not in exclude] for ranking in rankings]
         return merge_rankings(*rankings)
 
     @staticmethod
@@ -273,11 +306,11 @@ class ChatService:
             turns.append(turn)
         return turns
 
-    def _assignment_text(self, thread: Thread) -> str | None:
+    def _assignment_text(self, thread: Thread, exams: set[str] = frozenset()) -> str | None:
         if not thread.assignment_id:
             return None
         assignment = self.repo.get_assignment(thread.assignment_id)
-        if not assignment or not assignment.material_id:
+        if not assignment or not assignment.material_id or assignment.material_id in exams:
             return None
         chunks = sorted(self.repo.list_chunks(assignment.material_id), key=lambda c: c.page or 0)
         return "\n\n".join(c.content for c in chunks) or None

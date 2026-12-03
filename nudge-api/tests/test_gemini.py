@@ -117,17 +117,6 @@ def test_the_check_rewrites_a_reply_that_gives_too_much_away():
     assert "A check already found a problem" in prompt and "(sent their work)" in prompt
 
 
-def test_the_check_sees_the_real_exam_so_practice_questions_dont_copy_it():
-    seen = []
-    gemini = client(answer({"ok": True, "problem": "", "rewrite": ""}), seen=seen)
-    request = CheckRequest(question="practice mcqs for the final", reply="1. Who rules first in the Theogony?",
-                           help_level="assessment", exam_texts=["Final question 1: who performed twelve labors?"])
-    assert gemini.check_reply(request).ok
-    prompt = seen[0]["contents"][0]["parts"][0]["text"]
-    assert "THE REAL QUIZ/EXAM" in prompt and "twelve labors" in prompt
-    assert "LEVEL: ASSESSMENT" in prompt
-
-
 def test_the_code_checks_decide_when_the_model_cant_review():
     result = client(answer("not json")).check_reply(check())
     assert result.ok

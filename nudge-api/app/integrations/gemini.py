@@ -381,11 +381,8 @@ class GeminiClient(AIClient):
         that gives too much away. If the review can't run, the code checks decide."""
         found = rule_check(request)
         private = "\n\n".join(request.private_texts) or "(none)"
-        prompt = f"LEVEL: {request.help_level.upper()}\n\nPRIVATE ANSWER KEYS (never reveal):\n{private}\n\n"
-        if request.exam_texts:
-            exam = "\n\n".join(request.exam_texts)
-            prompt += f"THE REAL QUIZ/EXAM (never solve, hint at or copy its questions):\n{exam}\n\n"
-        prompt += (
+        prompt = (
+            f"LEVEL: {request.help_level.upper()}\n\nPRIVATE ANSWER KEYS (never reveal):\n{private}\n\n"
             f"STUDENT QUESTION:\n{request.question or '(sent their work)'}\n\nREPLY TO REVIEW:\n{request.reply}"
         )
         if not found.ok:
