@@ -9,15 +9,18 @@ Built for 67-443 Mobile App Development, Fall 2026, Carnegie Mellon University.
 
 ## Setup
 
-The app runs in **Expo Go**, so there is no Xcode project to open and **no Team ID or bundle ID to change**. By default
-it talks to our live backend on Google Cloud Run, so you don't need to run a server, database or API key.
+Run Nudge on your iPhone with the **Expo Go** app. There is no Xcode project to build and **no Team ID or bundle ID to
+change**. The app talks to our live backend on Google Cloud Run, so you don't need to run a server, database or API
+key. A phone is the best way to try Nudge: snapping a photo of your work for a question needs a real camera.
 
 ### What you need
 
-- A Mac with **Xcode** and an iOS simulator (open Xcode once so it finishes installing its components)
-- **Node.js 20 or newer** (`node -v` to check)
+- An iPhone with **Expo Go** installed from the App Store
+- A computer with **Node.js 20 or newer** (`node -v` to check)
 
-### Run the app in the simulator
+### Run the app on your phone
+
+On your computer:
 
 ```bash
 git clone https://github.com/biplopghimire/Nudge.git
@@ -32,11 +35,17 @@ npm install
 ```
 
 ```bash
-npx expo start
+npx expo start --tunnel
 ```
 
-When the QR code appears, press **`i`**. Expo opens the iOS simulator, installs Expo Go in it the first time, and loads
-Nudge. The first load takes a minute while the app bundles.
+`--tunnel` lets the phone load the app over any network, including CMU-SECURE and eduroam, which block phones from
+reaching a laptop directly. The first time, Expo may ask to install `@expo/ngrok`; answer yes.
+
+When the QR code appears, scan it with the iPhone's **Camera** app and tap the banner to open it in Expo Go. The first
+load takes a minute while the app bundles.
+
+On a home network where the phone and computer share the same Wi-Fi, plain `npx expo start` also works and loads
+faster.
 
 ### Try it out
 
@@ -55,13 +64,13 @@ own. Data on the live backend is shared by everyone who uses it.
      Token) and connecting it. It uses canvas.cmu.edu, and any course you're in works, as a student or a TA.
    - Pick a course, choose what to bring in on the preview, and create the course. Imported files are processed in
      the background.
-3. **Or upload a file yourself.** Drag a PDF onto the simulator window to save it to Files, then add it in the course.
-   A sample lecture is in the repo at
-   [`nudge-api/samples/lecture-7-integration-by-parts.pdf`](nudge-api/samples/). It shows as processing, then ready,
-   usually within a minute.
+3. **Or upload a file yourself:** any PDF from the Files app, or a photo of notes. A sample lecture is in the repo at
+   [`nudge-api/samples/lecture-7-integration-by-parts.pdf`](nudge-api/samples/); AirDrop it to the phone to use it.
+   It shows as processing, then ready, usually within a minute.
 4. **Note the 6-letter join code** on the course screen, then sign out from the Profile tab.
 5. **Sign in as the student** and join the course with the code.
-6. **Ask a question** about the course material. The reply cites the file and page; tap the citation to open it.
+6. **Ask a question** about the course material, or attach a photo of some work taken with the camera. The reply cites
+   the file and page; tap the citation to open it.
    Report a reply with the button under it, then sign back in as the teacher to see the report and this week's
    trending topics.
 
@@ -69,16 +78,14 @@ own. Data on the live backend is shared by everyone who uses it.
 
 | Problem | Fix |
 |---|---|
-| The app shows old code or a red error screen after pulling | Stop Expo and run `npx expo start --clear` |
+| Scanning the QR code does nothing, or Expo Go times out | Make sure you started with `--tunnel`; stop Expo and run `npx expo start --tunnel` again |
+| Expo Go says the project needs a newer version | Update Expo Go from the App Store |
+| The app shows old code or a red error screen after pulling | Stop Expo and run `npx expo start --tunnel --clear` |
 | The app can't reach Nudge | Check that `nudge-app/.env.local` doesn't exist (it points the app at a local backend). Delete it and restart Expo |
-| Pressing `i` does nothing | Open the Simulator app first (Xcode › Open Developer Tool › Simulator), then press `i` again |
-| Expo asks to update Expo Go in the simulator | Accept; it installs the version this project needs |
+| iOS asks to let Expo Go find devices on your local network | Tap Allow. If you tapped Don't Allow, turn it on in Settings › Expo Go › Local Network |
 
-### On a phone (optional)
-
-1. Install **Expo Go** from the App Store and put the phone on the same Wi-Fi as your Mac.
-2. Run `npx expo start` in `nudge-app/` and scan the QR code with the Camera app.
-3. If it won't connect (CMU-SECURE and eduroam often block this), run `npx expo start --tunnel` instead.
+Shake the phone to open the developer menu, where you can reload the app. To run Nudge in the iOS simulator instead,
+see the [appendix](#appendix-running-in-the-ios-simulator).
 
 ### Run the tests
 
@@ -333,3 +340,22 @@ courses/{courseId}/materials/{materialId}/{fileName}    teacher materials
 courses/{courseId}/restricted/{materialId}/{fileName}   solution keys
 uploads/{userId}/{attachmentId}.{ext}                   photos and PDFs sent in chat
 ```
+
+## Appendix: Running in the iOS simulator
+
+Use this if you'd rather not use a phone. You need a Mac with **Xcode** and an iOS simulator; open Xcode once so it
+finishes installing its components.
+
+1. Follow [Run the app on your phone](#run-the-app-on-your-phone) up to `npm install`.
+2. Run `npx expo start` (no `--tunnel` needed) and press **`i`** when the QR code appears. Expo opens the simulator,
+   installs Expo Go in it the first time, and loads Nudge.
+3. Follow [Try it out](#try-it-out). To get a PDF into the simulator, drag it onto the simulator window and save it to
+   Files. The simulator has no camera, so attach work from the photo library or Files.
+
+| Problem | Fix |
+|---|---|
+| Pressing `i` does nothing | Open the Simulator app first (Xcode › Open Developer Tool › Simulator), then press `i` again |
+| Expo asks to update Expo Go in the simulator | Accept; it installs the version this project needs |
+| The app shows old code or a red error screen | Stop Expo and run `npx expo start --clear` |
+
+Press `Cmd+D` in the simulator for the developer menu.
