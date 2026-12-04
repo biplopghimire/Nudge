@@ -7,6 +7,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 
 import { AuthProvider, useAuth } from "@/lib/auth";
+import { reportPress } from "@/lib/look-at";
 
 import "../global.css";
 
@@ -21,7 +22,11 @@ export default function RootLayout() {
   );
 
   return (
-    <GestureHandlerRootView style={{ flex: 1 }}>
+    <GestureHandlerRootView
+      style={{ flex: 1 }}
+      // Every touch bubbles up here without being taken, so the axolotl can glance at it.
+      onTouchStart={(event) => reportPress(event.nativeEvent.pageX, event.nativeEvent.pageY)}
+    >
       <QueryClientProvider client={queryClient}>
         <KeyboardProvider>
           <HeroUINativeProvider config={{ toast: { defaultProps: { placement: "top" } } }}>

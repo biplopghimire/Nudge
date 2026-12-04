@@ -215,6 +215,8 @@ export function GlassFolder({
   onOpen: () => void;
 }) {
   const k = width / W;
+  // three to a row on a phone: smaller labels so they still fit
+  const compact = width < 140;
   const reduceMotion = useReducedMotion();
   const dark = folder.tone === "dark";
   const covers = coverMaterials(materials);
@@ -270,9 +272,7 @@ export function GlassFolder({
   }));
 
   return (
-    <Animated.View
-      entering={enterUp(index * 70)}
-    >
+    <Animated.View entering={enterUp(index * 70)}>
       <Pressable
         onPressIn={() => press.set(withSpring(1, springs.snappy))}
         onPressOut={() => press.set(withSpring(0, springs.bouncy))}
@@ -402,11 +402,19 @@ export function GlassFolder({
                   <Text className="text-[11px] font-bold text-accent-foreground">{`${fresh} new`}</Text>
                 </Animated.View>
               ) : null}
-              <View style={{ position: "absolute", left: 14, right: 12, bottom: 12, gap: 5 }}>
+              <View
+                style={{
+                  position: "absolute",
+                  left: compact ? 10 : 14,
+                  right: compact ? 8 : 12,
+                  bottom: compact ? 9 : 12,
+                  gap: compact ? 3 : 5,
+                }}
+              >
                 <Text
                   numberOfLines={1}
                   style={{
-                    fontSize: 16,
+                    fontSize: compact ? 14 : 16,
                     fontWeight: "600",
                     letterSpacing: -0.2,
                     color: dark ? "#f5f5f7" : "#141416",
@@ -417,7 +425,7 @@ export function GlassFolder({
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
                   <Text
                     style={{
-                      fontSize: 12,
+                      fontSize: compact ? 11 : 12,
                       fontVariant: ["tabular-nums"],
                       color: dark ? "rgba(245,245,247,.62)" : "rgba(20,20,22,.55)",
                     }}
