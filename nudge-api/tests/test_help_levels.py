@@ -3,8 +3,8 @@ close match wins, and strict replies get a second check so answers and solution 
 
 from datetime import UTC, datetime
 
-from app.domain import Chunk, Course, CourseSettings, Material, Thread
-from app.integrations.ai import SAFE_FALLBACK, CheckRequest, MockAIClient, Reply, rule_check
+from app.domain import Assignment, Chunk, Course, CourseSettings, Material, Thread
+from app.integrations.ai import SAFE_FALLBACK, CheckRequest, MockAIClient, Reply, build_instructions, rule_check
 from app.repositories.memory import InMemoryRepository
 from app.services.chat import ChatService
 from app.services.help_levels import level_of, question_level
@@ -88,15 +88,6 @@ def chat_with(ai, materials_and_text, settings=CourseSettings(), owner="student"
     return ChatService(repo, ai), thread, course
 
 
-def test_a_quiz_question_is_answered_with_the_strictest_rules():
-    ai = LeakyAI("Sure, the answer is 4.")
-    quiz = (material("other", "assessment", id="quiz"), "quiz 2 question 3 derivative")
-    service, thread, course = chat_with(ai, [quiz])
-    answer = service.answer(thread, course, "quiz 2 question 3 derivative?", [])
-    assert ai.last_request.help_level == "assessment"
-    assert answer.checked and answer.help_level == "assessment"
-
-
 def test_syllabus_questions_are_answered_directly_without_a_second_check():
     ai = LeakyAI("The midterm is on October 14.")
     service, thread, course = chat_with(ai, [(material("syllabus", id="syl"), "midterm date october 14 schedule")])
@@ -137,3 +128,55 @@ def test_teachers_get_full_answers_without_checks():
     )
     answer = service.answer(thread, course, "quiz 2 question 3", [])
     assert answer.content == "x = 4" and not answer.checked
+
+
+
+# ---- practice for an exam: the AI never sees the exam ----
+
+MIDTERM_TEXT = (
+    "Midterm 2 question 1. Which hero was set twelve labors as penance by King Eurystheus of Tiryns "
+    "a) Perseus b) Heracles c) Theseus d) Jason. Question 2. Who kills Agamemnon on his return from Troy"
+)
+LECTURE_TEXT = "Lecture 9 Greek tragedy: Oedipus Rex, Teiresias, the Oresteia and the trial of Orestes"
+HOMEWORK_TEXT = "Homework 5 Aristotle's Poetics: tragic flaw, catharsis, reversal and recognition in Oedipus"
+PRACTICE_ASK = "help me generate practice mcq questions for midterm 2 on oedipus and the labors of heracles"
+
+
+def midterm_chat(ai, settings=CourseSettings()):
+    exam = material("other", "assessment", id="mid2")
+    lecture = material("slides", id="lec9")
+    homework = material("homework", id="hw5")
+    service, thread, course = chat_with(
+        ai, [(exam, MIDTERM_TEXT), (lecture, LECTURE_TEXT), (homework, HOMEWORK_TEXT)], settings
+    )
+    exam.summary, exam.topics = "Midterm 2 on heroes and tragedy.", ["Heracles labors", "Agamemnon"]
+    service.repo.create_assignment(Assignment("a1", "c1", "Midterm 2", material_id="mid2"))
+    thread.assignment_id = "a1"
+    return service, thread, course
+
+
+def test_a_practice_request_for_the_midterm_never_shows_the_ai_the_midterm():
+    practice = "1. In Oedipus Rex, what does Teiresias reveal? a) ... 2. What is catharsis? a) ..."
+    ai = LeakyAI(practice)
+    service, thread, course = midterm_chat(ai, CourseSettings(hints_only=False))
+    answer = service.answer(thread, course, PRACTICE_ASK, [])
+    sent = ai.last_request
+    # nothing from the midterm: not searched, not the chat's own assignment, not its summary or topics
+    assert all("Eurystheus" not in s.content and s.level != "assessment" for s in sent.sources)
+    assert {s.content for s in sent.sources} >= {LECTURE_TEXT, HOMEWORK_TEXT}
+    assert sent.assignment_text is None
+    midterm = next(m for m in sent.materials if m.level == "assessment")
+    assert not (midterm.summary or midterm.topics or midterm.opening or midterm.sections)
+    # the request is helped as prep, and the reply goes out as written
+    assert sent.help_level == "learning"
+    assert "make up new practice questions" in build_instructions(sent)
+    assert answer.content == practice and not answer.rewritten
+
+
+def test_teachers_still_see_their_exams():
+    ai = LeakyAI("Question 1 is about Heracles.")
+    service, thread, course = midterm_chat(ai)
+    thread.owner_role = "teacher"
+    service.answer(thread, course, "what is on midterm 2 question 1 about Eurystheus", [])
+    assert ai.last_request.assignment_text == MIDTERM_TEXT
+    assert any(s.level == "assessment" for s in ai.last_request.sources)

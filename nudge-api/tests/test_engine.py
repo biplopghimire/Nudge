@@ -173,9 +173,9 @@ def test_instructions_follow_the_help_level():
     assert "directly and completely" in rules("info")
     assert "Explain clearly" in rules("learning")
     assert "PRACTICE" in rules("practice") and "Never give the final answer" in rules("practice")
-    assert "ASSESSMENT" in rules("assessment") and "extremely strict" in rules("assessment")
+    assert "never see the course's quizzes or exams" in rules("learning")
     teacher = build_instructions(request_for([], asker_role="teacher", help_level="assessment"))
-    assert "ASSESSMENT" not in teacher and "teacher" in teacher
+    assert "never see the course's quizzes" not in teacher and "teacher" in teacher
     restricted = build_instructions(request_for([Source(1, "Key", 1, "x", restricted=True)]))
     assert "never mention that they exist" in restricted
 
@@ -188,7 +188,7 @@ def test_sources_are_numbered_and_tagged():
     ])
     assert "[1] LEARNING MATERIAL, explain freely Lecture 7, page 2\nLIATE" in text
     assert "[2] SOLUTION KEY (private) PS 4 Solutions, page 1" in text
-    assert "[3] QUIZ/EXAM, never help solve Quiz 2" in text
+    assert "[3] QUIZ/EXAM Quiz 2" in text
 
 
 # ---- ingestion ----
