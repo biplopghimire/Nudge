@@ -174,9 +174,18 @@ what they changed.
 - The app needs a connection; nothing is saved for offline use.
 - Reusing a past course works in the backend (`copyFrom` on `POST /teacher/courses`), but the app has no screen for it.
 
+### What's next
+
+- **Agentic help for coding classes:** read a student's GitHub repo, run the tests, confirm what's causing the bug,
+  then guide the student to it.
+- **Ready for a real class:** verified school email at sign-up, a class roster for joining, password reset, usage
+  limits per student and course, and separate production and development backends.
+- **Notifications that are sent,** offline access, and the remaining stretch goals: shorter answers, a data-saving
+  mode, answers in other languages and better scanning.
+
 ## Design and technical decisions
 
-### Design: what user testing changed
+### Design
 
 - **Trust features had to be visible.** In our six user tests, the features that make Nudge safe to rely on (reporting
   a wrong answer, the hints-only switch, the teacher's reports, and the citations themselves) were the slowest or
@@ -187,6 +196,16 @@ what they changed.
   so students can check it against the source.
 - **Keep reported answers.** Retry keeps every version of a reply with a switcher, so an answer a student reported
   doesn't disappear before the teacher sees it.
+- **Students name files loosely.** Feedback showed students asking about "lecture 10" or "yesterday's lecture", and Nudge
+  sometimes said it couldn't see a file or sent them to Canvas. Now each file gets a label, a short summary, its topics and any date
+  printed in it when it's processed, which costs one small extra AI call per file. Nudge matches loose names and dates
+  like "yesterday" against them, and never sends students to Canvas. Teachers can edit what Nudge wrote.
+- **Canvas import that a teacher can trust.** Teachers see what an import would bring in and pick from it, with a
+  preview of each file. Items are tagged by type, solution keys are left out unless picked, only published items come
+  in, and grades never do. Auto sync is a switch, and connecting walks teachers through making a Canvas token with
+  screenshots.
+- **Built for courses with many files.** Materials are sorted into folders by what they are, and files still
+  processing or that failed show above the folders so they aren't hidden.
 - **Teachers and students get different rules.** "Hints only" and the help levels apply to student chats only; a
   teacher asking Nudge gets full answers, and teacher chats are left out of trending topics and dashboard counts.
 
@@ -198,6 +217,16 @@ what they changed.
 - **Answers come only from the course (RAG).** Each question searches the course's own chunks two ways, by meaning
   (pgvector) and by exact words (Postgres full-text search), and merges the results. Keyword search catches exact
   terms like "Problem 3" that a meaning search can miss. Details are in [How it works](#how-it-works).
+- **Supabase Postgres instead of Firebase.** Nudge's data is relational (students in courses, courses with files and
+  chats), and search needs both vectors and full-text search. Firestore has no joins and no full-text search. Google's
+  own Postgres (Cloud SQL) has no free tier, while Supabase is real Postgres with pgvector for free. Moving to Cloud SQL
+  later only means changing `NUDGE_DATABASE_URL`.
+- **Model choice was tested, not guessed.** We ran Gemini 4 Hydrogen, Neon and Carbon against our previous model and
+  3.8 Flash on the same five cases from a real lecture, with Nudge's own prompts and second check. Hydrogen gave
+  noticeably better coaching at about 1.8 times the cost per reply, so it answers questions. Reading files stays on
+  3.5 Flash-Lite: it read the lecture in 2.8 seconds against Hydrogen's 9.8, at about a ninth of the cost, with the
+  same quality. None of the models
+  gave away an answer.
 - **Files are read by Gemini, not plain text extraction.** Slides, scans and handwriting become clean text with math as
   LaTeX. Long PDFs go in 8-page parts, and the app shows progress, the reason if a file fails, and Retry.
 - **A second check on strict replies.** For practice and assessment files, and whenever a solution key was used, code
@@ -207,11 +236,15 @@ what they changed.
   listed for students, never cited, and only searched to check a student's own work when the teacher allows it.
 - **Built to survive an overloaded AI.** Gemini calls time out after 45 seconds and fall back to backup models in
   order. If every model is down, the API returns a "Nudge is busy" error without saving a half-finished chat.
+- **Tests never call Gemini.** The AI is mocked in tests, so they're free and repeatable, and CI requires 90% line
+  coverage on both the app and the API.
 - **Interfaces with mock versions.** The database, AI, file storage and sign-in each sit behind an interface (see
   [Code structure](#code-structure)). The whole backend runs on mocks with no keys, and every API test runs against
   both the in-memory and the Postgres version.
 - **One set of types for app and backend.** [`nudge-api/nudge-types.ts`](nudge-api/nudge-types.ts) defines every
   request and response, so an API change shows up as a type error in the app.
+- **Libraries over hand-rolled UI.** The app builds on HeroUI Native, Gorhom bottom sheets, Skia and Lottie for its
+  components and animations, and TanStack Query for loading and caching data.
 - **Private by default.** Files open through 15-minute signed links, Canvas tokens are stored encrypted, and the login
   token is kept in the phone's secure storage.
 - **Shipping.** CI runs type checking, linting and both test suites on every pull request; every merge to `main`
