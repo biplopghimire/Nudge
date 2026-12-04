@@ -5,7 +5,13 @@ import { Skeleton } from "heroui-native";
 import { View } from "react-native";
 
 import { CanvasProfileCard } from "@/components/course/canvas-profile-card";
-import { ProfileHeader, SignOutRow, StatTiles, SwitchRow } from "@/components/ui/profile";
+import {
+  AppearanceRow,
+  ProfileHeader,
+  SignOutRow,
+  StatTiles,
+  SwitchRow,
+} from "@/components/ui/profile";
 import { Screen, SectionLabel } from "@/components/ui/screen";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -71,6 +77,9 @@ export default function Account() {
           />
         </>
       ) : null}
+
+      <SectionLabel>Appearance</SectionLabel>
+      <AppearanceRow index={4} />
 
       <SectionLabel>Canvas</SectionLabel>
       <CanvasProfileCard
