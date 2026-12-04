@@ -1,29 +1,104 @@
 # Nudge
 
-Nudge is a mobile study assistant that answers students' questions using only their course's own materials. Teachers upload slides, notes, homework and syllabi; students ask questions (or snap a photo of their work) and get replies that cite the exact file and page they came from. Teachers decide how Nudge behaves, for example giving hints only instead of final answers.
+Nudge is a mobile study assistant that answers students' questions using only their course's own materials. Teachers
+upload slides, notes, homework and syllabi, or import them from Canvas. Students ask questions, or snap a photo of their
+work, and get replies that cite the exact file and page they came from. Teachers decide how Nudge helps, for example
+giving hints only instead of final answers, and see what their students are asking about.
 
 Built for 67-443 Mobile App Development, Fall 2026, Carnegie Mellon University.
 
-## How it works
+## Setup
 
-| Piece | Technology | Role |
-|---|---|---|
-| App | React Native (Expo), TypeScript | What students and teachers use. Talks only to our backend. |
-| Backend | Python (FastAPI) on Google Cloud Run | Logins, courses, chats and uploads. Talks to the other services. |
-| File storage | Google Cloud Storage | Original files: PDFs, slides, notes and photos. Private; opened through 15-minute signed URLs. |
-| Database | Postgres + pgvector (Supabase) | Users, courses, chats and settings, plus the text chunks and embeddings the AI searches. |
-| AI | Gemini API | Embeddings, reading photos and page images, and writing Nudge's replies. |
+The app runs in **Expo Go**, so there is no Xcode project to open and **no Team ID or bundle ID to change**. By default
+it talks to our live backend on Google Cloud Run, so you don't need to run a server, database or API key.
 
-### Answering a question (RAG)
+### What you need
 
-1. **On upload**, each page is converted to clean text by Gemini (math as LaTeX), split into chunks (one per slide, problem or section, up to ~400 words), labeled with the file title and heading, embedded with `gemini-embedding-2` (768 dimensions), and saved to the `chunks` table.
-2. **On a question**, the backend embeds the question and runs two searches over the course's unrestricted chunks: by meaning (pgvector cosine distance) and by keyword (Postgres full-text search). The results are merged and the best 6 to 8 chunks are kept.
-3. **Gemini** gets the question, any attachment (photo or PDF), the chunks, the current assignment's text and the course settings, and is told to use only the course material, match its notation, cite file and page, admit when the material doesn't cover something, and give only hints when "hints only" is on. "Hints only" applies to student threads only; a teacher asking Nudge a question gets full answers.
-4. **The app** shows the reply with tappable citations that open the cited file.
+- A Mac with **Xcode** and an iOS simulator (open Xcode once so it finishes installing its components)
+- **Node.js 20 or newer** (`node -v` to check)
 
-Solution keys are stored as restricted chunks. They are only searched when a student sends their own work and the teacher has turned on "Use solution keys", and Gemini uses them to find the mistake without ever showing them.
+### Run the app in the simulator
 
-A chat attachment (a photo or a PDF) is one-off context for that question only. It is passed to Gemini along with the question, but it is not chunked, embedded or added to the course materials.
+```bash
+git clone https://github.com/biplopghimire/Nudge.git
+```
+
+```bash
+cd Nudge/nudge-app
+```
+
+```bash
+npm install
+```
+
+```bash
+npx expo start
+```
+
+When the QR code appears, press **`i`**. Expo opens the iOS simulator, installs Expo Go in it the first time, and loads
+Nudge. The first load takes a minute while the app bundles.
+
+### Try it out
+
+Nudge has two roles, so make one account of each. Data on the live backend is shared by everyone who uses it.
+
+1. **Teacher.** On the welcome screen tap **Create account**, choose **Teacher**, and use any email and password.
+2. **Create a course** from the Courses tab. Nudge shows its 6-letter join code.
+3. **Upload a file.** To get a PDF into the simulator, drag one onto the simulator window and save it to Files. A sample
+   lecture is in the repo at [`nudge-api/samples/lecture-7-integration-by-parts.pdf`](nudge-api/samples/). In the
+   course, add the file. It shows as processing, then ready, usually within a minute.
+4. **Student.** Sign out from the Profile tab, create a second account as a **Student**, and join the course with the
+   code.
+5. **Ask a question** about the file. The reply cites the file and page; tap the citation to open it. Report a reply
+   with the button under it, then sign back in as the teacher to see the report and this week's trending topics.
+
+### If something goes wrong
+
+| Problem | Fix |
+|---|---|
+| The app shows old code or a red error screen after pulling | Stop Expo and run `npx expo start --clear` |
+| The app can't reach Nudge | Check that `nudge-app/.env.local` doesn't exist (it points the app at a local backend). Delete it and restart Expo |
+| Pressing `i` does nothing | Open the Simulator app first (Xcode › Open Developer Tool › Simulator), then press `i` again |
+| Expo asks to update Expo Go in the simulator | Accept; it installs the version this project needs |
+
+### On a phone (optional)
+
+1. Install **Expo Go** from the App Store and put the phone on the same Wi-Fi as your Mac.
+2. Run `npx expo start` in `nudge-app/` and scan the QR code with the Camera app.
+3. If it won't connect (CMU-SECURE and eduroam often block this), run `npx expo start --tunnel` instead.
+
+### Run the tests
+
+App (Jest, 31 test files):
+
+```bash
+cd nudge-app && npm test
+```
+
+Backend (pytest, in-memory, no database or keys needed):
+
+```bash
+cd nudge-api && python3 -m venv .venv && source .venv/bin/activate && pip install -r requirements-dev.txt && pytest
+```
+
+CI runs both on every pull request, along with type checking and linting, and fails if line coverage drops under 90%.
+App coverage counts the files the tests load: mostly `src/lib` and the components. Screens are checked by type checking
+and by hand, not by unit tests.
+
+### Run the backend yourself (optional)
+
+Only needed to change backend code. This runs the API on mock data: in-memory, reset on restart, with canned AI replies
+and the example accounts listed in [`nudge-api/README.md`](nudge-api/README.md#example-accounts) (any password works).
+
+```bash
+cd nudge-api && python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements-dev.txt
+uvicorn app.main:app --reload --host 0.0.0.0
+```
+
+Then create `nudge-app/.env.local` with `EXPO_PUBLIC_API_URL=http://localhost:8000` and restart with
+`npx expo start --clear`. On a phone, use your Mac's Wi-Fi address (`ipconfig getifaddr en0`) instead of `localhost`.
+To run the real engine locally (Postgres, Gemini and real logins), see [`nudge-api/README.md`](nudge-api/README.md).
 
 ## Features
 
@@ -37,252 +112,211 @@ A chat attachment (a photo or a PDF) is one-off context for that question only. 
 - Photos and PDFs in chat (camera, photo library and files)
 - Open cited files
 - Past chats and class switching
-- Report a wrong answer; teachers see flags on Home
+- Report a wrong answer; teachers see reports on Home
 - Student home with an "Up next" card and course list
+- Student profile and stats
 
 ### Version 2 (December 4)
 
-#### What changed and why
+We rebuilt the V2 list from six user tests. Testers confirmed that course-grounded answers are why they'd use Nudge, but
+the features meant to make it trustworthy (reporting an answer, hints only, finding reports, noticing citations) were the
+hardest to find, so V2 made them obvious.
 
-We rebuilt the V2 list from six user tests rather than our original guesses. Testers confirmed that the core loop,
-answers grounded in the course's own files, works and is why every one of them said they would use Nudge. They also
-showed that the features meant to make Nudge trustworthy were hard to find: reporting a wrong answer, the hints-only
-switch, finding reported answers, and even noticing the citation were consistently the slowest or failed tasks. Those
-became must-haves. Canvas sync and the teacher home stayed must-haves because students and the teacher asked for them
-unprompted. Testers also brought up shared phones, data costs and language barriers on their own, so data-saving mode,
-account switching, reusing a past course, other languages and offline mode moved up into the stretch list.
+- **Canvas sync:** import the syllabus, files and deadlines from Canvas, with a preview to pick from and auto sync
+- **Report a wrong answer:** a report button under every reply, next to Retry, with a reason and an optional note
+- **Teacher home:** reported answers, this week's trending topics and the teacher's own chats with Nudge
+- **Hints-only switch, easy to find:** on the course screen and in course setup instead of buried in Options
+- **Reports inbox:** reported answers on the teacher's home, with an unread badge
+- **"View slide" button:** citations are a button with a thumbnail of the cited page
 
-#### Must have
+### Stretch goals we finished
 
-| Feature | What it does | Status |
+- **Solution keys:** Nudge uses them to check a student's work without ever revealing the answer
+- **Course sidebar:** search courses and switch between them, for teachers with many classes
+- **Past chats and search:** chats grouped by Today, This week and Earlier, with search
+- **Upload status:** files Nudge couldn't read are listed with a Retry button, and every file gets a short summary
+  of what Nudge read
+- **Help level per file:** teachers mark each file as info, learning, practice or assessment, which sets how much
+  Nudge gives away
+- **Retry a reply:** ask Nudge again; a reported reply stays visible next to the new one
+- **Trending topic details:** student and question counts, example questions and an AI summary for each topic
+- **Timeouts:** AI calls give up after 45 seconds instead of hanging
+
+### Known limitations
+
+- Notification switches are saved, but no notifications are sent yet.
+- The app needs a connection; nothing is saved for offline use.
+- Reusing a past course works in the backend (`copyFrom` on `POST /teacher/courses`), but the app has no screen for it.
+
+## How it works
+
+| Piece | Technology | Role |
 |---|---|---|
-| Canvas sync | Import the syllabus, files and deadlines from Canvas, with a preview to pick from and auto sync | ✅ Done |
-| Report a wrong answer | Report button under every reply, with a reason and an optional note | ✅ Done |
-| Teacher home | Reported answers, this week's trending topics and the teacher's own chats with Nudge | ✅ Done |
-| Hints-only switch, easy to find | On the course screen and in course setup, not buried in Options | ✅ Done |
-| Reports inbox | Reported answers on the teacher's home, with an unread badge | ✅ Done |
-| "View slide" button | Citations are a button with a thumbnail of the cited page | ✅ Done |
+| App | React Native (Expo), TypeScript | What students and teachers use. Talks only to our backend. |
+| Backend | Python (FastAPI) on Google Cloud Run | Logins, courses, chats and uploads. Talks to the other services. |
+| File storage | Google Cloud Storage | Original files: PDFs, slides, notes and photos. Private; opened through 15-minute signed URLs. |
+| Database | Postgres + pgvector (Supabase) | Users, courses, chats and settings, plus the text chunks and embeddings the AI searches. |
+| AI | Gemini API | Embeddings, reading photos and page images, and writing Nudge's replies. |
 
-#### Stretch
+### Answering a question (RAG)
 
-| Feature | Status |
+1. **On upload**, each page is converted to clean text by Gemini (math as LaTeX), split into chunks (one per slide,
+   problem or section, up to ~400 words), labeled with the file title and heading, embedded with `gemini-embedding-2`
+   (768 dimensions), and saved to the `chunks` table.
+2. **On a question**, the backend embeds the question and runs two searches over the course's unrestricted chunks: by
+   meaning (pgvector cosine distance) and by keyword (Postgres full-text search). The results are merged and the best 6
+   to 8 chunks are kept.
+3. **Gemini** gets the question, any attachment (photo or PDF), the chunks, the current assignment's text and the
+   course settings, and is told to use only the course material, match its notation, cite file and page, admit when
+   the material doesn't cover something, and give only hints when "hints only" is on. "Hints only" applies to student
+   chats only; a teacher asking Nudge a question gets full answers.
+4. **The app** shows the reply with tappable citations that open the cited file.
+
+Solution keys are stored as restricted chunks. They are only searched when a student sends their own work and the
+teacher has turned on "Use solution keys", and Gemini uses them to find the mistake without ever showing them.
+
+A chat attachment (a photo or a PDF) is one-off context for that question only. It is passed to Gemini with the
+question, but it is not chunked, embedded or added to the course materials.
+
+## Code structure
+
+**App** (`nudge-app/src`)
+
+| Folder | What's in it |
 |---|---|
-| Up next card: next assignment on Home with a Start button | ✅ Done |
-| Solution keys: check student work without revealing the answer | ✅ Done |
-| Sidebar: search courses and switch between them | ✅ Done |
-| Past chats grouped by date (Today, This week, Earlier), with search | ✅ Done |
-| Upload status: files Nudge couldn't read are listed with Retry | ✅ Done |
-| Timeouts: AI calls give up after 45 seconds instead of hanging; Cloud Run scales with load | ✅ Done |
-| Notifications | 🟡 Partly: deadline-reminder and study-nudge switches are saved, but no notifications are sent yet |
-| More Nudge options | 🟡 Partly: the deadline-reminders switch is done. We dropped the cite-materials switch, so Nudge always cites its sources |
-| Reuse a past course | 🟡 Partly: the backend copies files, settings and deadlines (`copyFrom` on `POST /teacher/courses`); no screen in the app yet |
-| Easy account switching | 🟡 Partly: Sign out is in Profile; no quick switch between accounts |
-| Practice questions | 🟡 Partly: teachers can mark a file as practice so Nudge only guides; no practice or past-exam questions by chapter |
-| Shorter answers with "show more" and "explain more simply" | ⬜ Not started |
-| Data-saving mode | ⬜ Not started |
-| Memory across chats | ⬜ Not started |
-| Answers in other languages | ⬜ Not started |
-| Offline mode | ⬜ Not started |
-| Better support for coding classes | ⬜ Not started |
-| Better scanning (page detection, auto-crop, compression) | ⬜ Not started |
-| University signup with a verified school email | ⬜ Not started |
+| `app/` | Screens, one file per route (Expo Router): `(auth)`, `(student)`, `(teacher)`, `chat/` |
+| `components/` | Reusable views, grouped by area: `chat`, `course`, `teacher`, `home`, `ui`, `brand` |
+| `lib/` | Logic with no UI: the API client (`api.ts`), TanStack Query hooks (`queries.ts`), sign-in state (`auth.tsx`), formatting and validation |
 
-#### Also built
+The app and backend share one set of request and response types, [`nudge-api/nudge-types.ts`](nudge-api/nudge-types.ts),
+so a change to the API shows up as a type error in the app.
 
-- Teacher insights: question counts, active students and an AI summary for each trending topic
-- Fix a reported answer, with an office-hours option for the student
-- Student stats in Profile
+**Backend** (`nudge-api/app`)
 
-## Running Nudge
+| Folder | What's in it |
+|---|---|
+| `routers/` | HTTP endpoints, kept thin: they check input and call a service |
+| `services/` | The logic: chat, ingestion, Canvas, trending topics, teacher and student views |
+| `repositories/` | Data access behind one interface (`Repository` in `base.py`) with an in-memory and a Postgres version |
+| `integrations/` | Outside services behind interfaces: `AIClient` (Gemini or a mock), `StorageClient` (Cloud Storage, local disk or a mock), `AuthProvider` (JWT or mock) |
 
-You need what Lab 0 set up (Node, Watchman, Xcode with an iOS simulator) and the **Expo Go** app on your phone.
-Then pick the backend the app talks to:
+Each interface is an abstract base class, the Python equivalent of a Swift protocol. Services depend only on the
+interfaces, so tests and local development swap in the mocks without touching the services.
 
-| | Live backend | Local backend |
-|---|---|---|
-| API | Cloud Run (`https://nudge-api-214919077406.us-east1.run.app`) | `uvicorn` on your laptop |
-| Database | Supabase (shared by everyone) | Postgres.app on your laptop, or in-memory mocks |
-| Files | Cloud Storage bucket `nudge-course-files` | `nudge-api/.storage`, or mocks |
-| Setup | None, just run the app | Python, and optionally Postgres and a Gemini key |
-| Use it for | Trying the app, demos, testing on phones | Changing backend code |
+**On the phone**
 
-Data on the live backend is real and shared: accounts, courses and uploads made there stay there for everyone.
+- **TanStack Query** caches backend responses while the app is open, so going back to a screen is instant.
+- **expo-secure-store** stores the login token.
+- **expo-camera**, **expo-image-picker** and **expo-document-picker** attach photos and PDFs to a question.
+- **expo-file-system** reads photos and PDFs before they are uploaded.
 
-### Option A: the app with the live backend (Cloud Run + Supabase)
+## Secrets
 
-```bash
-git clone https://github.com/biplopghimire/Nudge.git
-cd Nudge/nudge-app
-npm install
-npx expo start
-```
+API keys, Canvas tokens and service-account keys are never committed. Keep them in a local `.env` file (ignored by
+git). Canvas tokens are stored encrypted.
 
-Press `i` for the iOS simulator, or scan the QR code with your phone (see [On your phone](#on-your-phone)). With no
-`nudge-app/.env.local` the app uses the live backend. If you have one from Option B, delete it or set it to
-`EXPO_PUBLIC_API_URL=https://nudge-api-214919077406.us-east1.run.app`, then restart `npx expo start`.
+## Team
 
-Sign up in the app with **Create account**. To try both roles, sign up a teacher, create a course, and join it from a
-student account with the 6-letter code.
-
-### Option B: everything on your laptop
-
-**1. Start the backend** (in one terminal):
-
-```bash
-cd nudge-api
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements-dev.txt
-uvicorn app.main:app --reload --host 0.0.0.0
-```
-
-This runs on mocks: in-memory data that resets on restart, canned AI replies, and the example accounts in
-[`nudge-api/README.md`](nudge-api/README.md#example-accounts) (any password works). For the real engine (local
-Postgres, Gemini and real logins), follow "To run the real engine locally" in that README.
-`--host 0.0.0.0` lets phones on your Wi-Fi reach it.
-
-**2. Point the app at it** with `nudge-app/.env.local` (git ignores it):
-
-```
-EXPO_PUBLIC_API_URL=http://localhost:8000
-```
-
-On a phone, `localhost` is the phone itself, so use your Mac's Wi-Fi address instead. Find it with
-`ipconfig getifaddr en0`, for example `EXPO_PUBLIC_API_URL=http://192.168.1.152:8000`. That address works in the
-simulator too.
-
-**3. Start the app** (in a second terminal):
-
-```bash
-cd nudge-app
-npm install
-npx expo start --clear
-```
-
-Restart `npx expo start` whenever you change `.env.local`. The app only reads it at start.
-
-### On your phone
-
-1. Install **Expo Go** from the App Store (or Google Play).
-2. Put your phone on the **same Wi-Fi** as your laptop.
-3. Run `npx expo start` in `nudge-app/` and scan the QR code: with the Camera app on iPhone, or from inside Expo Go on
-   Android.
-4. The first time, allow Expo Go to find devices on your local network when iOS asks. If you tapped "Don't Allow",
-   turn it back on in Settings › Expo Go › Local Network.
-
-If the QR code won't connect, the Wi-Fi is probably blocking device-to-device traffic (CMU-SECURE and eduroam often
-do). Use a tunnel instead:
-
-```bash
-npx expo start --tunnel
-```
-
-A tunnel only fixes loading the app. A phone can't reach a laptop backend (Option B) on those networks, so use the
-live backend (Option A) there, or a phone hotspot.
-
-Shake the phone (or press `Cmd+D` in the simulator) for the developer menu, where you can reload the app.
+67-443 Mobile App Development, Fall 2026.
 
 ## API overview
 
-The backend is a FastAPI app in [`nudge-api/`](nudge-api/), live at **https://nudge-api-214919077406.us-east1.run.app** ([docs](https://nudge-api-214919077406.us-east1.run.app/docs)). To run it locally on mock data (no database or API keys needed):
+The backend is a FastAPI app in [`nudge-api/`](nudge-api/), live at
+**https://nudge-api-214919077406.us-east1.run.app** with interactive docs at
+[`/docs`](https://nudge-api-214919077406.us-east1.run.app/docs).
 
-```bash
-cd nudge-api && python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements-dev.txt
-uvicorn app.main:app --reload   # docs at http://localhost:8000/docs
-```
+Every request except sign in and sign up sends `Authorization: Bearer {token}`. Students use `/student/...` and
+teachers use `/teacher/...`; each rejects the other role's token. The chat endpoints under `/threads` accept either role
+and check access inside: students can open chats in courses they're enrolled in, teachers in courses they teach.
 
-See [`nudge-api/README.md`](nudge-api/README.md) for mock accounts, how the code is organized and how to swap in Postgres, Gemini and Cloud Storage.
-
-Full details for each endpoint, including the screens that use it and an example request and response, are in [`nudge-api/`](nudge-api/). The TypeScript types the app fills from these responses are in [`nudge-api/nudge-types.ts`](nudge-api/nudge-types.ts).
-
-Every request except login sends `Authorization: Bearer {token}`. After login, students use `/student/...` and teachers use `/teacher/...`. These role-specific endpoints reject the other role's token. The chat endpoints under `/threads` accept either role and check the role inside: students can open threads in courses they are enrolled in, teachers in courses they teach.
-
-**Shared**
+**Sign in**
 
 | Method | Path | Description |
 |---|---|---|
 | POST | `/auth/login` | Sign in as a student or teacher |
 | POST | `/auth/signup` | Create a student or teacher account and sign in |
-| GET | `/threads` | Your past chats, newest first (`?q=` to search by title) |
+
+**Chats** (both roles)
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/threads` | Your past chats, newest first (`?q=` searches titles) |
 | POST | `/threads` | Start a chat in a course, optionally tied to an assignment |
 | GET | `/threads/{threadId}` | One chat and all its messages, with citations |
-| POST | `/threads/{threadId}/messages` | Ask a question with an optional `attachment` (multipart; an image or a PDF) and get Nudge's reply |
+| POST | `/threads/{threadId}/messages` | Ask a question with an optional image or PDF (multipart) and get Nudge's reply |
+| POST | `/threads/{threadId}/messages/{messageId}/retry` | Ask again for the chat's latest reply; a reported reply stays |
 
 **Student**
 
 | Method | Path | Description |
 |---|---|---|
-| GET | `/student/me` | Signed-in student, their stats and notification switches |
-| PATCH | `/student/me` | Turn notification switches on or off (`deadlineReminders` mutes reminders for this student) |
-| GET | `/student/courses` | "Up next" assignment and the student's courses with due badges |
+| GET | `/student/me` | The signed-in student, their stats and notification switches |
+| PATCH | `/student/me` | Turn notification switches on or off |
+| GET | `/student/courses` | The "Up next" assignment and the student's courses with due badges |
 | POST | `/student/courses/join` | Join a course with a 6-character code |
 | GET | `/student/courses/{courseId}` | One course and its materials (never restricted files) |
-| GET | `/student/materials/{materialId}/link` | Temporary 15-minute link to open a file |
+| GET | `/student/materials/{materialId}/link` | A 15-minute link to open a file |
 | POST | `/student/messages/{messageId}/flag` | Report a Nudge reply |
 
 **Teacher**
 
 | Method | Path | Description |
 |---|---|---|
-| GET | `/teacher/me` | Signed-in teacher, profile counts and notification switches |
-| PATCH | `/teacher/me` | Turn notification switches on or off (teachers don't get deadline reminders) |
-| GET | `/teacher/courses` | Courses grouped by semester, with material and student counts |
-| POST | `/teacher/courses` | Create a course and get its join code (send `copyFrom` to reuse a past course) |
-| GET | `/teacher/courses/{courseId}` | One course with its join code, Nudge settings and all materials |
-| PATCH | `/teacher/courses/{courseId}/settings` | Change how Nudge helps in the course, and turn deadline reminders on for every student |
+| GET | `/teacher/me` | The signed-in teacher, profile counts and notification switches |
+| PATCH | `/teacher/me` | Turn notification switches on or off |
+| GET | `/teacher/courses` | Courses grouped by semester, newest first |
+| POST | `/teacher/courses` | Create a course and get its join code (`copyFrom` reuses a past course) |
+| GET | `/teacher/courses/{courseId}` | One course with its join code, settings and all materials |
+| PATCH | `/teacher/courses/{courseId}/settings` | Change hints only, solution keys, citations and deadline reminders |
 | POST | `/teacher/courses/{courseId}/materials` | Upload a PDF or photo (multipart); starts as `processing`, then `ready` |
-| GET | `/teacher/courses/{courseId}/dashboard` | Question count, active students, flagged count, trending topics and flagged answers to review |
-| GET / PUT / DELETE | `/teacher/canvas` | The teacher's Canvas connection (connect with an access token) |
-| GET | `/teacher/canvas/courses` | The teacher's Canvas courses |
-| GET | `/teacher/canvas/courses/{canvasCourseId}/preview` | What an import would bring in, to pick from |
-| POST | `/teacher/courses/{courseId}/canvas/import` | Import the picked syllabus, files and deadlines, and link the course |
-| GET / PATCH / DELETE | `/teacher/courses/{courseId}/canvas` | The course's Canvas link and auto sync switch |
-| POST | `/teacher/courses/{courseId}/canvas/sync` | Sync with Canvas now (new files and deadlines, changed due dates) |
-| GET | `/teacher/reports` | Replies students reported, across your courses, with the unread count |
+| PATCH | `/teacher/materials/{materialId}` | Change a file's help level, or mark it as a solution key |
+| POST | `/teacher/materials/{materialId}/summarize` | Have Nudge reread a file and rewrite its label, summary, topics and date |
+| POST | `/teacher/materials/{materialId}/retry` | Process a file that failed again, without uploading it again |
+| GET | `/teacher/materials/{materialId}/link` | A 15-minute link to open a course file |
+| GET | `/teacher/courses/{courseId}/dashboard` | Question count, active students, report count, trending topics and answers to review |
+| GET | `/teacher/trending` | This week's trending topics across current-semester courses (student chats only) |
+| GET | `/teacher/courses/{courseId}/trending/{topicId}` | One topic: counts, anonymous example questions, cited files and an AI summary |
+| GET | `/teacher/reports` | Reported replies across your courses, newest first, with the unread count |
 | POST | `/teacher/reports/{messageId}/read` | Mark a reported reply as read |
-| GET | `/teacher/trending` | This week's trending topics across your current-semester courses |
-| GET | `/teacher/courses/{courseId}/trending/{topicId}` | One trending topic: counts, example questions, cited files and an AI summary |
 
-A deadline reminder is sent only when both switches are on: the course's `deadlineReminders` setting (set by the teacher) and the student's own `deadlineReminders` switch on `/student/me`.
+**Canvas** (teacher)
+
+| Method | Path | Description |
+|---|---|---|
+| GET / PUT / DELETE | `/teacher/canvas` | The teacher's Canvas connection (connect with an access token) |
+| GET | `/teacher/canvas/courses` | The teacher's Canvas courses, newest first |
+| GET | `/teacher/canvas/courses/{canvasCourseId}/preview` | Everything an import would bring in, to pick from |
+| POST | `/teacher/courses/{courseId}/canvas/import` | Import the picked syllabus, files and deadlines, and link the course |
+| GET / PATCH / DELETE | `/teacher/courses/{courseId}/canvas` | The course's Canvas link and its auto sync switch |
+| POST | `/teacher/courses/{courseId}/canvas/sync` | Sync now: new files and deadlines, changed due dates, a changed syllabus |
+
+A few more endpoints aren't called by the app directly and are hidden from the docs: signed links for file and
+thumbnail downloads (`/materials/files/...`, `/materials/thumbnails/...`, `/canvas/previews/...`,
+`/canvas/thumbnails/...`) and `POST /canvas/sync-due`, which Cloud Scheduler calls to run auto sync.
 
 ## Data model
 
-Postgres tables: `users`, `courses`, `enrollments`, `materials`, `assignments`, `chunks`, `threads`, `messages`, `flags`. The `chunks` table holds both a `vector(768)` embedding (HNSW index) for meaning search and a generated `tsvector` (GIN index) for exact-word search.
+Postgres with pgvector; the full schema is [`nudge-api/db/schema.sql`](nudge-api/db/schema.sql).
 
-Notable columns:
+| Table | What it holds |
+|---|---|
+| `users` | Students and teachers: name, email, role, password hash, notification switches |
+| `courses` | Course code, section, semester, teacher, join code, office hours and the course settings (`hints_only`, `use_solution_keys`, `cite_materials`, `deadline_reminders`) |
+| `enrollments` | Which students are in which courses |
+| `materials` | Uploaded files: title, kind, size, storage path, `restricted` (solution keys), processing status and progress, help level, and the AI's summary, topics, label and date |
+| `assignments` | Deadlines: title, short title for badges, due date, and the assignment's file if uploaded |
+| `chunks` | Searchable pieces of each file: page, heading, text, a `vector(768)` embedding (HNSW index) and a generated `tsvector` for keyword search (GIN index) |
+| `threads` | Chats: owner, course, optional assignment, title, and `owner_role` (teacher chats are left out of trending topics and dashboard counts) |
+| `messages` | Questions and replies: role, text, attachment (`image` or `pdf`, from `camera`, `library` or `files`), citations, and `retry_of` for retried replies |
+| `flags` | Reported replies: reason (`wrong answer`, `gave away answer` or `other`), note, status, and whether the teacher has seen it |
+| `trending_topics` | Topics students asked about most this week, per course |
+| `canvas_connections` | Each teacher's Canvas address and encrypted access token |
+| `canvas_links` | Which Canvas course a Nudge course syncs with, auto sync, last sync, and which Canvas items were imported |
 
-| Table | Column | Notes |
-|---|---|---|
-| `courses` | `section` | Section label shown with the course, e.g. `"Sec 1"` |
-| `courses` | `hints_only`, `use_solution_keys`, `cite_materials`, `deadline_reminders` | Course settings, changed with `PATCH /teacher/courses/{courseId}/settings` |
-| `assignments` | `short_title` | Short label for badges and cards, e.g. `"PS 4"` |
-| `materials` | `kind` | `slides` \| `notes` \| `homework` \| `syllabus` \| `photo` \| `other` |
-| `materials` | `size_bytes` | File size shown in the materials list |
-| `threads` | `owner_role` | `student` \| `teacher`. Teacher threads are left out of dashboard counts and trending topics, and "hints only" applies to student threads only |
-| `messages` | `attachment_type` | `image` \| `pdf` (null when there is no attachment) |
-| `messages` | `attachment_source` | `camera` \| `library` \| `files` |
-
-Course files live in the `nudge-course-files` bucket:
+Course files live in the `nudge-course-files` Cloud Storage bucket:
 
 ```
 courses/{courseId}/materials/{materialId}/{fileName}    teacher materials
-courses/{courseId}/restricted/{materialId}/{fileName}   solution keys and rubrics
+courses/{courseId}/restricted/{materialId}/{fileName}   solution keys
 uploads/{userId}/{attachmentId}.{ext}                   photos and PDFs sent in chat
 ```
-
-## On the phone
-
-- **TanStack Query** caches backend responses while the app is open, so going back to a screen is instant.
-- **expo-file-system** reads photos and PDFs before they are uploaded.
-- **expo-secure-store** stores the login token.
-
-The app needs a connection: nothing is saved for offline use yet (see the stretch list above).
-
-## Secrets
-
-API keys, Canvas tokens and service-account keys are never committed. Keep them in a local `.env` file (ignored by git).
-
-## Team
-
-67-443 Mobile App Development, Fall 2026.
