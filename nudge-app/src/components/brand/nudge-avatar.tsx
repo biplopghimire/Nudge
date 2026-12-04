@@ -8,6 +8,7 @@
  * - alert: eyes wide, and a bead of sweat (with `effects`)
  * - sleepy: eyes shut, slow breaths, head nodding; with `effects`, z's drift up
  * - reading: reading glasses on, eyes running along a line
+ * - shy: eyes shut tight, still breathing; for when someone types a password
  *
  * An `accessory` dresses it for the time of day or season, and `look` turns its eyes
  * (-1 … 1 on each axis). Under Reduce Motion it holds the state's face and stays still.
@@ -32,7 +33,8 @@ import Svg, { Circle, Ellipse, G, Path, Text as SvgText } from "react-native-svg
 
 import { springs } from "@/lib/motion";
 
-export type AvatarState = "idle" | "thinking" | "happy" | "still" | "alert" | "sleepy" | "reading";
+export type AvatarState =
+  "idle" | "thinking" | "happy" | "still" | "alert" | "sleepy" | "reading" | "shy";
 export type AvatarAccessory = "coffee" | "nightcap" | "scarf" | "shades";
 /** Where the eyes look: -1 … 1 across and down. */
 export type AvatarLook = { x: SharedValue<number>; y: SharedValue<number> };
@@ -126,7 +128,8 @@ export function NudgeAvatar({
     bounce.value = 0;
     cycle.value = 0;
     sparkle.value = 0;
-    blink.value = state === "sleepy" ? 0.1 : 1;
+    const shut = state === "sleepy" || state === "shy";
+    blink.value = shut ? 0.1 : 1;
     widen.value = state === "alert" ? 1.16 : 1;
     if (reduceMotion) return;
     const pace = PACE[state] ?? CALM;
@@ -140,7 +143,7 @@ export function NudgeAvatar({
       sway.value = withRepeat(withTiming(1, { duration: pace.sway, easing: ease }), -1, true);
       breathe.value = withRepeat(withTiming(1, { duration: pace.breathe, easing: ease }), -1, true);
     }
-    if (state !== "sleepy") {
+    if (!shut) {
       blink.value = withRepeat(
         withSequence(
           withDelay(pace.blink, withTiming(0.1, { duration: 90 })),

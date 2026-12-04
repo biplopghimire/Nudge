@@ -55,6 +55,9 @@ export function useAxolotlLook(enabled = true) {
   const centre = useRef<{ x: number; y: number } | null>(null);
   // A finger on the hero itself is followed, not glanced at.
   const following = useRef(false);
+  // While a screen holds the gaze (`hold`), touches elsewhere don't pull it away.
+  const held = useRef(false);
+  const glanceTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   useAnimatedReaction(
     () => sensor.sensor.value,
@@ -75,9 +78,8 @@ export function useAxolotlLook(enabled = true) {
   // Glance wherever the teacher touches, then look back ahead.
   useEffect(() => {
     if (!enabled) return;
-    let timer: ReturnType<typeof setTimeout> | undefined;
     const stop = onAnyPress((pageX, pageY) => {
-      if (following.current) return;
+      if (following.current || held.current) return;
       anchor.current?.measureInWindow(
         (left: number, top: number, width: number, height: number) => {
           const dx = pageX - (left + width / 2);
@@ -87,8 +89,8 @@ export function useAxolotlLook(enabled = true) {
           touching.set(true);
           x.set(withSpring(dx / length, springs.snappy));
           y.set(withSpring(dy / length, springs.snappy));
-          clearTimeout(timer);
-          timer = setTimeout(() => {
+          clearTimeout(glanceTimer.current);
+          glanceTimer.current = setTimeout(() => {
             touching.set(false);
             x.set(withSpring(0, springs.smooth));
             y.set(withSpring(0, springs.smooth));
@@ -98,7 +100,7 @@ export function useAxolotlLook(enabled = true) {
     });
     return () => {
       stop();
-      clearTimeout(timer);
+      clearTimeout(glanceTimer.current);
     };
   }, [enabled, touching, x, y]);
 
@@ -140,7 +142,23 @@ export function useAxolotlLook(enabled = true) {
     },
   };
 
-  return { look: { x, y } satisfies AvatarLook, handlers, anchor };
+  /** Look at a point (-1 … 1 on each axis) until `release`, whatever else happens. */
+  const hold = (lookX: number, lookY: number) => {
+    held.current = true;
+    clearTimeout(glanceTimer.current);
+    touching.set(true);
+    x.set(withSpring(lookX, springs.snappy));
+    y.set(withSpring(lookY, springs.snappy));
+  };
+  const release = () => {
+    if (!held.current) return;
+    held.current = false;
+    touching.set(false);
+    x.set(withSpring(0, springs.smooth));
+    y.set(withSpring(0, springs.smooth));
+  };
+
+  return { look: { x, y } satisfies AvatarLook, handlers, anchor, hold, release };
 }
 
 export function PetAxolotl({

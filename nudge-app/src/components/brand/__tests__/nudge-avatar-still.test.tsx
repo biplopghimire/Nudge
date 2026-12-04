@@ -64,6 +64,11 @@ describe("NudgeAvatar", () => {
     expect(mockWithRepeat).toHaveBeenCalledTimes(2);
   });
 
+  it("keeps its eyes shut when shy, so it can't see a password", async () => {
+    await render(<NudgeAvatar state="shy" />);
+    expect(mockWithRepeat).toHaveBeenCalledTimes(2);
+  });
+
   it("holds still when alert: wide eyes, no shiver", async () => {
     await render(<NudgeAvatar state="alert" />);
     // Sway, breathing and blink only.
