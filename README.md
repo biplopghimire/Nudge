@@ -49,30 +49,37 @@ faster.
 
 ### Try it out
 
-Nudge has two roles. Sign in with these demo accounts, or tap **Create account** on the welcome screen to make your
-own. Data on the live backend is shared by everyone who uses it.
+Nudge has two roles: teacher and student. Data on the live backend is shared by everyone who uses it.
 
 | Role | Email | Password |
 |---|---|---|
 | Teacher | `demoteacher@gmail.com` | `password` |
 | Student | `demostudent@gmail.com` | `password` |
 
-1. **Sign in as the teacher.**
-2. **Create a course** from the Courses tab. We recommend **Import from Canvas** on the new-course screen: it brings in
+**Start with the demo accounts.** They come ready to use: the demo teacher has a course already set up with its
+materials, and the demo student has already joined it.
+
+1. **Sign in as the student** and open the course.
+2. **Ask a question** about the course material, or attach a photo of some work taken with the camera. The reply cites
+   the file and page; tap the citation to open it.
+3. **Report a reply** with the button under it, and try Retry, past chats and search.
+4. **Sign out** from the Profile tab and **sign in as the teacher.** See the report in the reports inbox on the Courses tab, this week's
+   trending topics, and the hints-only switch on the course screen.
+
+**Then create a course and import from Canvas.** Either add a new course to the demo teacher, or tap
+**Create account** on the welcome screen to make a new teacher and a new student, which also tests signing up.
+
+1. **Create a course** from the Courses tab. We recommend **Import from Canvas** on the new-course screen: it brings in
    a Canvas course's syllabus, files and deadlines in one step, so Nudge has real material to answer from.
    - The first time, Nudge walks you through making a Canvas access token (Canvas › Account › Settings › New Access
      Token) and connecting it. It uses canvas.cmu.edu, and any course you're in works, as a student or a TA.
    - Pick a course, choose what to bring in on the preview, and create the course. Imported files are processed in
      the background.
-3. **Or upload a file yourself:** any PDF from the Files app, or a photo of notes. A sample lecture is in the repo at
+2. **Or upload a file yourself:** any PDF from the Files app, or a photo of notes. A sample lecture is in the repo at
    [`nudge-api/samples/lecture-7-integration-by-parts.pdf`](nudge-api/samples/); AirDrop it to the phone to use it.
    It shows as processing, then ready, usually within a minute.
-4. **Note the 6-letter join code** on the course screen, then sign out from the Profile tab.
-5. **Sign in as the student** and join the course with the code.
-6. **Ask a question** about the course material, or attach a photo of some work taken with the camera. The reply cites
-   the file and page; tap the citation to open it.
-   Report a reply with the button under it, then sign back in as the teacher to see the report and this week's
-   trending topics.
+3. **Note the 6-letter join code** on the course screen, then sign out.
+4. **Sign in as a student** (the demo student or your new one), join with the code, and ask about the new material.
 
 ### If something goes wrong
 
