@@ -42,16 +42,56 @@ A chat attachment (a photo or a PDF) is one-off context for that question only. 
 
 ### Version 2 (December 4)
 
-- Canvas import (syllabus, files and deadlines), with a preview to pick from and auto sync
-- Teacher insights: question counts and trending topics
-- Fix flagged answers, with an office-hours option for students
-- Solution keys for checking student work
-- Reuse a past course (files, settings, deadlines)
-- Notifications: deadline reminders, study nudges, weekly digest
-- Search chats
-- Student stats
-- "View as student" test mode for teachers
-- Offline access to saved files and chats
+#### What changed and why
+
+We rebuilt the V2 list from six user tests rather than our original guesses. Testers confirmed that the core loop,
+answers grounded in the course's own files, works and is why every one of them said they would use Nudge. They also
+showed that the features meant to make Nudge trustworthy were hard to find: reporting a wrong answer, the hints-only
+switch, finding reported answers, and even noticing the citation were consistently the slowest or failed tasks. Those
+became must-haves. Canvas sync and the teacher home stayed must-haves because students and the teacher asked for them
+unprompted. Testers also brought up shared phones, data costs and language barriers on their own, so data-saving mode,
+account switching, reusing a past course, other languages and offline mode moved up into the stretch list.
+
+#### Must have
+
+| Feature | What it does | Status |
+|---|---|---|
+| Canvas sync | Import the syllabus, files and deadlines from Canvas, with a preview to pick from and auto sync | ✅ Done |
+| Report a wrong answer | Report button under every reply, with a reason and an optional note | ✅ Done |
+| Teacher home | Reported answers, this week's trending topics and the teacher's own chats with Nudge | ✅ Done |
+| Hints-only switch, easy to find | On the course screen and in course setup, not buried in Options | ✅ Done |
+| Reports inbox | Reported answers on the teacher's home, with an unread badge | ✅ Done |
+| "View slide" button | Citations are a button with a thumbnail of the cited page | ✅ Done |
+
+#### Stretch
+
+| Feature | Status |
+|---|---|
+| Up next card: next assignment on Home with a Start button | ✅ Done |
+| Solution keys: check student work without revealing the answer | ✅ Done |
+| Sidebar: search courses and switch between them | ✅ Done |
+| Past chats grouped by date (Today, This week, Earlier), with search | ✅ Done |
+| Upload status: files Nudge couldn't read are listed with Retry | ✅ Done |
+| Timeouts: AI calls give up after 45 seconds instead of hanging; Cloud Run scales with load | ✅ Done |
+| Notifications | 🟡 Partly: deadline-reminder and study-nudge switches are saved, but no notifications are sent yet |
+| More Nudge options | 🟡 Partly: the deadline-reminders switch is done. We dropped the cite-materials switch, so Nudge always cites its sources |
+| Reuse a past course | 🟡 Partly: the backend copies files, settings and deadlines (`copyFrom` on `POST /teacher/courses`); no screen in the app yet |
+| Easy account switching | 🟡 Partly: Sign out is in Profile; no quick switch between accounts |
+| Practice questions | 🟡 Partly: teachers can mark a file as practice so Nudge only guides; no practice or past-exam questions by chapter |
+| Shorter answers with "show more" and "explain more simply" | ⬜ Not started |
+| Data-saving mode | ⬜ Not started |
+| Memory across chats | ⬜ Not started |
+| Answers in other languages | ⬜ Not started |
+| Offline mode | ⬜ Not started |
+| Better support for coding classes | ⬜ Not started |
+| Better scanning (page detection, auto-crop, compression) | ⬜ Not started |
+| University signup with a verified school email | ⬜ Not started |
+
+#### Also built
+
+- Teacher insights: question counts, active students and an AI summary for each trending topic
+- Fix a reported answer, with an office-hours option for the student
+- Student stats in Profile
 
 ## Running Nudge
 
@@ -233,10 +273,11 @@ uploads/{userId}/{attachmentId}.{ext}                   photos and PDFs sent in 
 
 ## On the phone
 
-- **TanStack Query** caches backend responses so screens load instantly.
-- **expo-sqlite** keeps courses, chats and messages available offline.
-- **expo-file-system** saves opened PDFs.
+- **TanStack Query** caches backend responses while the app is open, so going back to a screen is instant.
+- **expo-file-system** reads photos and PDFs before they are uploaded.
 - **expo-secure-store** stores the login token.
+
+The app needs a connection: nothing is saved for offline use yet (see the stretch list above).
 
 ## Secrets
 
