@@ -2,9 +2,20 @@ import type { Message, Role } from "@api";
 import * as Clipboard from "expo-clipboard";
 import { Image } from "expo-image";
 import { Spinner, useToast } from "heroui-native";
-import { useEffect, useState } from "react";
-import { Text, View } from "react-native";
-import Animated, { FadeIn, FadeInUp } from "react-native-reanimated";
+import { type ComponentRef, useEffect, useRef, useState } from "react";
+import { Pressable, type PressableProps, Text, View } from "react-native";
+import Animated, {
+  Easing,
+  FadeIn,
+  FadeInUp,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withRepeat,
+  withSequence,
+  withSpring,
+  withTiming,
+} from "react-native-reanimated";
 
 import { NudgeAvatar } from "@/components/brand/nudge-avatar";
 import { Icon } from "@/components/ui/icon";
@@ -12,14 +23,60 @@ import { Tappable } from "@/components/ui/tappable";
 import { haptics } from "@/lib/haptics";
 import { spring, springs } from "@/lib/motion";
 
+import { useChatLook } from "./chat-course";
 import { ReplyText } from "./reply-text";
 import { Sources } from "./sources";
 import { Thinking } from "./thinking";
 
-const SOURCE_LABEL = { camera: "Photo · sent from camera", library: "Photo · from your library", files: "File" };
+const SOURCE_LABEL = {
+  camera: "Photo · sent from camera",
+  library: "Photo · from your library",
+  files: "File",
+};
+const PHOTO = { width: 176, height: 220 };
+/** How long the axolotl celebrates a thank-you. */
+const CHEER_MS = 2200;
+/** The column the avatar sits in, so replies line up whichever avatar they have. */
+const AVATAR_SLOT = 34;
+
+/** Where a long-pressed message is on screen, for the menu to open beside it. */
+export type Anchor = { x: number; y: number; width: number; height: number };
+type OnMenu = (anchor: Anchor) => void;
+
+/** Something you can long-press for its menu; it says where it is, so the menu opens beside it. */
+function LongPressable({ onMenu, ...rest }: PressableProps & { onMenu?: OnMenu }) {
+  const ref = useRef<ComponentRef<typeof View>>(null);
+  return (
+    <Pressable
+      {...rest}
+      ref={ref}
+      delayLongPress={320}
+      onLongPress={
+        onMenu
+          ? () => {
+              haptics.press();
+              ref.current?.measureInWindow((x, y, width, height) =>
+                onMenu({ x, y, width, height })
+              );
+            }
+          : undefined
+      }
+    />
+  );
+}
 
 /** A question from the student (or teacher), with its photo or PDF. */
-export function SentMessage({ message, localUri, pending }: { message: Message; localUri?: string; pending?: boolean }) {
+export function SentMessage({
+  message,
+  localUri,
+  pending,
+  onMenu,
+}: {
+  message: Message;
+  localUri?: string;
+  pending?: boolean;
+  onMenu?: OnMenu;
+}) {
   const attachment = message.attachment;
   const imageUri = localUri ?? (attachment?.type === "image" ? attachment.url : undefined);
 
@@ -35,19 +92,18 @@ export function SentMessage({ message, localUri, pending }: { message: Message; 
             <Text className="text-[15px] font-medium text-foreground">PDF attached</Text>
           </View>
         ) : (
-          <View className="overflow-hidden rounded-[22px] border border-border" style={{ borderCurve: "continuous" }}>
+          <View
+            className="overflow-hidden rounded-[22px] border border-border"
+            style={{ borderCurve: "continuous" }}
+          >
             <Image
               source={{ uri: imageUri }}
-              style={{ width: 176, height: 220, opacity: pending ? 0.6 : 1 }}
+              style={PHOTO}
               contentFit="cover"
               transition={250}
               accessibilityLabel="Photo of your work"
             />
-            {pending ? (
-              <View className="absolute inset-0 items-center justify-center">
-                <Spinner color="white" />
-              </View>
-            ) : null}
+            {pending ? <PhotoScan /> : null}
           </View>
         )
       ) : null}
@@ -55,11 +111,117 @@ export function SentMessage({ message, localUri, pending }: { message: Message; 
         <Text className="px-1 text-[12px] text-muted">{SOURCE_LABEL[attachment.source]}</Text>
       ) : null}
       {message.content ? (
-        <View className="max-w-[82%] rounded-[20px] bg-bubble px-4 py-2.5" style={{ borderCurve: "continuous", opacity: pending ? 0.75 : 1 }}>
-          <Text className="text-[16px] leading-[22px] text-bubble-foreground">{message.content}</Text>
-        </View>
+        <LongPressable
+          onMenu={onMenu}
+          className="max-w-[82%] rounded-[20px] bg-bubble px-4 py-2.5"
+          style={{ borderCurve: "continuous", opacity: pending ? 0.75 : 1 }}
+        >
+          <Text className="text-[16px] leading-[22px] text-bubble-foreground">
+            {message.content}
+          </Text>
+        </LongPressable>
       ) : null}
     </Animated.View>
+  );
+}
+
+/**
+ * While Nudge reads a photo, a line in the course's colour sweeps down it, trailing a soft band,
+ * like a scanner.
+ */
+function PhotoScan() {
+  const { palette } = useChatLook();
+  const reduceMotion = useReducedMotion();
+  const sweep = useSharedValue(0);
+  useEffect(() => {
+    if (reduceMotion) return;
+    sweep.set(
+      withRepeat(withTiming(1, { duration: 1500, easing: Easing.inOut(Easing.quad) }), -1, true)
+    );
+  }, [reduceMotion, sweep]);
+  const line = useAnimatedStyle(() => ({
+    transform: [{ translateY: sweep.value * (PHOTO.height - 40) }],
+  }));
+  return (
+    <View
+      pointerEvents="none"
+      className="absolute inset-0"
+      style={{ backgroundColor: "rgba(0,0,0,0.12)" }}
+    >
+      <Animated.View
+        style={[{ position: "absolute", left: 0, right: 0, top: 0, height: 40 }, line]}
+      >
+        <View style={{ flex: 1, backgroundColor: palette.glow, opacity: 0.35 }} />
+        <View
+          style={{
+            height: 2,
+            backgroundColor: palette.strong,
+            shadowColor: palette.strong,
+            shadowOpacity: 1,
+            shadowRadius: 6,
+          }}
+        />
+      </Animated.View>
+      {reduceMotion ? (
+        <View className="absolute inset-0 items-center justify-center">
+          <Spinner color="white" />
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/**
+ * The newest reply's axolotl is alive: it reads along while the reply writes itself out, and hops
+ * with sparkles when the reply answers a thank-you. Older replies keep a small still one.
+ */
+function ReplyAvatar({
+  live,
+  writing,
+  cheer,
+}: {
+  live: boolean;
+  writing: boolean;
+  cheer: boolean;
+}) {
+  // It cheers once the reply has written itself out, then settles.
+  const [settled, setSettled] = useState(false);
+  const cheering = cheer && !writing && !settled;
+  const hop = useSharedValue(0);
+  useEffect(() => {
+    if (!cheer || writing) return;
+    haptics.success();
+    hop.set(
+      withSequence(
+        withTiming(-12, { duration: 180, easing: Easing.out(Easing.quad) }),
+        withTiming(-12, { duration: 500 }),
+        withSpring(0, springs.bouncy)
+      )
+    );
+    const timer = setTimeout(() => setSettled(true), CHEER_MS);
+    return () => clearTimeout(timer);
+  }, [cheer, writing, hop]);
+  // It grows as it hops, so the sparkles read at this size.
+  const style = useAnimatedStyle(() => ({
+    transform: [{ translateY: hop.value }, { scale: 1 - hop.value / 30 }],
+  }));
+
+  return (
+    <View style={{ width: AVATAR_SLOT, alignItems: "center" }}>
+      {live ? (
+        <Animated.View style={style}>
+          <NudgeAvatar
+            size={AVATAR_SLOT}
+            state={cheering ? "happy" : writing ? "reading" : "idle"}
+            effects={cheering}
+          />
+        </Animated.View>
+      ) : (
+        <View className="pt-0.5">
+          <NudgeAvatar size={28} state="still" />
+        </View>
+      )}
+    </View>
   );
 }
 
@@ -72,9 +234,15 @@ export function NudgeReply({
   onRetry,
   retrying,
   onFlag,
+  live = false,
+  cheer = false,
+  onMenu,
 }: {
   message: Message;
   reveal: boolean;
+  live?: boolean; // the newest reply, whose axolotl is alive
+  cheer?: boolean; // it answers a thank-you
+  onMenu?: OnMenu;
   viewerRole: Role;
   version?: { index: number; count: number; onChange: (index: number) => void }; // the answers a retry made
   onRetry?: () => void; // only the latest reply can be retried
@@ -86,16 +254,19 @@ export function NudgeReply({
   const { toast } = useToast();
 
   return (
-    <Animated.View entering={FadeIn.duration(200)} className="flex-row gap-3 py-3">
-      <View className="pt-0.5">
-        <NudgeAvatar size={28} />
-      </View>
+    <Animated.View entering={FadeIn.duration(200)} className="flex-row gap-2.5 py-3">
+      <ReplyAvatar live={live} writing={!done} cheer={cheer} />
       <View className="flex-1">
-        <ReplyText text={shown} />
+        <LongPressable onMenu={onMenu}>
+          <ReplyText text={shown} />
+        </LongPressable>
         {done ? (
           <>
             <Sources citations={message.citations} viewerRole={viewerRole} />
-            <Animated.View entering={FadeIn.delay(180)} className="mt-2.5 flex-row items-center gap-1">
+            <Animated.View
+              entering={FadeIn.delay(180)}
+              className="mt-2.5 flex-row items-center gap-1"
+            >
               {version && version.count > 1 ? <VersionSwitcher {...version} /> : null}
               <Tappable
                 onPress={async () => {
@@ -114,12 +285,19 @@ export function NudgeReply({
                   className="h-8 w-8 items-center justify-center rounded-full"
                   accessibilityLabel="Retry reply"
                 >
-                  {retrying ? <Spinner size="sm" /> : <Icon name="retry" size={14} color="muted" weight="medium" />}
+                  {retrying ? (
+                    <Spinner size="sm" />
+                  ) : (
+                    <Icon name="retry" size={14} color="muted" weight="medium" />
+                  )}
                 </Tappable>
               ) : null}
               {onFlag ? (
                 message.flagged ? (
-                  <View className="h-8 flex-row items-center gap-1 px-2" accessibilityLabel="Reported to your teacher">
+                  <View
+                    className="h-8 flex-row items-center gap-1 px-2"
+                    accessibilityLabel="Reported to your teacher"
+                  >
                     <Icon name="flagFilled" size={13} color="blush-foreground" />
                     <Text className="text-[12px] font-medium text-blush-foreground">Reported</Text>
                   </View>
@@ -151,6 +329,9 @@ export function ReplyVersions({
   onRetry,
   retrying,
   onFlag,
+  live,
+  cheer,
+  onMenu,
 }: {
   versions: Message[]; // oldest first
   picked?: number;
@@ -160,6 +341,9 @@ export function ReplyVersions({
   onRetry?: (message: Message) => void; // retries the reply from the version on screen
   retrying?: boolean;
   onFlag?: (message: Message) => void; // a report is for the version on screen
+  live?: boolean;
+  cheer?: boolean;
+  onMenu?: (message: Message, anchor: Anchor) => void;
 }) {
   const index = Math.min(picked ?? versions.length - 1, versions.length - 1);
   const message = versions[index];
@@ -174,12 +358,23 @@ export function ReplyVersions({
       onRetry={onRetry ? () => onRetry(message) : undefined}
       retrying={retrying}
       onFlag={onFlag ? () => onFlag(message) : undefined}
+      live={live}
+      cheer={cheer}
+      onMenu={onMenu ? (anchor) => onMenu(message, anchor) : undefined}
     />
   );
 }
 
 /** "‹ 2/3 ›": steps through the answers a retry made. */
-function VersionSwitcher({ index, count, onChange }: { index: number; count: number; onChange: (index: number) => void }) {
+function VersionSwitcher({
+  index,
+  count,
+  onChange,
+}: {
+  index: number;
+  count: number;
+  onChange: (index: number) => void;
+}) {
   const step = (by: number) => {
     haptics.tap();
     onChange(index + by);

@@ -8,9 +8,9 @@ export function greetingDate(date = new Date()) {
   return date.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
 }
 
-export function dueLabel(iso: string) {
+export function dueLabel(iso: string, now = new Date()) {
   const due = new Date(iso);
-  const days = Math.round((startOfDay(due) - startOfDay(new Date())) / 86_400_000);
+  const days = Math.round((startOfDay(due) - startOfDay(now)) / 86_400_000);
   if (days === 0) return "Due today";
   if (days === 1) return "Due tomorrow";
   if (days > 1 && days < 7) return `Due ${due.toLocaleDateString("en-US", { weekday: "long" })}`;

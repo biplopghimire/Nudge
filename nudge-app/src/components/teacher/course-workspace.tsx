@@ -2,14 +2,13 @@ import type { Material } from "@api";
 import { useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { Skeleton, Spinner, useToast } from "heroui-native";
-import { type ReactNode, useMemo, useState } from "react";
+import { type ReactNode, type RefObject, useEffect, useMemo, useState } from "react";
 import { Text, useWindowDimensions, View } from "react-native";
 import Animated from "react-native-reanimated";
 
 import { AttachSheet, type AttachChoice } from "@/components/chat/attach-sheet";
 import { CanvasSheet } from "@/components/course/canvas-sheet";
 import { GlassFolder } from "@/components/course/glass-folder";
-import { HintsOnlyCard } from "@/components/course/hints-only-card";
 import { JustAdded, type LocalUpload } from "@/components/course/just-added";
 import { MaterialSheet } from "@/components/course/material-sheet";
 import { Icon } from "@/components/ui/icon";
@@ -25,18 +24,27 @@ import {
 } from "@/lib/material-folders";
 import { materialSources, pickMaterials } from "@/lib/materials";
 import { enterRow } from "@/lib/motion";
-import { keys, useCourseCanvas, useTeacherCourse, useUpdateSettings } from "@/lib/queries";
-import { startChat } from "@/lib/start-chat";
+import { keys, useCourseCanvas, useTeacherCourse } from "@/lib/queries";
 import { useMaterialActions } from "@/lib/use-material-actions";
 
+const FOLDER_GAP = 10;
+
 /**
- * One course section's workspace: the join code, Options, Ask Nudge and the
- * "Hints only" switch at the top, `children` in the middle, and the materials (folders, uploads, Canvas)
- * at the bottom. Teacher Home renders it inside its own Screen, which owns
- * pull-to-refresh. Give it `key={id}` so
- * switching courses starts fresh.
+ * One course section's workspace: `children`, and then the
+ * materials (folders, uploads, Canvas). Teacher Home renders it inside its own Screen, which
+ * owns pull-to-refresh, and keeps the join code, Options and Ask Nudge itself. Give it
+ * `key={id}` so switching courses starts fresh.
  */
-export function CourseWorkspace({ id, children }: { id: string; children?: ReactNode }) {
+export function CourseWorkspace({
+  id,
+  children,
+  addFilesRef,
+}: {
+  id: string;
+  children?: ReactNode;
+  /** Filled with a function that opens Add files, so the page around it can offer it too. */
+  addFilesRef?: RefObject<(() => void) | null>;
+}) {
   const { data, isLoading } = useTeacherCourse(id);
   const client = useQueryClient();
   const { toast } = useToast();
@@ -50,9 +58,9 @@ export function CourseWorkspace({ id, children }: { id: string; children?: React
   );
   const [uploads, setUploads] = useState<LocalUpload[]>([]);
   const { setLevel, retry, describe, rewrite } = useMaterialActions(id);
-  const updateSettings = useUpdateSettings(id);
   const { width } = useWindowDimensions();
-  const folderWidth = Math.floor((width - 40 - 16) / 2);
+  // three to a row, so the materials read at a glance without crowding the page
+  const folderWidth = Math.floor((width - 40 - FOLDER_GAP * 2) / 3);
   const canvasLink = useCourseCanvas(id).data?.link;
   const materials = useMemo(() => data?.materials ?? [], [data]);
 
@@ -135,69 +143,16 @@ export function CourseWorkspace({ id, children }: { id: string; children?: React
     }
   }
 
-  const course = data?.course;
-  // nothing for Nudge to answer from yet (and nothing on its way up)
-  const noMaterials = !!data && data.materials.length === 0 && uploads.length === 0;
+  useEffect(() => {
+    if (!addFilesRef) return;
+    addFilesRef.current = () => setSheetOpen(true);
+    return () => {
+      addFilesRef.current = null;
+    };
+  }, [addFilesRef]);
+
   return (
     <>
-      {course?.joinCode ? (
-        <Animated.View entering={enterRow(0)}>
-          <Tappable
-            onPress={() =>
-              router.push({
-                pathname: "/course/[id]/share",
-                params: {
-                  id,
-                  code: course.joinCode!,
-                  name: `${course.code} · ${course.section}`,
-                  ...(noMaterials ? { noMaterials: "1" } : {}),
-                },
-              })
-            }
-            className="mt-5 flex-row items-center justify-between rounded-3xl bg-mint-soft px-5 py-4"
-            accessibilityRole="button"
-            accessibilityLabel={`Join code ${course.joinCode}. Share it`}
-          >
-            <View>
-              <Text className="text-[13px] font-medium text-mint-foreground">Join code</Text>
-              <Text className="mt-0.5 text-[26px] font-bold tracking-[4px] text-mint-foreground">
-                {course.joinCode}
-              </Text>
-            </View>
-            <View className="h-10 w-10 items-center justify-center rounded-full bg-background/60">
-              <Icon name="share" size={16} color="mint-foreground" />
-            </View>
-          </Tappable>
-        </Animated.View>
-      ) : null}
-
-      <View className="mt-3 flex-row gap-3">
-        <QuickAction
-          icon="sliders"
-          label="Options"
-          onPress={() => router.push({ pathname: "/course/[id]/options", params: { id } })}
-        />
-        <QuickAction
-          icon="sparkles"
-          label="Ask Nudge"
-          onPress={() =>
-            course &&
-            startChat({ courseId: course.id, courseCode: course.code, title: "Teacher chat" })
-          }
-        />
-      </View>
-
-      {data ? (
-        <Animated.View entering={enterRow(1)} className="mt-3">
-          <HintsOnlyCard
-            value={data.settings.hintsOnly}
-            onChange={(hintsOnly) => updateSettings.mutate({ hintsOnly })}
-          />
-        </Animated.View>
-      ) : null}
-
-      {noMaterials ? <NoMaterialsCard onAdd={() => setSheetOpen(true)} /> : null}
-
       {children}
 
       <View className="flex-row items-end justify-between">
@@ -226,7 +181,7 @@ export function CourseWorkspace({ id, children }: { id: string; children?: React
             onOpenFolder={openFolder}
             onDone={clearRecent}
           />
-          <View className="mt-2 flex-row flex-wrap justify-between gap-y-5">
+          <View className="mt-2 flex-row flex-wrap gap-y-4" style={{ columnGap: FOLDER_GAP }}>
             {groupMaterials(data.materials).map((group, index) => (
               <GlassFolder
                 key={group.folder.id}
@@ -272,54 +227,5 @@ export function CourseWorkspace({ id, children }: { id: string; children?: React
         }
       />
     </>
-  );
-}
-
-/** Stays above everything else until the course has a file, so students never ask an empty course. */
-function NoMaterialsCard({ onAdd }: { onAdd: () => void }) {
-  return (
-    <Animated.View
-      entering={enterRow(1)}
-      className="mt-5 rounded-3xl bg-blush px-5 py-4"
-      style={{ borderCurve: "continuous" }}
-    >
-      <View className="flex-row items-center gap-2">
-        <Icon name="warning" size={15} color="blush-foreground" />
-        <Text className="text-[16px] font-semibold text-blush-foreground">No materials yet</Text>
-      </View>
-      <Text className="mt-1.5 text-[14px] leading-5 text-foreground">
-        Nudge can only answer from what you add. Add slides, notes or homework so your students can
-        ask questions.
-      </Text>
-      <Tappable
-        onPress={onAdd}
-        className="mt-3 flex-row items-center gap-1.5 self-start rounded-full bg-accent px-4 py-2.5"
-        accessibilityRole="button"
-      >
-        <Icon name="plus" size={13} color="accent-foreground" />
-        <Text className="text-[15px] font-semibold text-accent-foreground">Add files</Text>
-      </Tappable>
-    </Animated.View>
-  );
-}
-
-function QuickAction({
-  icon,
-  label,
-  onPress,
-}: {
-  icon: "sliders" | "sparkles";
-  label: string;
-  onPress: () => void;
-}) {
-  return (
-    <Tappable
-      onPress={onPress}
-      className="flex-1 flex-row items-center gap-3 rounded-2xl bg-surface-secondary px-4 py-3.5"
-      accessibilityRole="button"
-    >
-      <Icon name={icon} size={16} color="accent" />
-      <Text className="text-[15px] font-semibold text-foreground">{label}</Text>
-    </Tappable>
   );
 }

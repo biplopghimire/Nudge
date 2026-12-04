@@ -20,7 +20,12 @@ import { Icon, type IconName } from "@/components/ui/icon";
 import { IconButton } from "@/components/ui/screen";
 import { Tappable } from "@/components/ui/tappable";
 import { api, ApiError } from "@/lib/api";
-import { canvasHost, canvasSettingsUrl, looksLikeCanvasToken } from "@/lib/canvas-connect";
+import {
+  canvasConnectResume,
+  canvasHost,
+  canvasSettingsUrl,
+  looksLikeCanvasToken,
+} from "@/lib/canvas-connect";
 import { haptics } from "@/lib/haptics";
 import { keys, useCanvasConnection } from "@/lib/queries";
 
@@ -139,6 +144,7 @@ export default function ConnectCanvas() {
       });
       client.setQueryData(keys.canvasConnection, { connection: saved });
       client.invalidateQueries({ queryKey: keys.canvasCourses });
+      canvasConnectResume.connected();
       haptics.success();
       toast.show({
         variant: "success",
