@@ -11,6 +11,13 @@ import { ApiError } from "@/lib/api";
 import { canvasSubtitle } from "@/lib/canvas-connect";
 import { useCanvasConnection, useCanvasCourses } from "@/lib/queries";
 
+/**
+ * How long the sheet takes to animate away. The sheet lives in its own window on iOS, and a
+ * screen opened while it's still closing can be dropped (the Canvas review never appeared
+ * after picking a course in New course), so the next screen opens once it's gone.
+ */
+export const SHEET_CLOSE_MS = 350;
+
 /** Pick one of the teacher's Canvas courses. Offers the setup guide when Canvas isn't connected yet. */
 export function CanvasSheet({
   isOpen,
@@ -22,6 +29,10 @@ export function CanvasSheet({
   onPick: (course: CanvasCourse) => void;
 }) {
   const insets = useSafeAreaInsets();
+  const closeThen = (next: () => void) => {
+    onOpenChange(false);
+    setTimeout(next, SHEET_CLOSE_MS);
+  };
   const connection = useCanvasConnection();
   const connected = connection.data?.connection.connected === true;
   const { data, error, isPending, refetch } = useCanvasCourses(isOpen && connected);
@@ -67,10 +78,7 @@ export function CanvasSheet({
               <Button
                 size="lg"
                 className="mt-2 w-full rounded-full"
-                onPress={() => {
-                  onOpenChange(false);
-                  router.push("/canvas/connect");
-                }}
+                onPress={() => closeThen(() => router.push("/canvas/connect"))}
               >
                 <Button.Label>Set up Canvas</Button.Label>
               </Button>
@@ -103,10 +111,7 @@ export function CanvasSheet({
                     {section.courses.map((course, index) => (
                       <Tappable
                         key={course.id}
-                        onPress={() => {
-                          onOpenChange(false);
-                          onPick(course);
-                        }}
+                        onPress={() => closeThen(() => onPick(course))}
                         scale={0.98}
                         className={`flex-row items-center gap-3 px-1 py-3 ${index < section.courses.length - 1 ? "border-b border-separator" : ""}`}
                         accessibilityRole="button"
