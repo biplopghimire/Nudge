@@ -1,4 +1,5 @@
 import type { HelpLevel, Material, UpdateMaterialRequest } from "@api";
+import { BottomSheetScrollView } from "@gorhom/bottom-sheet";
 import { Image } from "expo-image";
 import * as WebBrowser from "expo-web-browser";
 import { BottomSheet, Spinner } from "heroui-native";
@@ -63,7 +64,9 @@ export function MaterialSheet({
   };
   // Solution keys are never listed to students, so there's nothing for Nudge to know about them.
   const describable = material?.status === "ready" && material.helpLevel !== "solution";
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
+  // a long description and many topics scroll inside the sheet instead of running off its bottom
+  const maxHeight = height - insets.top - insets.bottom - 92; // the insets, the handle and a margin
   const inner = width - 24 - 40;
   const level = material ? HELP_LEVEL[material.helpLevel] : null;
   return (
@@ -73,11 +76,24 @@ export function MaterialSheet({
         <BottomSheet.Content
           detached
           bottomInset={insets.bottom + 10}
+          topInset={insets.top + 12} // a tall sheet stops below the status bar
           className="mx-3"
           backgroundClassName="rounded-[30px]"
+          // The sheet sizes itself from the scroll view's content, so the padding lives there
+          contentContainerProps={{ style: { paddingTop: 0, paddingBottom: 0 } }}
         >
           {material && level ? (
-            <View className="gap-5 px-1 pb-1">
+            <BottomSheetScrollView
+              style={{ maxHeight, marginBottom: 12 }} // clips clear of the rounded corners
+              contentContainerStyle={{
+                gap: 20,
+                paddingHorizontal: 4,
+                paddingTop: 20,
+                paddingBottom: insets.bottom + 12, // what the sheet gave its content before
+              }}
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+            >
               {editing ? null : (
                 <Tappable
                   onPress={() => openMaterial(material)}
@@ -210,7 +226,7 @@ export function MaterialSheet({
                   rewriting={rewritingDescription}
                 />
               ) : null}
-            </View>
+            </BottomSheetScrollView>
           ) : null}
         </BottomSheet.Content>
       </BottomSheet.Portal>
