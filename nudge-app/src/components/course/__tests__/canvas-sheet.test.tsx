@@ -1,7 +1,9 @@
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { router } from "expo-router";
 
-import { CanvasSheet, SHEET_CLOSE_MS } from "../canvas-sheet";
+import { canvasConnectResume } from "@/lib/canvas-connect";
+
+import { CanvasSheet, REOPEN_AFTER_SETUP_MS, SHEET_CLOSE_MS } from "../canvas-sheet";
 
 jest.mock("@/components/ui/tappable", () => {
   /* eslint-disable-next-line @typescript-eslint/no-require-imports */
@@ -17,7 +19,15 @@ jest.mock("react-native-safe-area-context", () => ({
 }));
 jest.mock("@/components/ui/icon", () => ({ Icon: () => null }));
 jest.mock("@/components/brand/canvas-logo", () => ({ CanvasTile: () => null }));
-jest.mock("expo-router", () => ({ router: { push: jest.fn() } }));
+// Runs the focus effect once on mount, the way returning to the screen does.
+jest.mock("expo-router", () => {
+  /* eslint-disable-next-line @typescript-eslint/no-require-imports */
+  const { useEffect } = require("react");
+  return {
+    router: { push: jest.fn() },
+    useFocusEffect: (effect: () => void) => useEffect(effect, [effect]),
+  };
+});
 jest.mock("heroui-native", () => {
   /* eslint-disable-next-line @typescript-eslint/no-require-imports */
   const { Pressable, Text } = require("react-native");
@@ -94,5 +104,27 @@ describe("picking a Canvas course", () => {
 
     await act(() => jest.advanceTimersByTime(SHEET_CLOSE_MS));
     expect(router.push).toHaveBeenCalledWith("/canvas/connect");
+  });
+
+  it("opens again after Canvas is connected from it, so the teacher can pick a course", async () => {
+    canvasConnectResume.start();
+    canvasConnectResume.connected();
+    const onOpenChange = jest.fn();
+    await render(<CanvasSheet isOpen={false} onOpenChange={onOpenChange} onPick={jest.fn()} />);
+
+    expect(onOpenChange).not.toHaveBeenCalled(); // waits for the setup guide to slide away
+    await act(() => jest.advanceTimersByTime(REOPEN_AFTER_SETUP_MS));
+    expect(onOpenChange).toHaveBeenCalledWith(true);
+  });
+
+  it("stays closed when setup was closed without connecting", async () => {
+    mockConnection.data.connection.connected = false;
+    const onOpenChange = jest.fn();
+    await render(<CanvasSheet isOpen onOpenChange={onOpenChange} onPick={jest.fn()} />);
+    await fireEvent.press(screen.getByText("Set up Canvas")); // starts waiting for setup
+
+    await render(<CanvasSheet isOpen={false} onOpenChange={onOpenChange} onPick={jest.fn()} />);
+    await act(() => jest.advanceTimersByTime(REOPEN_AFTER_SETUP_MS));
+    expect(onOpenChange).not.toHaveBeenCalledWith(true);
   });
 });

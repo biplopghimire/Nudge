@@ -1,6 +1,5 @@
 /** The Canvas LMS mark, for anything that brings in course content from Canvas. */
-import { Image } from "expo-image";
-import { View } from "react-native";
+import { Image, View } from "react-native";
 
 export const CANVAS_MARK = require("../../../assets/images/canvas/canvas-mark.png");
 export const CANVAS_LOGO = require("../../../assets/images/canvas/canvas-logo.png");
@@ -15,7 +14,7 @@ export function CanvasTile({ size = 44, radius = 14 }: { size?: number; radius?:
       <Image
         source={CANVAS_MARK}
         style={{ width: size * 0.56, height: size * 0.56 }}
-        contentFit="contain"
+        resizeMode="contain"
       />
     </View>
   );
@@ -26,7 +25,7 @@ export function CanvasMark({ size = 24 }: { size?: number }) {
     <Image
       source={CANVAS_MARK}
       style={{ width: size, height: size }}
-      contentFit="contain"
+      resizeMode="contain"
       accessibilityLabel="Canvas"
     />
   );

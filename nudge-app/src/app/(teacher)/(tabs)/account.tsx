@@ -4,7 +4,7 @@ import { router } from "expo-router";
 import { Skeleton } from "heroui-native";
 import { View } from "react-native";
 
-import { Row } from "@/components/ui/list";
+import { CanvasProfileCard } from "@/components/course/canvas-profile-card";
 import { ProfileHeader, SignOutRow, StatTiles, SwitchRow } from "@/components/ui/profile";
 import { Screen, SectionLabel } from "@/components/ui/screen";
 import { api } from "@/lib/api";
@@ -22,16 +22,24 @@ export default function Account() {
     mutationFn: (changes: Partial<TeacherNotifications>) => api.updateTeacherNotifications(changes),
     onMutate: (changes) => {
       const previous = client.getQueryData<GetTeacherMeResponse>(keys.teacherMe);
-      if (previous) client.setQueryData(keys.teacherMe, { ...previous, notifications: { ...previous.notifications, ...changes } });
+      if (previous)
+        client.setQueryData(keys.teacherMe, {
+          ...previous,
+          notifications: { ...previous.notifications, ...changes },
+        });
       return { previous };
     },
-    onError: (_e, _c, context) => context?.previous && client.setQueryData(keys.teacherMe, context.previous),
+    onError: (_e, _c, context) =>
+      context?.previous && client.setQueryData(keys.teacherMe, context.previous),
   });
 
   return (
     <Screen tabBar>
       <View className="h-4" />
-      <ProfileHeader name={user?.name ?? ""} detail={me.data?.user.department ?? user?.email ?? ""} />
+      <ProfileHeader
+        name={user?.name ?? ""}
+        detail={me.data?.user.department ?? user?.email ?? ""}
+      />
       {me.data ? (
         <StatTiles
           stats={[
@@ -65,15 +73,10 @@ export default function Account() {
       ) : null}
 
       <SectionLabel>Canvas</SectionLabel>
-      <Row
-        index={4}
-        icon="link"
-        title={canvas?.connected ? "Canvas connected" : "Connect Canvas"}
-        subtitle={
-          canvas?.connected
-            ? [canvas.userName, canvas.canvasUrl ? canvasHost(canvas.canvasUrl) : null].filter(Boolean).join(" · ")
-            : "Import and sync your courses' files and deadlines"
-        }
+      <CanvasProfileCard
+        connected={canvas?.connected === true}
+        name={canvas?.userName}
+        host={canvas?.canvasUrl ? canvasHost(canvas.canvasUrl) : null}
         onPress={() => router.push("/canvas/connect")}
       />
 

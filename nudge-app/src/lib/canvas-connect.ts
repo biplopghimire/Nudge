@@ -36,6 +36,28 @@ export function canvasHost(address: string): string {
   return canvasOrigin(address).replace("https://", "").split("/")[0];
 }
 
+let resume: "idle" | "waiting" | "connected" = "idle";
+
+/**
+ * Picks up where the teacher left off after connecting Canvas from the course picker. The
+ * picker calls `start()` before opening the setup guide and the guide calls `connected()` once
+ * the token works; `take()` then says, once, whether to show the picker again. Setup opened
+ * anywhere else (Profile) never reopens a picker.
+ */
+export const canvasConnectResume = {
+  start() {
+    resume = "waiting";
+  },
+  connected() {
+    if (resume === "waiting") resume = "connected";
+  },
+  take(): boolean {
+    const reopen = resume === "connected";
+    resume = "idle";
+    return reopen;
+  },
+};
+
 /** Canvas tokens look like "1234~" followed by a long run of letters and digits. */
 export function looksLikeCanvasToken(token: string): boolean {
   return /^\d+~[A-Za-z0-9]{20,}$/.test(token.trim());
