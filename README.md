@@ -145,9 +145,8 @@ To run the real engine locally (Postgres, Gemini and real logins), see [`nudge-a
 
 ### Version 2 (December 4)
 
-We rebuilt the V2 list from six user tests. Testers confirmed that course-grounded answers are why they'd use Nudge, but
-the features meant to make it trustworthy (reporting an answer, hints only, finding reports, noticing citations) were the
-hardest to find, so V2 made them obvious.
+We rebuilt the V2 list from six user tests; [Design and technical decisions](#design-and-technical-decisions) explains
+what they changed.
 
 - **Canvas sync:** import the syllabus, files and deadlines from Canvas, with a preview to pick from and auto sync
 - **Report a wrong answer:** a report button under every reply, next to Retry, with a reason and an optional note
@@ -174,6 +173,49 @@ hardest to find, so V2 made them obvious.
 - Notification switches are saved, but no notifications are sent yet.
 - The app needs a connection; nothing is saved for offline use.
 - Reusing a past course works in the backend (`copyFrom` on `POST /teacher/courses`), but the app has no screen for it.
+
+## Design and technical decisions
+
+### Design: what user testing changed
+
+- **Trust features had to be visible.** In our six user tests, the features that make Nudge safe to rely on (reporting
+  a wrong answer, the hints-only switch, the teacher's reports, and the citations themselves) were the slowest or
+  failed tasks. V2 moved the report button next to Retry under every reply, put the hints-only switch on the course
+  screen and in course setup, gave teachers a reports inbox with an unread badge, and turned citations into a "View
+  slide" button with a thumbnail of the page.
+- **Always cite.** We removed the teacher's cite-materials switch: every answer cites the file and page it came from,
+  so students can check it against the source.
+- **Keep reported answers.** Retry keeps every version of a reply with a switcher, so an answer a student reported
+  doesn't disappear before the teacher sees it.
+- **Teachers and students get different rules.** "Hints only" and the help levels apply to student chats only; a
+  teacher asking Nudge gets full answers, and teacher chats are left out of trending topics and dashboard counts.
+
+### Technical
+
+- **The app never talks to Gemini directly.** Every request goes through our FastAPI backend, so API keys never ship in
+  the app, and the rules that protect answers (hints only, help levels, solution keys) are enforced on the server
+  where a student can't get around them.
+- **Answers come only from the course (RAG).** Each question searches the course's own chunks two ways, by meaning
+  (pgvector) and by exact words (Postgres full-text search), and merges the results. Keyword search catches exact
+  terms like "Problem 3" that a meaning search can miss. Details are in [How it works](#how-it-works).
+- **Files are read by Gemini, not plain text extraction.** Slides, scans and handwriting become clean text with math as
+  LaTeX. Long PDFs go in 8-page parts, and the app shows progress, the reason if a file fails, and Retry.
+- **A second check on strict replies.** For practice and assessment files, and whenever a solution key was used, code
+  checks look for mentions of an answer key and for text copied from one, then Gemini reviews the reply and rewrites
+  it if it gives too much away. If the rewrite still fails, a safe guiding reply is sent instead.
+- **Solution keys never leave the server.** They're stored as restricted chunks in a separate storage folder, never
+  listed for students, never cited, and only searched to check a student's own work when the teacher allows it.
+- **Built to survive an overloaded AI.** Gemini calls time out after 45 seconds and fall back to backup models in
+  order. If every model is down, the API returns a "Nudge is busy" error without saving a half-finished chat.
+- **Interfaces with mock versions.** The database, AI, file storage and sign-in each sit behind an interface (see
+  [Code structure](#code-structure)). The whole backend runs on mocks with no keys, and every API test runs against
+  both the in-memory and the Postgres version.
+- **One set of types for app and backend.** [`nudge-api/nudge-types.ts`](nudge-api/nudge-types.ts) defines every
+  request and response, so an API change shows up as a type error in the app.
+- **Private by default.** Files open through 15-minute signed links, Canvas tokens are stored encrypted, and the login
+  token is kept in the phone's secure storage.
+- **Shipping.** CI runs type checking, linting and both test suites on every pull request; every merge to `main`
+  that changes the backend migrates the live database and then deploys the API to Cloud Run.
 
 ## How it works
 
