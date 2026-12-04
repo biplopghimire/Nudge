@@ -40,17 +40,30 @@ Nudge. The first load takes a minute while the app bundles.
 
 ### Try it out
 
-Nudge has two roles, so make one account of each. Data on the live backend is shared by everyone who uses it.
+Nudge has two roles. Sign in with these demo accounts, or tap **Create account** on the welcome screen to make your
+own. Data on the live backend is shared by everyone who uses it.
 
-1. **Teacher.** On the welcome screen tap **Create account**, choose **Teacher**, and use any email and password.
-2. **Create a course** from the Courses tab. Nudge shows its 6-letter join code.
-3. **Upload a file.** To get a PDF into the simulator, drag one onto the simulator window and save it to Files. A sample
-   lecture is in the repo at [`nudge-api/samples/lecture-7-integration-by-parts.pdf`](nudge-api/samples/). In the
-   course, add the file. It shows as processing, then ready, usually within a minute.
-4. **Student.** Sign out from the Profile tab, create a second account as a **Student**, and join the course with the
-   code.
-5. **Ask a question** about the file. The reply cites the file and page; tap the citation to open it. Report a reply
-   with the button under it, then sign back in as the teacher to see the report and this week's trending topics.
+| Role | Email | Password |
+|---|---|---|
+| Teacher | `demoteacher@gmail.com` | `password` |
+| Student | `demostudent@gmail.com` | `password` |
+
+1. **Sign in as the teacher.**
+2. **Create a course** from the Courses tab. We recommend **Import from Canvas** on the new-course screen: it brings in
+   a Canvas course's syllabus, files and deadlines in one step, so Nudge has real material to answer from.
+   - The first time, Nudge walks you through making a Canvas access token (Canvas › Account › Settings › New Access
+     Token) and connecting it. It uses canvas.cmu.edu, and any course you're in works, as a student or a TA.
+   - Pick a course, choose what to bring in on the preview, and create the course. Imported files are processed in
+     the background.
+3. **Or upload a file yourself.** Drag a PDF onto the simulator window to save it to Files, then add it in the course.
+   A sample lecture is in the repo at
+   [`nudge-api/samples/lecture-7-integration-by-parts.pdf`](nudge-api/samples/). It shows as processing, then ready,
+   usually within a minute.
+4. **Note the 6-letter join code** on the course screen, then sign out from the Profile tab.
+5. **Sign in as the student** and join the course with the code.
+6. **Ask a question** about the course material. The reply cites the file and page; tap the citation to open it.
+   Report a reply with the button under it, then sign back in as the teacher to see the report and this week's
+   trending topics.
 
 ### If something goes wrong
 
@@ -217,7 +230,7 @@ git). Canvas tokens are stored encrypted.
 
 ## Team
 
-67-443 Mobile App Development, Fall 2026.
+Team 9, 67-443 Mobile App Development, Fall 2026: Biplop Ghimire, Mandi Niu and Martin Jimenez.
 
 ## API overview
 
