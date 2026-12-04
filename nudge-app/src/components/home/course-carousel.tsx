@@ -11,8 +11,6 @@
  * rest of the page (Ask Nudge) can follow it.
  */
 import type { StudentCourseSummary } from "@api";
-import { BlurView } from "expo-blur";
-import { GlassView, isLiquidGlassAvailable } from "expo-glass-effect";
 import { useRef } from "react";
 import { Pressable, Text, useColorScheme, useWindowDimensions, View } from "react-native";
 import Animated, {
@@ -28,116 +26,14 @@ import Animated, {
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 
+import { CourseGlass, useCourseLook } from "@/components/ui/course-glass";
 import { Icon } from "@/components/ui/icon";
-import { courseLook, type Hue } from "@/lib/course-look";
 import { haptics } from "@/lib/haptics";
 import { enterUp, springs } from "@/lib/motion";
 
 /** The page's side padding, which the carousel reaches past to run edge to edge. */
 const PAGE_PAD = 20;
 const RADIUS = 30;
-
-type Palette = { glow: string; haze: string; ink: string; inkSoft: string; strong: string };
-
-// Light: pale patches under the glass, dark ink. Dark: deep patches, light ink.
-const PALETTES: Record<Hue, { light: Palette; dark: Palette }> = {
-  pink: {
-    light: {
-      glow: "#F4A3BE",
-      haze: "#FBD3E0",
-      ink: "#4B1528",
-      inkSoft: "#993556",
-      strong: "#D4537E",
-    },
-    dark: {
-      glow: "#993556",
-      haze: "#72243E",
-      ink: "#FBEAF0",
-      inkSoft: "#F4C0D1",
-      strong: "#D4537E",
-    },
-  },
-  violet: {
-    light: {
-      glow: "#B3ADF0",
-      haze: "#DCD9FA",
-      ink: "#26215C",
-      inkSoft: "#534AB7",
-      strong: "#7F77DD",
-    },
-    dark: {
-      glow: "#534AB7",
-      haze: "#3C3489",
-      ink: "#EEEDFE",
-      inkSoft: "#CECBF6",
-      strong: "#7F77DD",
-    },
-  },
-  amber: {
-    light: {
-      glow: "#F7C064",
-      haze: "#FBE3B5",
-      ink: "#412402",
-      inkSoft: "#854F0B",
-      strong: "#BA7517",
-    },
-    dark: {
-      glow: "#854F0B",
-      haze: "#633806",
-      ink: "#FAEEDA",
-      inkSoft: "#FAC775",
-      strong: "#BA7517",
-    },
-  },
-  teal: {
-    light: {
-      glow: "#7ED6B9",
-      haze: "#C4EEDF",
-      ink: "#04342C",
-      inkSoft: "#0F6E56",
-      strong: "#1D9E75",
-    },
-    dark: {
-      glow: "#0F6E56",
-      haze: "#085041",
-      ink: "#E1F5EE",
-      inkSoft: "#9FE1CB",
-      strong: "#1D9E75",
-    },
-  },
-  blue: {
-    light: {
-      glow: "#8EBFF0",
-      haze: "#CFE3F8",
-      ink: "#042C53",
-      inkSoft: "#185FA5",
-      strong: "#378ADD",
-    },
-    dark: {
-      glow: "#185FA5",
-      haze: "#0C447C",
-      ink: "#E6F1FB",
-      inkSoft: "#B5D4F4",
-      strong: "#378ADD",
-    },
-  },
-  coral: {
-    light: {
-      glow: "#F2A88C",
-      haze: "#F9D6C8",
-      ink: "#4A1B0C",
-      inkSoft: "#993C1D",
-      strong: "#D85A30",
-    },
-    dark: {
-      glow: "#993C1D",
-      haze: "#712B13",
-      ink: "#FAECE7",
-      inkSoft: "#F5C4B3",
-      strong: "#D85A30",
-    },
-  },
-};
 
 export function CourseCarousel({
   courses,
@@ -246,9 +142,7 @@ function Card({
   onPress: () => void;
 }) {
   const dark = useColorScheme() === "dark";
-  const { icon, hue } = courseLook(course.code);
-  const palette = PALETTES[hue][dark ? "dark" : "light"];
-  const glass = isLiquidGlassAvailable();
+  const { icon, palette } = useCourseLook(course.code);
   const pressed = useSharedValue(0);
 
   // Where the card is from the middle, in slots: 0 in the middle, 1 one to the right, -1 one to the left.
@@ -309,74 +203,13 @@ function Card({
               backgroundColor: palette.glow,
             }}
           >
-            {/* the colour the glass sits on */}
-            <Animated.View style={[{ position: "absolute", inset: 0 }, drift]}>
-              <View
-                style={{
-                  position: "absolute",
-                  left: -width * 0.22,
-                  top: -width * 0.18,
-                  width: width * 0.95,
-                  height: width * 0.95,
-                  borderRadius: width,
-                  backgroundColor: palette.haze,
-                }}
-              />
-              <View
-                style={{
-                  position: "absolute",
-                  right: -width * 0.3,
-                  bottom: height * 0.12,
-                  width: width * 0.7,
-                  height: width * 0.7,
-                  borderRadius: width,
-                  backgroundColor: palette.strong,
-                  opacity: dark ? 0.45 : 0.7,
-                }}
-              />
-            </Animated.View>
-
-            {/* the glass */}
-            {glass ? (
-              <>
-                {/* soften the colour first, so the glass reads frosted rather than see-through */}
-                <BlurView
-                  intensity={40}
-                  tint={dark ? "dark" : "light"}
-                  style={{ position: "absolute", inset: 0 }}
-                />
-                <GlassView
-                  glassEffectStyle="clear"
-                  isInteractive
-                  style={{ position: "absolute", inset: 0, borderRadius: RADIUS }}
-                />
-              </>
-            ) : (
-              <>
-                <BlurView
-                  intensity={50}
-                  tint={dark ? "dark" : "light"}
-                  style={{ position: "absolute", inset: 0 }}
-                />
-                <View
-                  style={{
-                    position: "absolute",
-                    inset: 0,
-                    backgroundColor: dark ? "rgba(20,20,22,0.25)" : "rgba(255,255,255,0.3)",
-                  }}
-                />
-              </>
-            )}
-            <View
-              pointerEvents="none"
-              style={{
-                position: "absolute",
-                inset: 0,
-                borderRadius: RADIUS,
-                borderCurve: "continuous",
-                borderWidth: 1,
-                borderColor: dark ? "rgba(255,255,255,0.16)" : "rgba(255,255,255,0.85)",
-              }}
+            <CourseGlass
+              palette={palette}
+              dark={dark}
+              width={width}
+              height={height}
+              radius={RADIUS}
+              drift={drift}
             />
 
             <View
