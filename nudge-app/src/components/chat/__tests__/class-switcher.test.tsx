@@ -18,6 +18,11 @@ const mockUseStudentCourses = jest.fn();
 jest.mock("@/lib/queries", () => ({ useStudentCourses: () => mockUseStudentCourses() }));
 jest.mock("@/lib/haptics", () => ({ haptics: { tap: jest.fn() } }));
 jest.mock("@/components/ui/icon", () => ({ Icon: () => null }));
+jest.mock("@/components/ui/course-glass", () => ({
+  useCourseLook: () => ({
+    palette: { glow: "#eee", haze: "#eee", ink: "#111", inkSoft: "#333", strong: "#000" },
+  }),
+}));
 jest.mock("expo-router", () => ({ router: { push: jest.fn() } }));
 
 // A plain stand-in for the design-system menu: always open, and pressing an item
