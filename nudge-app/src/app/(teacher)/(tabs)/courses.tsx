@@ -6,10 +6,10 @@ import { RefreshControl, Text, View } from "react-native";
 import { useSharedValue, withSpring, withTiming } from "react-native-reanimated";
 
 import { NudgeMark } from "@/components/brand/nudge-avatar";
-import { AskBar } from "@/components/teacher/ask-bar";
+import { AskBar } from "@/components/home/ask-bar";
 import { CourseDrawer } from "@/components/teacher/course-drawer";
 import { CourseWorkspace } from "@/components/teacher/course-workspace";
-import { HomeHero } from "@/components/teacher/home-hero";
+import { HomeHero } from "@/components/home/home-hero";
 import { ReportsRow } from "@/components/teacher/reports-row";
 import { TrendingBubbles } from "@/components/teacher/trending-bubbles";
 import { Icon } from "@/components/ui/icon";

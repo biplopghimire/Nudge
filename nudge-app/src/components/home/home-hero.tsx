@@ -9,9 +9,9 @@ import type { HomeMood } from "@/lib/axolotl-mood";
 import { enterUp } from "@/lib/motion";
 
 /**
- * The top of Teacher Home: the course, and the axolotl beside it with one line to say. When
- * something needs the teacher (flagged answers, no files yet) the line turns pink and tapping it goes there;
- * otherwise it's a calm word on how things are.
+ * The top of Home: a title, and the axolotl beside it with one line to say. When something
+ * needs you (flagged answers or no files for a teacher, work due today for a student) the line
+ * turns pink; tapping it goes there. Otherwise it's a calm word on how things are.
  */
 export function HomeHero({
   title,
@@ -56,9 +56,9 @@ export function HomeHero({
             {caption}
           </Text>
         </View>
-        {/* The drawing keeps room above the cap for the hop; tuck some of it under the card's
-            top padding so the gap above matches the gaps beside. */}
-        <View style={{ flexShrink: 0, marginTop: -14 }}>
+        {/* The drawing keeps room above the cap for the hop and the thought cloud, which rises
+            near its top edge while it thinks; the card leaves that room clear. */}
+        <View style={{ flexShrink: 0 }}>
           <PetAxolotl
             size={148}
             state={state ?? mood.state}
@@ -97,7 +97,7 @@ export function HomeHero({
         />
         {alert ? (
           <Icon
-            name={mood.action === "add" ? "plus" : "flagFilled"}
+            name={mood.action === "add" ? "plus" : mood.action === "start" ? "clock" : "flagFilled"}
             size={14}
             color="blush-foreground"
           />

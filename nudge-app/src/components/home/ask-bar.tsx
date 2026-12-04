@@ -10,8 +10,8 @@ import { Tappable } from "@/components/ui/tappable";
 const SIDE = 20;
 
 /**
- * "Ask Nudge" floating with the tab bar on Teacher Home, so the teacher can try Nudge the way
- * students do from anywhere on the page. At the top of the page it's a full bar above the tabs;
+ * "Ask Nudge" floating with the tab bar on Home, so a question is a tap away from anywhere on
+ * the page. At the top of the page it's a full bar above the tabs;
  * scrolled down (`collapse` → 1) it shrinks into a round axolotl bubble beside them, so the bar
  * is one row while browsing. The tabs stay centered either way.
  */
@@ -19,8 +19,11 @@ export function AskBar({
   onPress,
   collapse,
   pillWidth,
+  label = "Ask Nudge anything…",
 }: {
   onPress: () => void;
+  /** What the bar says; students see which course they'd be asking about. */
+  label?: string;
   /** 0: the full bar above the tabs; 1: a bubble beside them. */
   collapse: SharedValue<number>;
   pillWidth: number;
@@ -42,7 +45,7 @@ export function AskBar({
       width: interpolate(c, [0, 1], [width - SIDE * 2, PILL_HEIGHT]),
     };
   });
-  const label = useAnimatedStyle(() => ({
+  const fade = useAnimatedStyle(() => ({
     opacity: interpolate(collapse.value, [0, 0.4], [1, 0], "clamp"),
   }));
 
@@ -59,15 +62,15 @@ export function AskBar({
           onPress={onPress}
           scale={0.97}
           accessibilityRole="button"
-          accessibilityLabel="Ask Nudge"
+          accessibilityLabel={label.replace("…", "")}
           className="flex-1 flex-row items-center gap-2.5 p-1.5"
         >
           <View className="h-[52px] w-[52px] items-center justify-center rounded-full bg-mint-soft">
             <NudgeAvatar size={42} state="still" />
           </View>
-          <Animated.View style={[{ flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0 }, label]}>
+          <Animated.View style={[{ flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0 }, fade]}>
             <Text className="text-[16px] text-muted" numberOfLines={1}>
-              Ask Nudge anything…
+              {label}
             </Text>
           </Animated.View>
         </Tappable>

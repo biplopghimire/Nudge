@@ -1,4 +1,7 @@
+import type { Assignment } from "@api";
+
 import type { AvatarAccessory, AvatarState } from "@/components/brand/nudge-avatar";
+import { dueLabel } from "@/lib/format";
 
 /** Night runs 10 pm to 5 am; mornings run to 10 am. */
 const isNight = (now: Date) => now.getHours() >= 22 || now.getHours() < 5;
@@ -19,11 +22,11 @@ export function accessoryFor(now: Date): AvatarAccessory | null {
 
 export type HomeMood = {
   state: AvatarState;
-  /** alert: something needs the teacher (a pink bubble); calm: a plain one. */
+  /** alert: something needs you (a pink bubble); calm: a plain one. */
   tone: "alert" | "calm";
   text: string;
-  /** Where tapping the bubble goes, if anywhere. */
-  action: "reports" | "add" | null;
+  /** Where tapping the bubble goes, if anywhere: reports, adding files, or starting the work due. */
+  action: "reports" | "add" | "start" | null;
 };
 
 /**
@@ -84,5 +87,45 @@ export function homeMood({
     tone: "calm",
     text: isMorning(now) ? "Morning! All quiet so far." : "All quiet. Nothing needs you.",
     action: null,
+  };
+}
+
+/**
+ * The axolotl's line on student Home: what's due next, and an offer to start it. Work due today
+ * turns the bubble pink. At night it still says what's next, sleepily.
+ */
+export function studentMood({
+  upNext,
+  hasCourses,
+  now,
+}: {
+  upNext: Assignment | null;
+  hasCourses: boolean;
+  now: Date;
+}): HomeMood {
+  const sleepy = isNight(now);
+  if (!hasCourses) {
+    return {
+      state: "idle",
+      tone: "calm",
+      text: "Join a course and I'll help you study.",
+      action: null,
+    };
+  }
+  if (!upNext) {
+    return {
+      state: sleepy ? "sleepy" : "idle",
+      tone: "calm",
+      text: "You're all caught up!",
+      action: null,
+    };
+  }
+  const due = dueLabel(upNext.dueAt, now);
+  const today = due === "Due today";
+  return {
+    state: sleepy ? "sleepy" : "idle",
+    tone: today ? "alert" : "calm",
+    text: `${upNext.shortTitle} is ${due.replace(/^Due/, "due")}. ${today ? "Let's start!" : "Want to start?"}`,
+    action: "start",
   };
 }

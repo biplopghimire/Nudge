@@ -1,4 +1,4 @@
-import { accessoryFor, homeMood } from "../axolotl-mood";
+import { accessoryFor, homeMood, studentMood } from "../axolotl-mood";
 
 // Months are 0-based: new Date(2026, 3, …) is April.
 const at = (month: number, hour: number) => new Date(2026, month, 15, hour, 30);
@@ -62,5 +62,48 @@ describe("the axolotl's line on Teacher Home", () => {
     });
     expect(homeMood({ ...calm, now: at(3, 8) }).text).toBe("Morning! All quiet so far.");
     expect(homeMood({ ...calm, now: at(3, 23) }).state).toBe("sleepy");
+  });
+});
+
+describe("the axolotl's line on student Home", () => {
+  const due = (days: number, now: Date) => ({
+    id: "ps4",
+    courseId: "c1",
+    courseCode: "15-122",
+    title: "Problem Set 4",
+    shortTitle: "PS 4",
+    dueAt: new Date(now.getFullYear(), now.getMonth(), now.getDate() + days, 23, 59).toISOString(),
+  });
+
+  it("offers to start what's due next", () => {
+    const now = at(3, 14);
+    expect(studentMood({ upNext: due(1, now), hasCourses: true, now })).toEqual({
+      state: "idle",
+      tone: "calm",
+      text: "PS 4 is due tomorrow. Want to start?",
+      action: "start",
+    });
+  });
+
+  it("turns pink when the work is due today", () => {
+    const now = at(3, 14);
+    const mood = studentMood({ upNext: due(0, now), hasCourses: true, now });
+    expect(mood.tone).toBe("alert");
+    expect(mood.text).toBe("PS 4 is due today. Let's start!");
+  });
+
+  it("is sleepy at night but still says what's next", () => {
+    const now = at(3, 23);
+    const mood = studentMood({ upNext: due(1, now), hasCourses: true, now });
+    expect(mood.state).toBe("sleepy");
+    expect(mood.action).toBe("start");
+  });
+
+  it("says when you're caught up, or how to start with no courses", () => {
+    const now = at(3, 14);
+    expect(studentMood({ upNext: null, hasCourses: true, now }).text).toBe("You're all caught up!");
+    expect(studentMood({ upNext: null, hasCourses: false, now }).text).toBe(
+      "Join a course and I'll help you study."
+    );
   });
 });
