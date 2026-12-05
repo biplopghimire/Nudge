@@ -28,8 +28,8 @@ export function ContinueCard({ thread, onPress }: { thread: ThreadSummary; onPre
         className="h-[156px] overflow-hidden rounded-[28px] bg-surface-secondary"
         style={{ borderCurve: "continuous" }}
       >
-        {/* the axolotl peeking in from the bottom corner */}
-        <View pointerEvents="none" style={{ position: "absolute", right: -8, bottom: -26 }}>
+        {/* the axolotl in the bottom corner, raised so the card's edge doesn't cut it off */}
+        <View pointerEvents="none" style={{ position: "absolute", right: -4, bottom: -6 }}>
           <NudgeAvatar size={MASCOT} state="idle" />
         </View>
         <View pointerEvents="none" className="flex-1 p-[18px]" style={{ paddingRight: MASCOT - 4 }}>
