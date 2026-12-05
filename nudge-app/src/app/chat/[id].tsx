@@ -5,8 +5,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
-import { Skeleton, useToast } from "heroui-native";
-import { type ComponentRef, useCallback, useMemo, useRef, useState } from "react";
+import { useToast } from "heroui-native";
+import { type ComponentRef, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Text, View } from "react-native";
 import { KeyboardStickyView, useReanimatedKeyboardAnimation } from "react-native-keyboard-controller";
 import Animated, { FadeIn, FadeInDown, useAnimatedStyle } from "react-native-reanimated";
@@ -29,7 +29,7 @@ import { haptics } from "@/lib/haptics";
 import { pendingPhoto } from "@/lib/pending-photo";
 import { keys, useThread } from "@/lib/queries";
 import { firstVersionId, groupReplies } from "@/lib/reply-versions";
-import { NEW_CHAT_ID, swapChat, type ChatDraft } from "@/lib/start-chat";
+import { NEW_CHAT_ID, type ChatDraft } from "@/lib/start-chat";
 
 type Item =
   | { kind: "message"; id: string; message: Message; localUri?: string; pending?: boolean }
@@ -48,8 +48,69 @@ const SUGGESTIONS = [
   "I'm stuck. Can you give me a hint?",
 ];
 
-export default function Chat() {
-  const { id: routeId, ...draft } = useLocalSearchParams<{ id: string } & Partial<ChatDraft>>();
+/** Which chat the screen shows: a saved one by id, or a new one from a draft. */
+type ChatTarget = { id: string } | ChatDraft;
+/** What the sidebar needs to know about the chat on screen. */
+type ShownChat = { threadId: string | null; courseId?: string; courseCode: string };
+
+/**
+ * The chat screen. Switching chats from the sidebar or the class menu swaps the
+ * chat inside this screen rather than navigating, so the sidebar can slide
+ * closed while the old feed and title clear and the new ones fill in.
+ */
+export default function ChatScreen() {
+  const { id, ...draft } = useLocalSearchParams<{ id: string } & Partial<ChatDraft>>();
+  const { user } = useAuth();
+  // `key` remounts the chat on each switch, so none of the old chat's state carries over.
+  const [current, setCurrent] = useState(() => ({ key: id, id, draft }));
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [shown, setShown] = useState<ShownChat>({ threadId: null, courseCode: "" });
+
+  function swap(target: ChatTarget) {
+    setDrawerOpen(false);
+    const next = "id" in target ? { id: target.id, draft: {} } : { id: NEW_CHAT_ID, draft: target };
+    setCurrent({ key: `${next.id}-${Date.now()}`, ...next });
+    router.setParams({ id: next.id });
+  }
+
+  return (
+    <>
+      <Chat
+        key={current.key}
+        routeId={current.id}
+        draft={current.draft}
+        onOpenDrawer={() => setDrawerOpen(true)}
+        onSwap={swap}
+        onShown={setShown}
+      />
+      {user?.role === "student" ? (
+        <ChatDrawer
+          open={drawerOpen}
+          onClose={() => setDrawerOpen(false)}
+          courseId={shown.courseId}
+          courseCode={shown.courseCode}
+          activeId={shown.threadId}
+          onOpenChat={(threadId) => swap({ id: threadId })}
+          onNewChat={swap}
+        />
+      ) : null}
+    </>
+  );
+}
+
+function Chat({
+  routeId,
+  draft,
+  onOpenDrawer,
+  onSwap,
+  onShown,
+}: {
+  routeId: string;
+  draft: Partial<ChatDraft>;
+  onOpenDrawer: () => void;
+  onSwap: (target: ChatTarget) => void;
+  onShown: (chat: ShownChat) => void;
+}) {
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
   const client = useQueryClient();
@@ -76,7 +137,6 @@ export default function Chat() {
   // The version picked with a reply's 1/2 switcher, by its first version's id. Unpicked replies show their newest.
   const [picked, setPicked] = useState<Record<string, number>>({});
   const [flagId, setFlagId] = useState<string | null>(null); // the reply being reported
-  const [drawerOpen, setDrawerOpen] = useState(false);
 
   const listRef = useRef<LegendListRef>(null);
   const composerRef = useRef<ComponentRef<typeof View>>(null);
@@ -220,7 +280,14 @@ export default function Chat() {
   }
 
   const thread = data?.thread ?? (threadId ? undefined : { title: chat.title, courseCode: chat.courseCode });
+  const loading = !!threadId && isLoading;
   const empty = !isLoading && items.length === 0;
+  const shownCourseId = data?.thread.courseId ?? chat.courseId;
+  const shownCourseCode = thread?.courseCode ?? chat.courseCode;
+  // Tell the sidebar which chat and class are on screen.
+  useEffect(() => {
+    onShown({ threadId, courseId: shownCourseId, courseCode: shownCourseCode });
+  }, [onShown, threadId, shownCourseId, shownCourseCode]);
   const lastMessage = data?.messages.at(-1);
   // The list redraws a row only when its item or this changes, so it holds what the rows show besides their messages.
   const rowState = useMemo(() => ({ picked, retryingId, revealId }), [picked, retryingId, revealId]);
@@ -231,7 +298,7 @@ export default function Chat() {
       <View className="flex-row items-center gap-3 border-b border-separator px-4 pb-3 pt-1">
         <BackButton />
         {user?.role === "student" ? (
-          <IconButton icon="menu" label="Open chat sidebar" onPress={() => setDrawerOpen(true)} />
+          <IconButton icon="menu" label="Open chat sidebar" onPress={onOpenDrawer} />
         ) : null}
         <View className="flex-1">
           {thread ? (
@@ -245,13 +312,13 @@ export default function Chat() {
               </Text>
               {user?.role === "student" ? (
                 <ClassSwitcher
-                  courseId={data?.thread.courseId ?? chat.courseId}
+                  courseId={shownCourseId}
                   courseCode={thread.courseCode}
                   locked={!!sending || !!retryingId}
                   onSwitch={(course) =>
                     // A saved chat belongs to its class, so switching opens a new chat in the other one.
                     threadId
-                      ? swapChat({ courseId: course.id, courseCode: course.code, title: "New chat" })
+                      ? onSwap({ courseId: course.id, courseCode: course.code, title: "New chat" })
                       : setSwitched(course.id === draft.courseId ? null : { courseId: course.id, courseCode: course.code })
                   }
                 />
@@ -260,7 +327,8 @@ export default function Chat() {
               )}
             </Animated.View>
           ) : (
-            <Skeleton className="h-5 w-40 rounded-md" />
+            // Blank while the chat loads, so a switch clears the old title first.
+            <View className="h-8" />
           )}
         </View>
       </View>
@@ -289,45 +357,50 @@ export default function Chat() {
             </View>
           </Animated.ScrollView>
         </Animated.View>
+      ) : loading ? (
+        // Blank while the chat loads; the feed fades in once it's here.
+        <View style={{ flex: 1 }} />
       ) : (
-        <KeyboardAwareLegendList
-          ref={listRef}
-          data={items}
-          keyExtractor={(item) => item.id}
-          extraData={rowState}
-          estimatedItemSize={120}
-          renderItem={({ item }) =>
-            item.kind === "thinking" ? (
-              <Thinking withPhoto={item.withPhoto} />
-            ) : item.kind === "reply" ? (
-              <ReplyVersions
-                versions={item.versions}
-                picked={picked[item.id]}
-                onPick={(index) => {
-                  setRevealId(null);
-                  setPicked((p) => ({ ...p, [item.id]: index }));
-                }}
-                revealId={revealId}
-                viewerRole={user?.role ?? "student"}
-                onRetry={item.id === latestReplyId ? retry : undefined}
-                retrying={retryingId === item.id}
-                onFlag={user?.role === "student" ? (message) => setFlagId(message.id) : undefined}
-              />
-            ) : (
-              <SentMessage message={item.message} localUri={item.localUri} pending={item.pending} />
-            )
-          }
-          contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 12 }}
-          initialScrollAtEnd
-          maintainScrollAtEnd
-          maintainVisibleContentPosition
-          anchoredEndSpace={anchorIndex !== undefined ? { anchorIndex } : undefined}
-          contentInsetEndAdjustment={contentInsetEndAdjustment}
-          freeze={freeze}
-          keyboardDismissMode="interactive"
-          keyboardOffset={insets.bottom}
-          style={{ flex: 1 }}
-        />
+        <Animated.View entering={FadeIn.duration(250)} style={{ flex: 1 }}>
+          <KeyboardAwareLegendList
+            ref={listRef}
+            data={items}
+            keyExtractor={(item) => item.id}
+            extraData={rowState}
+            estimatedItemSize={120}
+            renderItem={({ item }) =>
+              item.kind === "thinking" ? (
+                <Thinking withPhoto={item.withPhoto} />
+              ) : item.kind === "reply" ? (
+                <ReplyVersions
+                  versions={item.versions}
+                  picked={picked[item.id]}
+                  onPick={(index) => {
+                    setRevealId(null);
+                    setPicked((p) => ({ ...p, [item.id]: index }));
+                  }}
+                  revealId={revealId}
+                  viewerRole={user?.role ?? "student"}
+                  onRetry={item.id === latestReplyId ? retry : undefined}
+                  retrying={retryingId === item.id}
+                  onFlag={user?.role === "student" ? (message) => setFlagId(message.id) : undefined}
+                />
+              ) : (
+                <SentMessage message={item.message} localUri={item.localUri} pending={item.pending} />
+              )
+            }
+            contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 12 }}
+            initialScrollAtEnd
+            maintainScrollAtEnd
+            maintainVisibleContentPosition
+            anchoredEndSpace={anchorIndex !== undefined ? { anchorIndex } : undefined}
+            contentInsetEndAdjustment={contentInsetEndAdjustment}
+            freeze={freeze}
+            keyboardDismissMode="interactive"
+            keyboardOffset={insets.bottom}
+            style={{ flex: 1 }}
+          />
+        </Animated.View>
       )}
 
       <KeyboardStickyView offset={{ closed: 0, opened: insets.bottom }} style={empty ? undefined : { position: "absolute", left: 0, right: 0, bottom: 0 }}>
@@ -349,15 +422,6 @@ export default function Chat() {
 
       <AttachSheet isOpen={sheetOpen} onOpenChange={setSheetOpen} onChoose={choose} />
       <FlagSheet isOpen={flagId !== null} onClose={() => setFlagId(null)} onSubmit={report} />
-      {user?.role === "student" ? (
-        <ChatDrawer
-          open={drawerOpen}
-          onClose={() => setDrawerOpen(false)}
-          courseId={data?.thread.courseId ?? chat.courseId}
-          courseCode={thread?.courseCode ?? chat.courseCode}
-          activeId={threadId}
-        />
-      ) : null}
     </View>
   );
 }
