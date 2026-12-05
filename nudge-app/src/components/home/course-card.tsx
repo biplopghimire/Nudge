@@ -28,14 +28,17 @@ export function CourseCard({
         scale={0.98}
         accessibilityRole="button"
         accessibilityLabel={`${course.code}, ${course.teacherName}. Start a chat`}
-        className="flex-row items-center overflow-hidden rounded-3xl bg-surface-secondary"
+        className="flex-row items-center rounded-3xl bg-surface-secondary p-2.5"
         style={{ borderCurve: "continuous" }}
       >
+        {/* A rounded square in the course's colour, its icon tucked toward the bottom right and cut off by the edge. */}
         <View
-          className="h-[84px] w-[84px] items-center justify-center rounded-3xl"
+          className="h-[92px] w-[92px] overflow-hidden rounded-[20px]"
           style={{ backgroundColor: color, borderCurve: "continuous" }}
         >
-          <Icon name={icon} size={30} color="#FFFFFF" weight="bold" />
+          <View style={{ position: "absolute", right: -8, bottom: -8, opacity: 0.55 }}>
+            <Icon name={icon} size={58} color="#FFFFFF" weight="bold" />
+          </View>
         </View>
         <View className="flex-1 px-4">
           <Text className="text-[20px] font-semibold text-foreground" numberOfLines={1}>

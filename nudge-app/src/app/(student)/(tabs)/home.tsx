@@ -48,8 +48,8 @@ export default function Home() {
       <SectionLabel>Courses</SectionLabel>
       {isLoading ? (
         <View className="gap-3">
-          <Skeleton className="h-[84px] rounded-3xl" />
-          <Skeleton className="h-[84px] rounded-3xl" />
+          <Skeleton className="h-[112px] rounded-3xl" />
+          <Skeleton className="h-[112px] rounded-3xl" />
         </View>
       ) : data && data.courses.length > 0 ? (
         <View className="gap-3">
