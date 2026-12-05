@@ -29,7 +29,7 @@ import { haptics } from "@/lib/haptics";
 import { pendingPhoto } from "@/lib/pending-photo";
 import { keys, useThread } from "@/lib/queries";
 import { firstVersionId, groupReplies } from "@/lib/reply-versions";
-import { NEW_CHAT_ID, type ChatDraft } from "@/lib/start-chat";
+import { NEW_CHAT_ID, swapChat, type ChatDraft } from "@/lib/start-chat";
 
 type Item =
   | { kind: "message"; id: string; message: Message; localUri?: string; pending?: boolean }
@@ -251,10 +251,7 @@ export default function Chat() {
                   onSwitch={(course) =>
                     // A saved chat belongs to its class, so switching opens a new chat in the other one.
                     threadId
-                      ? router.replace({
-                          pathname: "/chat/[id]",
-                          params: { id: NEW_CHAT_ID, courseId: course.id, courseCode: course.code, title: "New chat" },
-                        })
+                      ? swapChat({ courseId: course.id, courseCode: course.code, title: "New chat" })
                       : setSwitched(course.id === draft.courseId ? null : { courseId: course.id, courseCode: course.code })
                   }
                 />

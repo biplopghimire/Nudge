@@ -15,7 +15,7 @@ import { Tappable } from "@/components/ui/tappable";
 import { courseChatGroups } from "@/lib/chat-history";
 import { relativeTime } from "@/lib/format";
 import { useThreads } from "@/lib/queries";
-import { NEW_CHAT_ID } from "@/lib/start-chat";
+import { swapChat } from "@/lib/start-chat";
 
 type Props = {
   open: boolean;
@@ -42,14 +42,14 @@ function DrawerContent({ onClose, courseId, courseCode, activeId }: Omit<Props, 
 
   function open(id: string) {
     onClose();
-    if (id !== activeId) router.replace({ pathname: "/chat/[id]", params: { id } });
+    if (id !== activeId) swapChat({ id });
   }
 
   function newChat() {
     onClose();
     // Already on an unsaved chat: it is the new chat.
     if (activeId === null || !courseId) return;
-    router.replace({ pathname: "/chat/[id]", params: { id: NEW_CHAT_ID, courseId, courseCode, title: "New chat" } });
+    swapChat({ courseId, courseCode, title: "New chat" });
   }
 
   return (

@@ -7,6 +7,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 
 import { AuthProvider, useAuth } from "@/lib/auth";
+import { SWAP_PARAM } from "@/lib/start-chat";
 
 import "../global.css";
 
@@ -59,7 +60,13 @@ function Routes(): ReactNode {
         <Stack.Screen name="(teacher)" options={{ animation: "fade" }} />
       </Stack.Protected>
       <Stack.Protected guard={signedIn}>
-        <Stack.Screen name="chat/[id]" />
+        {/* Switching chats from the sidebar or class menu swaps the feed in place, with no slide. */}
+        <Stack.Screen
+          name="chat/[id]"
+          options={({ route }) => ({
+            animation: (route.params as Record<string, string> | undefined)?.[SWAP_PARAM] ? "none" : "default",
+          })}
+        />
         <Stack.Screen name="camera" options={{ presentation: "fullScreenModal", animation: "slide_from_bottom" }} />
       </Stack.Protected>
     </Stack>

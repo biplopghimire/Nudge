@@ -12,6 +12,19 @@ export function startChat(draft: ChatDraft) {
 }
 
 /**
+ * Show another chat in place of the open one, with no slide: the sidebar and
+ * the header's class menu use it, so it reads as the feed changing rather than
+ * a new screen. Pass `{ id }` for a saved chat or a draft for a new one.
+ */
+export function swapChat(params: { id: string } | ChatDraft) {
+  const target = "id" in params ? params : { id: NEW_CHAT_ID, ...params };
+  router.replace({ pathname: "/chat/[id]", params: { ...target, [SWAP_PARAM]: "1" } });
+}
+
+/** Marks a chat opened by `swapChat`, so the stack shows it without animating. */
+export const SWAP_PARAM = "swap";
+
+/**
  * The course a new chat should open in when the student hasn't picked one (the
  * compose button on Chats): the course of their most recent chat, else their
  * first course. Null when they have no courses.
