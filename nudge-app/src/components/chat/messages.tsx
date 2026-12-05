@@ -9,6 +9,7 @@ import Animated, {
   FadeIn,
   FadeInUp,
   useAnimatedStyle,
+  useDerivedValue,
   useReducedMotion,
   useSharedValue,
   withRepeat,
@@ -38,6 +39,8 @@ const PHOTO = { width: 176, height: 220 };
 const CHEER_MS = 2200;
 /** The column the avatar sits in, so replies line up whichever avatar they have. */
 const AVATAR_SLOT = 34;
+/** How much bigger the avatar is at the top of its thank-you hop. */
+const CHEER_GROWTH = 1.4;
 
 /** Where a long-pressed message is on screen, for the menu to open beside it. */
 export type Anchor = { x: number; y: number; width: number; height: number };
@@ -201,20 +204,27 @@ function ReplyAvatar({
     const timer = setTimeout(() => setSettled(true), CHEER_MS);
     return () => clearTimeout(timer);
   }, [cheer, writing, hop]);
-  // It grows as it hops, so the sparkles read at this size.
-  const style = useAnimatedStyle(() => ({
-    transform: [{ translateY: hop.value }, { scale: 1 - hop.value / 30 }],
-  }));
+  // It grows as it hops, so the sparkles read at this size. The avatar is drawn at its peak size and
+  // zoomed inside the drawing, because scaling its view would stretch a bitmap and blur it (#104).
+  const lift = useAnimatedStyle(() => ({ transform: [{ translateY: hop.value }] }));
+  const zoom = useDerivedValue(() => (1 - hop.value / 30) / CHEER_GROWTH);
 
   return (
     <View style={{ width: AVATAR_SLOT, alignItems: "center" }}>
       {live ? (
-        <Animated.View style={style}>
-          <NudgeAvatar
-            size={AVATAR_SLOT}
-            state={cheering ? "happy" : writing ? "reading" : "idle"}
-            effects={cheering}
-          />
+        <Animated.View
+          pointerEvents="none"
+          style={[{ width: AVATAR_SLOT, height: AVATAR_SLOT * (100 / 120) }, lift]}
+          className="items-center justify-center"
+        >
+          <View style={{ position: "absolute" }}>
+            <NudgeAvatar
+              size={AVATAR_SLOT * CHEER_GROWTH}
+              state={cheering ? "happy" : writing ? "reading" : "idle"}
+              effects={cheering}
+              zoom={zoom}
+            />
+          </View>
         </Animated.View>
       ) : (
         <View className="pt-0.5">

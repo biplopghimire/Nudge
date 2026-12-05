@@ -19,6 +19,7 @@ import { Image, View } from "react-native";
 import Animated, {
   cancelAnimation,
   Easing,
+  FadeIn,
   useAnimatedStyle,
   useDerivedValue,
   useSharedValue,
@@ -26,13 +27,13 @@ import Animated, {
   withRepeat,
   withSpring,
   withTiming,
-  ZoomIn,
 } from "react-native-reanimated";
 import { useCSSVariable } from "uniwind";
 
 import { CANVAS_MARK } from "@/components/brand/canvas-logo";
 import { NudgeAvatar } from "@/components/brand/nudge-avatar";
 import { Icon } from "@/components/ui/icon";
+import { enterPop, timings } from "@/lib/motion";
 
 const DEFAULT_HEIGHT = 176;
 const TILE = 68;
@@ -40,7 +41,11 @@ const NODE = 30;
 const DOT_GAP = 16;
 const CANVAS_RED = "#e4262a";
 
-/** The white frame around each logo, lifted off the panel like the app's other cards. */
+/**
+ * The white frame around each logo, lifted off the panel like the app's other cards. The frame
+ * zooms in and the logo fades in on top at full size: zooming the axolotl's view would stretch
+ * its drawing, and it stayed blurry on first load (#107).
+ */
 function Tile({
   children,
   delay,
@@ -51,22 +56,26 @@ function Tile({
   className?: string;
 }) {
   return (
-    <Animated.View
-      entering={ZoomIn.delay(delay).springify().damping(16)}
-      className={`items-center justify-center border border-separator ${className}`}
-      style={{
-        width: TILE,
-        height: TILE,
-        borderRadius: 22,
-        borderCurve: "continuous",
-        shadowColor: "#0f1b1d",
-        shadowOpacity: 0.08,
-        shadowRadius: 14,
-        shadowOffset: { width: 0, height: 6 },
-      }}
-    >
-      {children}
-    </Animated.View>
+    <View style={{ width: TILE, height: TILE }} className="items-center justify-center">
+      <Animated.View
+        entering={enterPop(delay)}
+        className={`border border-separator ${className}`}
+        style={{
+          position: "absolute",
+          width: TILE,
+          height: TILE,
+          borderRadius: 22,
+          borderCurve: "continuous",
+          shadowColor: "#0f1b1d",
+          shadowOpacity: 0.08,
+          shadowRadius: 14,
+          shadowOffset: { width: 0, height: 6 },
+        }}
+      />
+      <Animated.View entering={FadeIn.duration(timings.base.duration).delay(delay + 80)}>
+        {children}
+      </Animated.View>
+    </View>
   );
 }
 
