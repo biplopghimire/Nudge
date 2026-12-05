@@ -7,7 +7,7 @@ import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { NudgeMark } from "@/components/brand/nudge-avatar";
+import { NudgeAvatar } from "@/components/brand/nudge-avatar";
 import { Icon } from "@/components/ui/icon";
 import { Segmented } from "@/components/ui/segmented";
 import { Tappable } from "@/components/ui/tappable";
@@ -80,8 +80,9 @@ export default function Welcome() {
       keyboardShouldPersistTaps="handled"
     >
       <Animated.View entering={enterUp()} className="items-center">
-        <NudgeMark size={88} />
-        <Text className="mt-6 text-[34px] font-bold tracking-tight text-foreground">Nudge</Text>
+        {/* Just the axolotl, no tile behind it. */}
+        <NudgeAvatar size={104} />
+        <Text className="mt-3 text-[34px] font-bold tracking-tight text-foreground">Nudge</Text>
         <Text className="mt-2 text-center text-[16px] leading-6 text-muted">
           Help from your own course materials,{"\n"}not the whole internet.
         </Text>
