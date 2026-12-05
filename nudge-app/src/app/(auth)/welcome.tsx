@@ -81,8 +81,8 @@ export default function Welcome() {
     >
       <Animated.View entering={enterUp()} className="items-center">
         {/* Just the axolotl, no tile behind it. */}
-        <NudgeAvatar size={104} />
-        <Text className="mt-3 text-[34px] font-bold tracking-tight text-foreground">Nudge</Text>
+        <NudgeAvatar size={120} />
+        <Text className="mt-1 text-[34px] font-bold tracking-tight text-foreground">Nudge</Text>
         <Text className="mt-2 text-center text-[16px] leading-6 text-muted">
           Help from your own course materials,{"\n"}not the whole internet.
         </Text>
