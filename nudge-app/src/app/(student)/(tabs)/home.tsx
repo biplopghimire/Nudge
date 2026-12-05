@@ -23,7 +23,9 @@ export default function Home() {
       tabBar
       refreshControl={<RefreshControl {...pullToRefresh} />}
     >
-      <LargeTitle caption={greetingDate()} title="Ready to work?" trailing={<NudgeAvatar size={64} />} />
+      {/* A little extra room above the title now that the top row is gone. */}
+      <View className="h-6" />
+      <LargeTitle caption={greetingDate()} title="Ready to work?" trailing={<NudgeAvatar size={76} />} />
 
       {isLoading ? (
         <Skeleton className="h-[132px] rounded-3xl" />
