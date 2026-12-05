@@ -1,28 +1,32 @@
 import type { ThreadSummary } from "@api";
 import { router } from "expo-router";
 import { SearchField, Skeleton } from "heroui-native";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { RefreshControl, View } from "react-native";
-import Animated from "react-native-reanimated";
+import Animated, { useSharedValue, withSpring } from "react-native-reanimated";
 
 import { NudgeMark } from "@/components/brand/nudge-avatar";
 import { ChatRow } from "@/components/chats/chat-row";
 import { ContinueCard } from "@/components/chats/continue-card";
 import { CourseChips } from "@/components/chats/course-chips";
+import { AskBar } from "@/components/home/ask-bar";
 import { EmptyState } from "@/components/ui/list";
 import { IconButton, LargeTitle, Screen, SectionLabel } from "@/components/ui/screen";
+import { ACCESSORY_RISE, PILL_HEIGHT } from "@/components/ui/tab-bar";
 import { dayGroup } from "@/lib/format";
-import { enterFade } from "@/lib/motion";
+import { enterFade, springs } from "@/lib/motion";
 import { usePullToRefresh } from "@/lib/pull-to-refresh";
 import { useStudentCourses, useThreads } from "@/lib/queries";
 import { newChatCourse, startChat } from "@/lib/start-chat";
+import { type TabBarAccessory, useTabBarAccessory } from "@/lib/tab-bar-accessory";
 
 const openChat = (thread: ThreadSummary) => router.push({ pathname: "/chat/[id]", params: { id: thread.id } });
 
 /**
  * Chats, laid out like main's in the simple style: pills to show one course, the
  * latest chat as a large card to pick up where you left off, and the rest by day,
- * each with its course's tile. Search opens from the header.
+ * each with its course's tile. Search opens from the header, and Ask Nudge floats
+ * above the tabs to start a new chat.
  */
 export default function Chats() {
   const { data, isLoading, refetch } = useThreads();
@@ -59,33 +63,58 @@ export default function Chats() {
   }
   const groups = [...byGroup.entries()];
 
-  function newChat() {
-    // Courses are normally cached from Home. If they haven't loaded, Home is where to pick one.
-    if (!courseData) return router.navigate("/home");
-    // With one course picked, the new chat goes there.
-    const target =
-      courseData.courses.find((c) => c.code === course) ?? newChatCourse(courseData.courses, threads);
-    if (!target) return router.push("/join");
-    startChat({ courseId: target.id, courseCode: target.code, title: "New chat" });
-  }
+  // Ask Nudge starts a chat in the course you're looking at, else the one you chatted in last.
+  const askCourse =
+    (course && courseData?.courses.find((c) => c.code === course)) ||
+    (courseData ? newChatCourse(courseData.courses, threads) : null);
+  const askId = askCourse?.id;
+  const askCode = askCourse?.code;
+  const several = (courseData?.courses.length ?? 0) > 1;
+  // Scrolling down shrinks the bar into a bubble beside the tabs (1); back at the top it's full width (0).
+  const collapse = useSharedValue(0);
+  const collapsed = useRef(false);
+  const askBar = useMemo<TabBarAccessory | null>(
+    () =>
+      askId && askCode
+        ? ({ pillWidth }) => (
+            <AskBar
+              collapse={collapse}
+              pillWidth={pillWidth}
+              label={several ? `Ask about ${askCode}…` : undefined}
+              onPress={() => startChat({ courseId: askId, courseCode: askCode, title: "New chat" })}
+            />
+          )
+        : null,
+    [askId, askCode, several, collapse],
+  );
+  useTabBarAccessory("chats", askBar);
 
   let index = 0;
   return (
-    <Screen tabBar refreshControl={<RefreshControl {...pullToRefresh} />}>
+    <Screen
+      tabBar
+      refreshControl={<RefreshControl {...pullToRefresh} />}
+      onScroll={(event) => {
+        const y = event.nativeEvent.contentOffset.y;
+        const next = collapsed.current ? y > 24 : y > 56;
+        if (next !== collapsed.current) {
+          collapsed.current = next;
+          collapse.set(withSpring(next ? 1 : 0, springs.smooth));
+        }
+      }}
+      scrollEventThrottle={16}
+    >
       <LargeTitle
         title="Chats"
         trailing={
-          <View className="flex-row gap-2">
-            <IconButton
-              icon={searching ? "close" : "search"}
-              label={searching ? "Close search" : "Search chats"}
-              onPress={() => {
-                if (searching) setQuery("");
-                setSearching(!searching);
-              }}
-            />
-            <IconButton icon="compose" label="New chat" tone="accent" onPress={newChat} />
-          </View>
+          <IconButton
+            icon={searching ? "close" : "search"}
+            label={searching ? "Close search" : "Search chats"}
+            onPress={() => {
+              if (searching) setQuery("");
+              setSearching(!searching);
+            }}
+          />
         }
       />
 
@@ -114,7 +143,7 @@ export default function Chats() {
         <EmptyState
           art={<NudgeMark size={72} />}
           title={q ? "No chats match" : course ? `No ${course} chats yet` : "No chats yet"}
-          body={q ? "Try a different word." : "Tap the pencil above to start one."}
+          body={q ? "Try a different word." : "Ask Nudge below to start one."}
         />
       ) : (
         <>
@@ -129,6 +158,8 @@ export default function Chats() {
           ))}
         </>
       )}
+      {/* Room for Ask Nudge above the tabs, so the list's end is never under it. */}
+      <View style={{ height: PILL_HEIGHT + ACCESSORY_RISE }} />
     </Screen>
   );
 }
