@@ -1,6 +1,7 @@
 import type { CanvasCourse } from "@api";
-import { router } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import { BottomSheet, Button, Spinner } from "heroui-native";
+import { useCallback } from "react";
 import { ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -8,8 +9,18 @@ import { CanvasTile } from "@/components/brand/canvas-logo";
 import { Icon } from "@/components/ui/icon";
 import { Tappable } from "@/components/ui/tappable";
 import { ApiError } from "@/lib/api";
-import { canvasSubtitle } from "@/lib/canvas-connect";
+import { canvasConnectResume, canvasSubtitle } from "@/lib/canvas-connect";
 import { useCanvasConnection, useCanvasCourses } from "@/lib/queries";
+
+/**
+ * How long the sheet takes to animate away. The sheet lives in its own window on iOS, and a
+ * screen opened while it's still closing can be dropped (the Canvas review never appeared
+ * after picking a course in New course), so the next screen opens once it's gone.
+ */
+export const SHEET_CLOSE_MS = 350;
+
+/** How long the Canvas setup guide takes to slide away before the picker opens again. */
+export const REOPEN_AFTER_SETUP_MS = 450;
 
 /** Pick one of the teacher's Canvas courses. Offers the setup guide when Canvas isn't connected yet. */
 export function CanvasSheet({
@@ -22,6 +33,18 @@ export function CanvasSheet({
   onPick: (course: CanvasCourse) => void;
 }) {
   const insets = useSafeAreaInsets();
+  const closeThen = (next: () => void) => {
+    onOpenChange(false);
+    setTimeout(next, SHEET_CLOSE_MS);
+  };
+  // Back from connecting Canvas: carry on to picking a course instead of starting over.
+  useFocusEffect(
+    useCallback(() => {
+      if (!canvasConnectResume.take()) return;
+      const timer = setTimeout(() => onOpenChange(true), REOPEN_AFTER_SETUP_MS);
+      return () => clearTimeout(timer);
+    }, [onOpenChange])
+  );
   const connection = useCanvasConnection();
   const connected = connection.data?.connection.connected === true;
   const { data, error, isPending, refetch } = useCanvasCourses(isOpen && connected);
@@ -68,8 +91,8 @@ export function CanvasSheet({
                 size="lg"
                 className="mt-2 w-full rounded-full"
                 onPress={() => {
-                  onOpenChange(false);
-                  router.push("/canvas/connect");
+                  canvasConnectResume.start();
+                  closeThen(() => router.push("/canvas/connect"));
                 }}
               >
                 <Button.Label>Set up Canvas</Button.Label>
@@ -103,10 +126,7 @@ export function CanvasSheet({
                     {section.courses.map((course, index) => (
                       <Tappable
                         key={course.id}
-                        onPress={() => {
-                          onOpenChange(false);
-                          onPick(course);
-                        }}
+                        onPress={() => closeThen(() => onPick(course))}
                         scale={0.98}
                         className={`flex-row items-center gap-3 px-1 py-3 ${index < section.courses.length - 1 ? "border-b border-separator" : ""}`}
                         accessibilityRole="button"

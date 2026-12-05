@@ -1,87 +1,185 @@
+import type { StudentCourseSummary } from "@api";
 import { router } from "expo-router";
 import { Button, Skeleton } from "heroui-native";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { RefreshControl, Text, View } from "react-native";
+import { useSharedValue, withSpring, withTiming } from "react-native-reanimated";
 
 import { NudgeMark } from "@/components/brand/nudge-avatar";
-import { UpNextCard } from "@/components/home/up-next-card";
+import { AskBar } from "@/components/home/ask-bar";
+import { CourseCarousel } from "@/components/home/course-carousel";
+import { HomeHero } from "@/components/home/home-hero";
 import { Icon } from "@/components/ui/icon";
-import { Badge, EmptyState, Row } from "@/components/ui/list";
-import { LargeTitle, Screen, SectionLabel } from "@/components/ui/screen";
+import { EmptyState } from "@/components/ui/list";
+import { Screen } from "@/components/ui/screen";
+import { ACCESSORY_RISE, PILL_HEIGHT } from "@/components/ui/tab-bar";
 import { Tappable } from "@/components/ui/tappable";
 import { useAuth } from "@/lib/auth";
+import { accessoryFor, studentMood } from "@/lib/axolotl-mood";
+import { carouselOrder } from "@/lib/course-look";
 import { greetingDate, initials } from "@/lib/format";
-import { useStudentCourses } from "@/lib/queries";
+import { springs } from "@/lib/motion";
 import { usePullToRefresh } from "@/lib/pull-to-refresh";
+import { useStudentCourses } from "@/lib/queries";
 import { startChat } from "@/lib/start-chat";
+import { type TabBarAccessory, useTabBarAccessory } from "@/lib/tab-bar-accessory";
 
+/** How long the axolotl celebrates after a refresh lands. */
+const CELEBRATE_MS = 900;
+
+/**
+ * Student Home: the axolotl leads with what's due next and an offer to start it, then the
+ * courses as a curved carousel of glass cards, the one due soonest in the middle. Ask Nudge
+ * floats above the tabs and asks about whichever course is in the middle.
+ */
 export default function Home() {
   const { user } = useAuth();
   const { data, isLoading, refetch } = useStudentCourses();
   const pullToRefresh = usePullToRefresh(refetch);
-  const upNext = data?.upNext;
+  const upNext = data?.upNext ?? null;
+  const { courses, start } = useMemo(
+    () => carouselOrder(data?.courses ?? [], upNext?.courseId),
+    [data?.courses, upNext?.courseId]
+  );
+
+  const [focusedId, setFocusedId] = useState<string | null>(null);
+  const focused = courses.find((c) => c.id === focusedId) ?? courses[start];
+
+  // Starting a chat in a course; about the work due, when that's the course's.
+  const openCourse = (course: StudentCourseSummary) =>
+    upNext && upNext.courseId === course.id
+      ? startChat({
+          courseId: course.id,
+          courseCode: course.code,
+          assignmentId: upNext.id,
+          title: upNext.shortTitle,
+        })
+      : startChat({ courseId: course.id, courseCode: course.code, title: "New chat" });
+
+  // The axolotl stretches with the pull, thinks while it refreshes, and hops when it lands.
+  const pull = useSharedValue(0);
+  const dragging = useRef(false);
+  const [celebrating, setCelebrating] = useState(false);
+  const wasRefreshing = useRef(false);
+  useEffect(() => {
+    if (wasRefreshing.current && !pullToRefresh.refreshing) {
+      setCelebrating(true);
+      const timer = setTimeout(() => setCelebrating(false), CELEBRATE_MS);
+      wasRefreshing.current = false;
+      return () => clearTimeout(timer);
+    }
+    wasRefreshing.current = pullToRefresh.refreshing;
+  }, [pullToRefresh.refreshing]);
+
+  // Ask Nudge is a full bar at the top of the page and shrinks to a bubble once scrolled.
+  const collapse = useSharedValue(0);
+  const collapsed = useRef(false);
+  const askId = focused?.id;
+  const askCode = focused?.code;
+  const several = courses.length > 1;
+  const askBar = useMemo<TabBarAccessory | null>(
+    () =>
+      askId && askCode
+        ? ({ pillWidth }) => (
+            <AskBar
+              collapse={collapse}
+              pillWidth={pillWidth}
+              label={several ? `Ask about ${askCode}…` : undefined}
+              onPress={() => startChat({ courseId: askId, courseCode: askCode, title: "New chat" })}
+            />
+          )
+        : null,
+    [askId, askCode, several, collapse]
+  );
+  useTabBarAccessory("home", askBar);
+
+  const now = new Date();
+  const mood = studentMood({ upNext, hasCourses: courses.length > 0, now });
 
   return (
     <Screen
       tabBar
-      refreshControl={<RefreshControl {...pullToRefresh} />}
+      refreshControl={<RefreshControl {...pullToRefresh} tintColor="transparent" />}
+      onScrollBeginDrag={() => {
+        dragging.current = true;
+      }}
+      onScrollEndDrag={() => {
+        dragging.current = false;
+        pull.set(withTiming(0, { duration: 160 }));
+      }}
+      onScroll={(event) => {
+        const y = event.nativeEvent.contentOffset.y;
+        if (dragging.current) pull.set(Math.max(0, -y));
+        const next = collapsed.current ? y > 24 : y > 56;
+        if (next !== collapsed.current) {
+          collapsed.current = next;
+          collapse.set(withSpring(next ? 1 : 0, springs.smooth));
+        }
+      }}
+      scrollEventThrottle={16}
     >
-      <View className="mb-4 flex-row items-center justify-between">
-        <NudgeMark size={40} />
+      <View className="mb-4 flex-row items-center justify-end">
         <Tappable
           onPress={() => router.navigate("/profile")}
-          className="h-9 w-9 items-center justify-center rounded-full bg-surface-secondary"
+          className="h-10 w-10 items-center justify-center rounded-full bg-surface-secondary"
           accessibilityLabel="Profile"
         >
-          <Text className="text-[14px] font-semibold text-foreground">{initials(user?.name ?? "")}</Text>
+          <Text className="text-[14px] font-semibold text-foreground">
+            {initials(user?.name ?? "")}
+          </Text>
         </Tappable>
       </View>
 
-      <LargeTitle caption={greetingDate()} title="Ready to work?" />
+      <HomeHero
+        title="Ready to work?"
+        caption={greetingDate()}
+        mood={mood}
+        state={pullToRefresh.refreshing ? "thinking" : celebrating ? "happy" : undefined}
+        accessory={accessoryFor(now)}
+        stretch={pull}
+        swimKey="home"
+        onBubble={
+          upNext
+            ? () =>
+                startChat({
+                  courseId: upNext.courseId,
+                  courseCode: upNext.courseCode,
+                  assignmentId: upNext.id,
+                  title: upNext.shortTitle,
+                })
+            : undefined
+        }
+      />
 
       {isLoading ? (
-        <Skeleton className="h-[132px] rounded-3xl" />
-      ) : data && data.courses.length > 0 ? (
-        // With no courses yet, the "No courses yet" state below says what to do instead.
-        <UpNextCard
-          assignment={upNext ?? null}
-          onStart={(assignment) =>
-            startChat({
-              courseId: assignment.courseId,
-              courseCode: assignment.courseCode,
-              assignmentId: assignment.id,
-              title: assignment.shortTitle,
-            })
-          }
-        />
-      ) : null}
-
-      <SectionLabel>Courses</SectionLabel>
-      {isLoading ? (
-        <View className="gap-3">
-          <Skeleton className="h-12 rounded-xl" />
-          <Skeleton className="h-12 rounded-xl" />
-        </View>
-      ) : data && data.courses.length > 0 ? (
-        <View>
-          {data.courses.map((course, index) => (
-            <Row
-              key={course.id}
-              index={index + 1}
-              title={course.code}
-              // Blush marks the course whose assignment is in the Up next card; the rest are mint.
-              trailing={
-                course.nextDue ? (
-                  <Badge tone={course.id === upNext?.courseId ? "blush" : "mint"}>{course.nextDue}</Badge>
-                ) : undefined
-              }
-              onPress={() => startChat({ courseId: course.id, courseCode: course.code, title: "New chat" })}
-            />
-          ))}
-          <Tappable onPress={() => router.push("/join")} className="flex-row items-center gap-2 py-4" accessibilityRole="button">
-            <Icon name="plus" size={14} color="muted" />
-            <Text className="text-[15px] font-medium text-muted">Add course</Text>
-          </Tappable>
-        </View>
+        <Skeleton className="mt-8 h-72 rounded-[30px]" />
+      ) : courses.length > 0 ? (
+        <>
+          <View className="mb-1 mt-7 flex-row items-center justify-between">
+            <Text className="text-[13px] font-semibold uppercase tracking-wider text-muted">
+              Courses
+            </Text>
+            <Tappable
+              onPress={() => router.push("/join")}
+              hitSlop={10}
+              className="flex-row items-center gap-1"
+              accessibilityRole="button"
+              accessibilityLabel="Add course"
+            >
+              <Icon name="plus" size={12} color="accent" />
+              <Text className="text-[14px] font-semibold text-accent">Add</Text>
+            </Tappable>
+          </View>
+          <CourseCarousel
+            courses={courses}
+            start={start}
+            dueSoonId={upNext?.courseId}
+            onFocus={(course) => setFocusedId(course.id)}
+            onOpen={openCourse}
+          />
+          {/* Room for Ask Nudge above the tabs, so the page's end is never under it. */}
+          <View style={{ height: PILL_HEIGHT + ACCESSORY_RISE }} />
+        </>
       ) : (
         <EmptyState
           art={<NudgeMark size={72} />}

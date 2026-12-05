@@ -12,7 +12,8 @@ jest.mock("react-native-reanimated", () => {
   const { View } = require("react-native");
   const builder = () => {
     const chain: Record<string, unknown> = {};
-    for (const step of ["delay", "springify", "damping", "stiffness", "mass", "duration"]) chain[step] = () => chain;
+    for (const step of ["delay", "springify", "damping", "stiffness", "mass", "duration"])
+      chain[step] = () => chain;
     return chain;
   };
   const noop = () => ({});
@@ -55,5 +56,30 @@ describe("NudgeAvatar", () => {
   it("keeps swaying and breathing when idle", async () => {
     await render(<NudgeAvatar state="idle" />);
     expect(mockWithRepeat).toHaveBeenCalledTimes(3);
+  });
+
+  it("keeps its eyes shut when sleepy: no blink loop", async () => {
+    await render(<NudgeAvatar state="sleepy" />);
+    // Sway and breathing only.
+    expect(mockWithRepeat).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps its eyes shut when shy, so it can't see a password", async () => {
+    await render(<NudgeAvatar state="shy" />);
+    expect(mockWithRepeat).toHaveBeenCalledTimes(2);
+  });
+
+  it("holds still when alert: wide eyes, no shiver", async () => {
+    await render(<NudgeAvatar state="alert" />);
+    // Sway, breathing and blink only.
+    expect(mockWithRepeat).toHaveBeenCalledTimes(3);
+  });
+
+  it("only loops its extras when they're drawn", async () => {
+    await render(<NudgeAvatar state="thinking" />);
+    expect(mockWithRepeat).toHaveBeenCalledTimes(3);
+    mockWithRepeat.mockClear();
+    await render(<NudgeAvatar state="thinking" effects />);
+    expect(mockWithRepeat).toHaveBeenCalledTimes(4);
   });
 });

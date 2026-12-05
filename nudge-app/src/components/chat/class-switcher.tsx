@@ -7,6 +7,7 @@ import { router } from "expo-router";
 import { Menu, Separator } from "heroui-native";
 import { Text, View } from "react-native";
 
+import { useCourseLook } from "@/components/ui/course-glass";
 import { Icon } from "@/components/ui/icon";
 import { haptics } from "@/lib/haptics";
 import { useStudentCourses } from "@/lib/queries";
@@ -39,17 +40,21 @@ export function ClassSwitcher({ locked, ...rest }: Props) {
 function SwitchMenu({ courseId, courseCode, onSwitch }: Omit<Props, "locked">) {
   const { data } = useStudentCourses();
   const courses = data?.courses ?? [];
+  const { palette } = useCourseLook(courseCode);
 
   return (
     <Menu>
       <Menu.Trigger
-        className="flex-row items-center gap-1.5 rounded-full border border-accent bg-mint-soft px-3 py-1.5"
+        className="flex-row items-center gap-1.5 rounded-full border px-3 py-1.5"
+        style={{ backgroundColor: palette.haze, borderColor: palette.strong }}
         accessibilityRole="button"
         accessibilityLabel={`Class ${courseCode}. Switch class`}
         onPress={() => haptics.tap()}
       >
-        <Text className="text-[13px] font-semibold text-mint-foreground">{courseCode}</Text>
-        <Icon name="chevronDown" size={10} color="mint-foreground" />
+        <Text className="text-[13px] font-semibold" style={{ color: palette.ink }}>
+          {courseCode}
+        </Text>
+        <Icon name="chevronDown" size={10} color={palette.ink} />
       </Menu.Trigger>
       <Menu.Portal>
         <Menu.Overlay />

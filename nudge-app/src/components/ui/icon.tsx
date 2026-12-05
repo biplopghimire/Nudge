@@ -18,6 +18,7 @@ const ICONS = {
   chevronDown: ["chevron.down", "chevron-down"],
   menu: ["line.3.horizontal", "menu"],
   send: ["arrow.up", "arrow-up"],
+  arrowDown: ["arrow.down", "arrow-down"],
   camera: ["camera.fill", "camera"],
   photo: ["photo.on.rectangle", "images"],
   file: ["doc.fill", "document"],
@@ -49,6 +50,15 @@ const ICONS = {
   lock: ["lock.fill", "lock-closed"],
   flash: ["bolt.fill", "flash"],
   trending: ["chart.line.uptrend.xyaxis", "trending-up"],
+  code: ["chevron.left.forwardslash.chevron.right", "code-slash"],
+  function: ["function", "calculator"],
+  flask: ["flask.fill", "flask"],
+  atom: ["atom", "planet"],
+  cpu: ["cpu.fill", "hardware-chip"],
+  chart: ["chart.bar.fill", "bar-chart"],
+  leaf: ["leaf.fill", "leaf"],
+  globe: ["globe.americas.fill", "globe"],
+  palette: ["paintpalette.fill", "color-palette"],
 } as const satisfies Record<string, readonly [SFSymbol, keyof typeof Ionicons.glyphMap]>;
 
 export type IconName = keyof typeof ICONS;

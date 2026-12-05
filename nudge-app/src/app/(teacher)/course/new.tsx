@@ -8,8 +8,8 @@ import Animated, { FadeOut, LinearTransition } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AttachSheet, type AttachChoice } from "@/components/chat/attach-sheet";
-import { CanvasTile } from "@/components/brand/canvas-logo";
 import { CanvasSheet } from "@/components/course/canvas-sheet";
+import { CanvasStartCard } from "@/components/course/canvas-start-card";
 import { HintsOnlyCard } from "@/components/course/hints-only-card";
 import { Icon } from "@/components/ui/icon";
 import { Badge } from "@/components/ui/list";
@@ -17,13 +17,23 @@ import { BackButton } from "@/components/ui/screen";
 import { Segmented } from "@/components/ui/segmented";
 import { Tappable } from "@/components/ui/tappable";
 import { api, ApiError } from "@/lib/api";
-import { nudgeCourseCode } from "@/lib/canvas-connect";
-import { importedSummary, type PendingCanvasImport, pendingCanvasImport } from "@/lib/canvas-import";
+import { canvasConnectResume, nudgeCourseCode } from "@/lib/canvas-connect";
+import {
+  importedSummary,
+  type PendingCanvasImport,
+  pendingCanvasImport,
+} from "@/lib/canvas-import";
 import { fileSize } from "@/lib/format";
 import { haptics } from "@/lib/haptics";
-import { KIND_ICON, KIND_LABEL, MATERIAL_SOURCES, pickMaterials, type PickedFile } from "@/lib/materials";
+import {
+  KIND_ICON,
+  KIND_LABEL,
+  MATERIAL_SOURCES,
+  pickMaterials,
+  type PickedFile,
+} from "@/lib/materials";
 import { enterUp, layoutSpring } from "@/lib/motion";
-import { keys } from "@/lib/queries";
+import { keys, useCanvasConnection } from "@/lib/queries";
 import { formatCourseCode, isValidCourseCode } from "@/lib/validation";
 
 const SEMESTERS = ["Fall 2026", "Spring 2027"] as const;
@@ -44,6 +54,12 @@ export default function NewCourse() {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [canvasOpen, setCanvasOpen] = useState(false);
   const [canvasImport, setCanvasImport] = useState<PendingCanvasImport | null>(null);
+  // The form stays folded away until the teacher picks a Canvas course or asks to set it up by hand,
+  // so the screen opens on one clear choice instead of a long scroll.
+  const [manual, setManual] = useState(false);
+  const showForm = manual || canvasImport !== null;
+  const canvasConnection = useCanvasConnection().data?.connection;
+  const canvasConnected = canvasConnection ? canvasConnection.connected : undefined;
 
   // The review screen hands back what the teacher picked.
   useFocusEffect(
@@ -54,7 +70,7 @@ export default function NewCourse() {
         setCanvasImport(picked);
         setCode((current) => current.trim() || nudgeCourseCode(picked.course.courseCode));
       }
-    }, []),
+    }, [])
   );
 
   const ready = isValidCourseCode(code) && section.trim().length > 0 && step === "idle";
@@ -63,7 +79,21 @@ export default function NewCourse() {
     const picked = await pickMaterials(source);
     if (picked.length) {
       haptics.tap();
-      setFiles((current) => [...current, ...picked.filter((p) => !current.some((c) => c.uri === p.uri))]);
+      setFiles((current) => [
+        ...current,
+        ...picked.filter((p) => !current.some((c) => c.uri === p.uri)),
+      ]);
+    }
+  }
+
+  /** Pick a Canvas course, or set Canvas up first; the picker opens by itself once it's connected. */
+  function startFromCanvas() {
+    haptics.tap();
+    if (canvasConnected) {
+      setCanvasOpen(true);
+    } else {
+      canvasConnectResume.start();
+      router.push("/canvas/connect");
     }
   }
 
@@ -81,14 +111,17 @@ export default function NewCourse() {
       toast.show({
         variant: result.warnings.length ? "warning" : "success",
         label: `Imported ${brought} from Canvas`,
-        description: result.warnings.length ? result.warnings.join(" ") : "Files are being read now.",
+        description: result.warnings.length
+          ? result.warnings.join(" ")
+          : "Files are being read now.",
       });
       return true;
     } catch (error) {
       toast.show({
         variant: "warning",
         label: "Couldn't import from Canvas",
-        description: error instanceof ApiError ? error.message : "Your course is ready. Add files from Home.",
+        description:
+          error instanceof ApiError ? error.message : "Your course is ready. Add files from Home.",
       });
       return false;
     }
@@ -112,14 +145,23 @@ export default function NewCourse() {
     haptics.press();
     setStep("creating");
     try {
-      const { course } = await api.createCourse({ code: code.trim(), section: section.trim(), semester });
+      const { course } = await api.createCourse({
+        code: code.trim(),
+        section: section.trim(),
+        semester,
+      });
       // The course exists now, so never go back to the form (that would create a duplicate).
       if (!hintsOnly) await saveHintsOff(course.id);
       setStep("uploading");
       const failed: string[] = [];
       for (const [index, file] of files.entries()) {
         try {
-          await api.uploadMaterial(course.id, { uri: file.uri, name: file.name, type: file.type }, file.kind, file.restricted);
+          await api.uploadMaterial(
+            course.id,
+            { uri: file.uri, name: file.name, type: file.type },
+            file.kind,
+            file.restricted
+          );
         } catch {
           failed.push(file.name);
         }
@@ -152,7 +194,11 @@ export default function NewCourse() {
     } catch (error) {
       haptics.error();
       setStep("idle");
-      toast.show({ variant: "danger", label: "Couldn't create the course", description: error instanceof ApiError ? error.message : undefined });
+      toast.show({
+        variant: "danger",
+        label: "Couldn't create the course",
+        description: error instanceof ApiError ? error.message : undefined,
+      });
     }
   }
 
@@ -165,152 +211,158 @@ export default function NewCourse() {
         keyboardShouldPersistTaps="handled"
       >
         <BackButton label="Close" />
-        <Text className="mb-6 mt-6 text-[30px] font-bold tracking-tight text-foreground">New course</Text>
+        <Text className="mb-5 mt-6 text-[30px] font-bold tracking-tight text-foreground">
+          New course
+        </Text>
 
-        <View className="gap-4">
-          <TextField>
-            <Label>Course code</Label>
-            <Input
-              value={code}
-              onChangeText={(text) => setCode(formatCourseCode(text))}
-              placeholder="67-272"
-              keyboardType="number-pad"
-              maxLength={6}
-              autoFocus
-            />
-          </TextField>
-          <TextField>
-            <Label>Section</Label>
-            <Input value={section} onChangeText={setSection} placeholder="Sec 1" />
-          </TextField>
-          <View>
-            <Text className="mb-2 text-[14px] font-medium text-foreground">Semester</Text>
-            <Segmented value={semester} onChange={setSemester} options={SEMESTERS.map((s) => ({ value: s, label: s }))} />
-          </View>
-        </View>
+        <CanvasStartCard
+          compact={manual}
+          connected={canvasConnected}
+          canvasUser={canvasConnection?.userName}
+          picked={canvasImport}
+          busy={step !== "idle"}
+          importing={step === "importing"}
+          onStart={startFromCanvas}
+          onEdit={() => canvasImport && reviewCanvasCourse(canvasImport.course.id)}
+          onRemove={() => setCanvasImport(null)}
+        />
 
-        <Text className="mb-3 mt-8 text-[13px] font-medium text-muted">How Nudge helps</Text>
-        <HintsOnlyCard value={hintsOnly} onChange={setHintsOnly} disabled={step !== "idle"} />
-
-        <Text className="mb-3 mt-8 text-[13px] font-medium text-muted">Course materials</Text>
-
-        {canvasImport ? (
-          <Animated.View
-            entering={enterUp()}
-            exiting={FadeOut.duration(150)}
-            className="flex-row items-center gap-3 rounded-2xl border border-separator bg-surface px-3.5 py-3"
-          >
-            <CanvasTile size={44} radius={14} />
-            <View className="flex-1">
-              <Text className="text-[15px] font-semibold text-foreground" numberOfLines={1}>
-                {canvasImport.course.name}
-              </Text>
-              <Text className="mt-0.5 text-[12px] text-muted" numberOfLines={1}>
-                {canvasImport.summary}
-                {canvasImport.request.autoSync ? " · Auto sync on" : ""}
-              </Text>
-            </View>
-            {step === "importing" ? (
-              <Spinner size="sm" />
-            ) : step === "idle" ? (
-              <View className="flex-row items-center gap-3">
-                <Tappable
-                  onPress={() => reviewCanvasCourse(canvasImport.course.id)}
-                  hitSlop={10}
-                  accessibilityRole="button"
-                  className="rounded-full bg-surface-secondary px-3 py-1.5"
-                >
-                  <Text className="text-[13px] font-semibold text-accent">Edit</Text>
-                </Tappable>
-                <Tappable onPress={() => setCanvasImport(null)} hitSlop={10} accessibilityLabel="Don't import from Canvas">
-                  <Icon name="close" size={13} color="muted" />
-                </Tappable>
-              </View>
-            ) : null}
-          </Animated.View>
-        ) : (
+        {showForm ? null : (
           <Tappable
-            onPress={() => setCanvasOpen(true)}
-            className="flex-row items-center gap-3 rounded-2xl border border-separator bg-surface px-3.5 py-3"
+            onPress={() => setManual(true)}
+            className="mt-3 flex-row items-center justify-center gap-2 rounded-full bg-surface-secondary py-4"
             accessibilityRole="button"
-            accessibilityLabel="Import from Canvas"
-            disabled={step !== "idle"}
-            scale={0.98}
           >
-            <CanvasTile size={44} radius={14} />
-            <View className="flex-1">
-              <Text className="text-[16px] font-semibold text-foreground">Import from Canvas</Text>
-              <Text className="mt-0.5 text-[13px] text-muted">Syllabus, files and deadlines, kept in sync</Text>
-            </View>
-            <Icon name="chevronRight" size={13} color="muted" />
+            <Text className="text-[15px] font-semibold text-foreground">Set it up yourself</Text>
+            <Icon name="chevronDown" size={12} color="muted" />
           </Tappable>
         )}
 
-        <Tappable
-          onPress={() => setSheetOpen(true)}
-          className="mt-3 flex-row items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-border py-5"
-          accessibilityRole="button"
-        >
-          <Icon name="plus" size={14} color="accent" />
-          <Text className="text-[15px] font-semibold text-accent">Add slides, notes, photos</Text>
-        </Tappable>
+        {showForm ? (
+          <Animated.View entering={enterUp()}>
+            <Text className="mb-3 mt-8 text-[13px] font-medium text-muted">Course details</Text>
+            <View className="gap-4">
+              <TextField>
+                <Label>Course code</Label>
+                <Input
+                  value={code}
+                  onChangeText={(text) => setCode(formatCourseCode(text))}
+                  placeholder="67-272"
+                  keyboardType="number-pad"
+                  maxLength={6}
+                />
+              </TextField>
+              <TextField>
+                <Label>Section</Label>
+                <Input value={section} onChangeText={setSection} placeholder="Sec 1" />
+              </TextField>
+              <View>
+                <Text className="mb-2 text-[14px] font-medium text-foreground">Semester</Text>
+                <Segmented
+                  value={semester}
+                  onChange={setSemester}
+                  options={SEMESTERS.map((s) => ({ value: s, label: s }))}
+                />
+              </View>
+            </View>
 
-        <Animated.View layout={layoutSpring} className="mt-2">
-          {files.map((file, index) => (
-            <Animated.View
-              key={file.uri}
-              entering={enterUp()}
-              exiting={FadeOut.duration(150)}
-              layout={LinearTransition}
-              className="flex-row items-center gap-3 border-b border-separator py-3.5"
+            <Text className="mb-3 mt-8 text-[13px] font-medium text-muted">How Nudge helps</Text>
+            <HintsOnlyCard value={hintsOnly} onChange={setHintsOnly} disabled={step !== "idle"} />
+
+            <Text className="mb-3 mt-8 text-[13px] font-medium text-muted">
+              {canvasImport ? "More files" : "Course materials"}
+            </Text>
+
+            <Tappable
+              onPress={() => setSheetOpen(true)}
+              className="flex-row items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-border py-5"
+              accessibilityRole="button"
             >
-              <View className="h-10 w-10 items-center justify-center rounded-xl bg-surface-secondary">
-                <Icon name={KIND_ICON[file.kind]} size={17} color="accent" />
-              </View>
-              <View className="flex-1">
-                <Text className="text-[15px] font-semibold text-foreground" numberOfLines={1}>
-                  {file.name}
-                </Text>
-                <Text className="text-[12px] text-muted">
-                  {file.restricted ? "Solution key, hidden from students" : KIND_LABEL[file.kind]} · {fileSize(file.size)}
-                </Text>
-              </View>
-              {step === "uploading" && index < uploaded ? (
-                <Icon name="checkCircle" size={18} color="success" />
-              ) : step === "uploading" && index === uploaded ? (
-                <Spinner size="sm" />
-              ) : file.restricted ? (
-                <Badge tone="muted">Hidden</Badge>
-              ) : step === "idle" ? (
-                <Tappable onPress={() => setFiles((f) => f.filter((x) => x.uri !== file.uri))} hitSlop={10} accessibilityLabel={`Remove ${file.name}`}>
-                  <Icon name="close" size={13} color="muted" />
-                </Tappable>
-              ) : null}
+              <Icon name="plus" size={14} color="accent" />
+              <Text className="text-[15px] font-semibold text-accent">
+                Add slides, notes, photos
+              </Text>
+            </Tappable>
+
+            <Animated.View layout={layoutSpring} className="mt-2">
+              {files.map((file, index) => (
+                <Animated.View
+                  key={file.uri}
+                  entering={enterUp()}
+                  exiting={FadeOut.duration(150)}
+                  layout={LinearTransition}
+                  className="flex-row items-center gap-3 border-b border-separator py-3.5"
+                >
+                  <View className="h-10 w-10 items-center justify-center rounded-xl bg-surface-secondary">
+                    <Icon name={KIND_ICON[file.kind]} size={17} color="accent" />
+                  </View>
+                  <View className="flex-1">
+                    <Text className="text-[15px] font-semibold text-foreground" numberOfLines={1}>
+                      {file.name}
+                    </Text>
+                    <Text className="text-[12px] text-muted">
+                      {file.restricted
+                        ? "Solution key, hidden from students"
+                        : KIND_LABEL[file.kind]}{" "}
+                      · {fileSize(file.size)}
+                    </Text>
+                  </View>
+                  {step === "uploading" && index < uploaded ? (
+                    <Icon name="checkCircle" size={18} color="success" />
+                  ) : step === "uploading" && index === uploaded ? (
+                    <Spinner size="sm" />
+                  ) : file.restricted ? (
+                    <Badge tone="muted">Hidden</Badge>
+                  ) : step === "idle" ? (
+                    <Tappable
+                      onPress={() => setFiles((f) => f.filter((x) => x.uri !== file.uri))}
+                      hitSlop={10}
+                      accessibilityLabel={`Remove ${file.name}`}
+                    >
+                      <Icon name="close" size={13} color="muted" />
+                    </Tappable>
+                  ) : null}
+                </Animated.View>
+              ))}
             </Animated.View>
-          ))}
-        </Animated.View>
+          </Animated.View>
+        ) : null}
       </KeyboardAwareScrollView>
 
-      <View className="absolute inset-x-0 bottom-0 bg-background px-5 pt-3" style={{ paddingBottom: insets.bottom + 12 }}>
-        <Button size="lg" className="rounded-full" onPress={create} isDisabled={!ready}>
-          {step === "idle" ? (
-            <Button.Label>Create course</Button.Label>
-          ) : (
-            <View className="flex-row items-center gap-2">
-              <Spinner size="sm" color="accent-foreground" />
-              <Button.Label>
-                {step === "creating"
-                  ? "Creating…"
-                  : step === "importing"
-                    ? "Importing from Canvas…"
-                    : `Uploading ${uploaded + 1} of ${files.length}…`}
-              </Button.Label>
-            </View>
-          )}
-        </Button>
-      </View>
-      <CanvasSheet isOpen={canvasOpen} onOpenChange={setCanvasOpen} onPick={(course) => reviewCanvasCourse(course.id)} />
-      <AttachSheet isOpen={sheetOpen} onOpenChange={setSheetOpen} onChoose={addFiles} options={MATERIAL_SOURCES} />
+      {showForm ? (
+        <View
+          className="absolute inset-x-0 bottom-0 bg-background px-5 pt-3"
+          style={{ paddingBottom: insets.bottom + 12 }}
+        >
+          <Button size="lg" className="rounded-full" onPress={create} isDisabled={!ready}>
+            {step === "idle" ? (
+              <Button.Label>Create course</Button.Label>
+            ) : (
+              <View className="flex-row items-center gap-2">
+                <Spinner size="sm" color="accent-foreground" />
+                <Button.Label>
+                  {step === "creating"
+                    ? "Creating…"
+                    : step === "importing"
+                      ? "Importing from Canvas…"
+                      : `Uploading ${uploaded + 1} of ${files.length}…`}
+                </Button.Label>
+              </View>
+            )}
+          </Button>
+        </View>
+      ) : null}
+      <CanvasSheet
+        isOpen={canvasOpen}
+        onOpenChange={setCanvasOpen}
+        onPick={(course) => reviewCanvasCourse(course.id)}
+      />
+      <AttachSheet
+        isOpen={sheetOpen}
+        onOpenChange={setSheetOpen}
+        onChoose={addFiles}
+        options={MATERIAL_SOURCES}
+      />
     </View>
   );
 }
