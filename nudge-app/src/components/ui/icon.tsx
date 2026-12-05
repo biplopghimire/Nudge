@@ -49,6 +49,16 @@ const ICONS = {
   lock: ["lock.fill", "lock-closed"],
   flash: ["bolt.fill", "flash"],
   trending: ["chart.line.uptrend.xyaxis", "trending-up"],
+  // Course tiles, by department (see lib/course-look.ts).
+  code: ["chevron.left.forwardslash.chevron.right", "code-slash"],
+  function: ["function", "calculator"],
+  flask: ["flask.fill", "flask"],
+  atom: ["atom", "planet"],
+  cpu: ["cpu.fill", "hardware-chip"],
+  chart: ["chart.bar.fill", "bar-chart"],
+  leaf: ["leaf.fill", "leaf"],
+  globe: ["globe.americas.fill", "globe"],
+  palette: ["paintpalette.fill", "color-palette"],
 } as const satisfies Record<string, readonly [SFSymbol, keyof typeof Ionicons.glyphMap]>;
 
 export type IconName = keyof typeof ICONS;

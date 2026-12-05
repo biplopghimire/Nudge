@@ -3,9 +3,10 @@ import { Button, Skeleton } from "heroui-native";
 import { RefreshControl, Text, View } from "react-native";
 
 import { NudgeAvatar, NudgeMark } from "@/components/brand/nudge-avatar";
+import { CourseCard } from "@/components/home/course-card";
 import { UpNextCard } from "@/components/home/up-next-card";
 import { Icon } from "@/components/ui/icon";
-import { Badge, EmptyState, Row } from "@/components/ui/list";
+import { EmptyState } from "@/components/ui/list";
 import { LargeTitle, Screen, SectionLabel } from "@/components/ui/screen";
 import { Tappable } from "@/components/ui/tappable";
 import { greetingDate } from "@/lib/format";
@@ -47,26 +48,20 @@ export default function Home() {
       <SectionLabel>Courses</SectionLabel>
       {isLoading ? (
         <View className="gap-3">
-          <Skeleton className="h-12 rounded-xl" />
-          <Skeleton className="h-12 rounded-xl" />
+          <Skeleton className="h-[84px] rounded-3xl" />
+          <Skeleton className="h-[84px] rounded-3xl" />
         </View>
       ) : data && data.courses.length > 0 ? (
-        <View>
+        <View className="gap-3">
           {data.courses.map((course, index) => (
-            <Row
+            <CourseCard
               key={course.id}
+              course={course}
               index={index + 1}
-              title={course.code}
-              // Blush marks the course whose assignment is in the Up next card; the rest are mint.
-              trailing={
-                course.nextDue ? (
-                  <Badge tone={course.id === upNext?.courseId ? "blush" : "mint"}>{course.nextDue}</Badge>
-                ) : undefined
-              }
               onPress={() => startChat({ courseId: course.id, courseCode: course.code, title: "New chat" })}
             />
           ))}
-          <Tappable onPress={() => router.push("/join")} className="flex-row items-center gap-2 py-4" accessibilityRole="button">
+          <Tappable onPress={() => router.push("/join")} className="flex-row items-center gap-2 py-2" accessibilityRole="button">
             <Icon name="plus" size={14} color="muted" />
             <Text className="text-[15px] font-medium text-muted">Add course</Text>
           </Tappable>
