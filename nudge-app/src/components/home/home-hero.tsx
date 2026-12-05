@@ -9,12 +9,14 @@ import type { HomeMood } from "@/lib/axolotl-mood";
 import { enterUp } from "@/lib/motion";
 
 /**
- * The top of Home: a title, and the axolotl beside it with one line to say. When something
+ * The top of Home: a title, an optional subtitle under it (up to two lines, then "…"), a caption
+ * line, and the axolotl beside them with one line to say. When something
  * needs you (flagged answers or no files for a teacher, work due today for a student) the line
  * turns pink; tapping it goes there. Otherwise it's a calm word on how things are.
  */
 export function HomeHero({
   title,
+  subtitle,
   caption,
   mood,
   state,
@@ -24,6 +26,8 @@ export function HomeHero({
   onBubble,
 }: {
   title: string;
+  /** Wraps once, then ends in "…". */
+  subtitle?: string;
   caption: string;
   mood: HomeMood;
   /** The axolotl's state, when it differs from the mood's (refreshing, celebrating). */
@@ -52,7 +56,15 @@ export function HomeHero({
           >
             {title}
           </Text>
-          <Text className="mt-0.5 text-[14px] text-mint-foreground/75" numberOfLines={2}>
+          {subtitle ? (
+            <Text
+              className="mt-0.5 text-[15px] font-semibold text-mint-foreground"
+              numberOfLines={2}
+            >
+              {subtitle}
+            </Text>
+          ) : null}
+          <Text className="mt-0.5 text-[14px] text-mint-foreground/75" numberOfLines={1}>
             {caption}
           </Text>
         </View>
