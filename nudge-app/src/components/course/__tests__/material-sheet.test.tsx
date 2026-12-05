@@ -26,6 +26,12 @@ jest.mock("expo-web-browser", () => ({
   WebBrowserPresentationStyle: { PAGE_SHEET: "pageSheet" },
 }));
 
+// The sheet's scroll view needs native worklets; a plain ScrollView shows the same content.
+jest.mock("@gorhom/bottom-sheet", () => ({
+  /* eslint-disable-next-line @typescript-eslint/no-require-imports */
+  BottomSheetScrollView: require("react-native").ScrollView,
+}));
+
 // Plain stand-ins for the design system: the sheet shows its content while open, inputs are
 // text inputs named by their label, and buttons are pressables.
 jest.mock("heroui-native", () => {
