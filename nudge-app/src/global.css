@@ -10,7 +10,7 @@
 /*
  * Nudge theme (from the v2 wireframes): white canvas, soft grey cards, deep teal
  * for primary actions, mint for highlights and the axolotl, blush for due dates
- * and flags. Every HeroUI component and our own components read these tokens,
+ * and flags, sky as a third tint beside them (the student profile stats). Every HeroUI component and our own components read these tokens,
  * so restyling the app means editing this file.
  */
 @layer theme {
@@ -55,6 +55,8 @@
       --mint-foreground: #1f5c60;
       --blush: #fde8ee;
       --blush-foreground: #c93c61;
+      --sky: #e3eefa;
+      --sky-foreground: #1d5a8f;
       --bubble: #e2f4ee;
       --bubble-foreground: #10393b;
     }
@@ -99,6 +101,8 @@
       --mint-foreground: #a8e6d3;
       --blush: #3a1a24;
       --blush-foreground: #f59ab2;
+      --sky: #142739;
+      --sky-foreground: #a9cdf2;
       --bubble: #17322e;
       --bubble-foreground: #d7f1e8;
     }
@@ -111,6 +115,8 @@
   --color-mint-foreground: var(--mint-foreground);
   --color-blush: var(--blush);
   --color-blush-foreground: var(--blush-foreground);
+  --color-sky: var(--sky);
+  --color-sky-foreground: var(--sky-foreground);
   --color-bubble: var(--bubble);
   --color-bubble-foreground: var(--bubble-foreground);
 }
