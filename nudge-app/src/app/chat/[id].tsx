@@ -14,13 +14,14 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { NudgeMark } from "@/components/brand/nudge-avatar";
 import { AttachSheet, type AttachChoice } from "@/components/chat/attach-sheet";
+import { ChatDrawer } from "@/components/chat/chat-drawer";
 import { ClassSwitcher } from "@/components/chat/class-switcher";
 import { Composer, ComposerBackdrop, type PendingAttachment } from "@/components/chat/composer";
 import { FlagSheet } from "@/components/chat/flag-sheet";
 import { ReplyVersions, SentMessage } from "@/components/chat/messages";
 import { Thinking } from "@/components/chat/thinking";
 import { Badge } from "@/components/ui/list";
-import { BackButton } from "@/components/ui/screen";
+import { BackButton, IconButton } from "@/components/ui/screen";
 import { Tappable } from "@/components/ui/tappable";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -75,6 +76,7 @@ export default function Chat() {
   // The version picked with a reply's 1/2 switcher, by its first version's id. Unpicked replies show their newest.
   const [picked, setPicked] = useState<Record<string, number>>({});
   const [flagId, setFlagId] = useState<string | null>(null); // the reply being reported
+  const [drawerOpen, setDrawerOpen] = useState(false);
 
   const listRef = useRef<LegendListRef>(null);
   const composerRef = useRef<ComponentRef<typeof View>>(null);
@@ -228,6 +230,9 @@ export default function Chat() {
     <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
       <View className="flex-row items-center gap-3 border-b border-separator px-4 pb-3 pt-1">
         <BackButton />
+        {user?.role === "student" ? (
+          <IconButton icon="menu" label="Open chat sidebar" onPress={() => setDrawerOpen(true)} />
+        ) : null}
         <View className="flex-1">
           {thread ? (
             <Animated.View entering={FadeIn} className="flex-row items-center gap-2">
@@ -341,6 +346,15 @@ export default function Chat() {
 
       <AttachSheet isOpen={sheetOpen} onOpenChange={setSheetOpen} onChoose={choose} />
       <FlagSheet isOpen={flagId !== null} onClose={() => setFlagId(null)} onSubmit={report} />
+      {user?.role === "student" ? (
+        <ChatDrawer
+          open={drawerOpen}
+          onClose={() => setDrawerOpen(false)}
+          courseId={data?.thread.courseId ?? chat.courseId}
+          courseCode={thread?.courseCode ?? chat.courseCode}
+          activeId={threadId}
+        />
+      ) : null}
     </View>
   );
 }
