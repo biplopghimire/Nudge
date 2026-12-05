@@ -1,37 +1,23 @@
 import type { Role } from "@api";
 import { router } from "expo-router";
 import { Button, FieldError, Input, type InputRef, Label, Spinner, TextField, useToast } from "heroui-native";
-import { memo, type RefObject, useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Text, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import type { AvatarAccessory, AvatarState } from "@/components/brand/nudge-avatar";
-import { PetAxolotl, useAxolotlLook } from "@/components/brand/pet-axolotl";
+import { NudgeAvatar } from "@/components/brand/nudge-avatar";
 import { Icon } from "@/components/ui/icon";
 import { Segmented } from "@/components/ui/segmented";
 import { Tappable } from "@/components/ui/tappable";
 import { ApiError } from "@/lib/api";
-import { accessoryFor } from "@/lib/axolotl-mood";
 import { useAuth } from "@/lib/auth";
 import { haptics } from "@/lib/haptics";
 import { enterUp, layoutSpring } from "@/lib/motion";
 import { type AuthFields, type AuthMode, MIN_PASSWORD, validateAuth } from "@/lib/validation";
 
 type Mode = AuthMode;
-type Field = "name" | "email" | "password";
-
-/** Its size, and the mint tile it sits on (the app icon's). */
-const MASCOT = 196;
-const TILE = 228;
-
-/** How long the axolotl's reaction to a sign-in result lasts. */
-const MOMENT_MS = 1600;
-/** Long enough for its hop to land before Home takes over. */
-const HOP_MS = 360;
-/** About how many characters fill the field, for its eyes reading along. */
-const FIELD_CHARS = 26;
 
 export default function Welcome() {
   const insets = useSafeAreaInsets();
@@ -50,42 +36,12 @@ export default function Welcome() {
   const emailRef = useRef<InputRef>(null);
   const passwordRef = useRef<InputRef>(null);
 
-  // The axolotl watches the form: it reads along as a name or email is typed, shuts its
-  // eyes for the password, thinks while signing in, hops when it works and startles when it doesn't.
-  const gazeRef = useRef<Gaze | null>(null);
-  const [focus, setFocus] = useState<Field | null>(null);
-  const [moment, setMoment] = useState<AvatarState | null>(null);
-  const momentTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => () => clearTimeout(momentTimer.current), []);
-  function react(next: AvatarState) {
-    clearTimeout(momentTimer.current);
-    setMoment(next);
-    momentTimer.current = setTimeout(() => setMoment(null), MOMENT_MS);
-  }
-  // Down at the field, left to right as the text grows. Called from the field's own handlers,
-  // not an effect, so typing never re-renders the axolotl.
-  const readAlong = (text: string) =>
-    gazeRef.current?.hold(-0.7 + Math.min(1, text.length / FIELD_CHARS) * 1.4, 0.9);
-  function focusOn(field: Field, text?: string) {
-    setFocus(field);
-    if (text === undefined) gazeRef.current?.release();
-    else readAlong(text);
-  }
-  const avatarState: AvatarState = busy
-    ? "thinking"
-    : (moment ?? (focus === "password" ? "shy" : "idle"));
-  const blur = (field: Field) => () => {
-    setTouched((t) => ({ ...t, [field]: true }));
-    setFocus((current) => (current === field ? null : current));
-    gazeRef.current?.release();
-  };
-
   const errors = validateAuth(mode, { name, email, password });
   const errorFor = (field: keyof AuthFields) => (attempted || touched[field] ? errors[field] : undefined);
+  const touch = (field: keyof AuthFields) => () => setTouched((t) => ({ ...t, [field]: true }));
 
   function changeMode(next: Mode) {
     setMode(next);
-    if (next === "signUp") react("happy");
     setTouched({});
     setAttempted(false);
   }
@@ -102,15 +58,9 @@ export default function Welcome() {
     try {
       const user = mode === "signIn" ? await signIn(email, password) : await signUp(name, email, password, role);
       haptics.success();
-      setBusy(false);
-      react("happy");
-      momentTimer.current = setTimeout(
-        () => router.replace(user.role === "teacher" ? "/courses" : "/home"),
-        HOP_MS
-      );
+      router.replace(user.role === "teacher" ? "/courses" : "/home");
     } catch (error) {
       haptics.error();
-      react("alert");
       toast.show({
         variant: "danger",
         label: mode === "signIn" ? "Couldn't sign in" : "Couldn't create your account",
@@ -124,24 +74,21 @@ export default function Welcome() {
   return (
     <KeyboardAwareScrollView
       className="flex-1 bg-background"
-      contentContainerStyle={{ flexGrow: 1, paddingTop: insets.top + 16, paddingBottom: insets.bottom + 24 }}
+      contentContainerStyle={{ flexGrow: 1, paddingTop: insets.top + 48, paddingBottom: insets.bottom + 24 }}
       contentContainerClassName="px-6"
       bottomOffset={24}
       keyboardShouldPersistTaps="handled"
     >
       <Animated.View entering={enterUp()} className="items-center">
-        <Mascot
-          state={avatarState}
-          accessory={accessoryFor(new Date())}
-          gazeRef={gazeRef}
-        />
-        <Text className="mt-4 text-[24px] font-bold tracking-tight text-foreground">Nudge</Text>
-        <Text className="mt-1 text-center text-[15px] text-muted">
-          Help from your course, not the internet.
+        {/* Just the axolotl, no tile behind it. */}
+        <NudgeAvatar size={120} />
+        <Text className="mt-1 text-[34px] font-bold tracking-tight text-foreground">Nudge</Text>
+        <Text className="mt-2 text-center text-[16px] leading-6 text-muted">
+          Help from your own course materials,{"\n"}not the whole internet.
         </Text>
       </Animated.View>
 
-      <Animated.View entering={enterUp(120)} className="mt-6">
+      <Animated.View entering={enterUp(120)} className="mt-10">
         <Segmented
           value={mode}
           onChange={changeMode}
@@ -163,12 +110,8 @@ export default function Welcome() {
               <Label>Name</Label>
               <Input
                 value={name}
-                onChangeText={(text) => {
-                  setName(text);
-                  readAlong(text);
-                }}
-                onFocus={() => focusOn("name", name)}
-                onBlur={blur("name")}
+                onChangeText={setName}
+                onBlur={touch("name")}
                 placeholder="Sam Lee"
                 autoComplete="name"
                 textContentType="name"
@@ -187,12 +130,8 @@ export default function Welcome() {
             <Input
               ref={emailRef}
               value={email}
-              onChangeText={(text) => {
-                setEmail(text);
-                readAlong(text);
-              }}
-              onFocus={() => focusOn("email", email)}
-              onBlur={blur("email")}
+              onChangeText={setEmail}
+              onBlur={touch("email")}
               placeholder="you@andrew.cmu.edu"
               autoCapitalize="none"
               autoComplete="email"
@@ -213,8 +152,7 @@ export default function Welcome() {
               ref={passwordRef}
               value={password}
               onChangeText={setPassword}
-              onFocus={() => focusOn("password")}
-              onBlur={blur("password")}
+              onBlur={touch("password")}
               placeholder={mode === "signUp" ? `At least ${MIN_PASSWORD} characters` : "Your password"}
               secureTextEntry
               autoComplete={mode === "signUp" ? "new-password" : "current-password"}
@@ -251,33 +189,3 @@ function RoleCard({ role, selected, onPress }: { role: Role; selected: boolean; 
     </Tappable>
   );
 }
-
-type Gaze = { hold: (x: number, y: number) => void; release: () => void };
-
-/**
- * The axolotl above the form. Memoized and steered through `gazeRef`, so typing in a field
- * (which re-renders the form on every key) never re-renders it; only a change of state does.
- */
-const Mascot = memo(function Mascot({
-  state,
-  accessory,
-  gazeRef,
-}: {
-  state: AvatarState;
-  accessory: AvatarAccessory | null;
-  gazeRef: RefObject<Gaze | null>;
-}) {
-  const { look, handlers, anchor, hold, release } = useAxolotlLook();
-  useEffect(() => {
-    gazeRef.current = { hold, release };
-  });
-  return (
-    <View
-      {...handlers}
-      className="items-center justify-center bg-mint-soft"
-      style={{ width: TILE, height: TILE, borderRadius: TILE * 0.28, borderCurve: "continuous" }}
-    >
-      <PetAxolotl size={MASCOT} state={state} accessory={accessory} look={look} anchor={anchor} />
-    </View>
-  );
-});

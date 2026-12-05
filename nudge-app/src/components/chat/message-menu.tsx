@@ -1,9 +1,7 @@
 /**
- * The menu a long-pressed message opens: a pane of glass beside the message with Copy, and for
+ * The menu a long-pressed message opens: a solid card beside the message with Copy, and for
  * Nudge's replies, Report. It opens below the message, or above it when there's no room.
  */
-import { BlurView } from "expo-blur";
-import { GlassView, isLiquidGlassAvailable } from "expo-glass-effect";
 import { Modal, Pressable, Text, useColorScheme, useWindowDimensions } from "react-native";
 import Animated, { FadeIn, FadeOut, ZoomIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -37,7 +35,6 @@ export function MessageMenu({
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const dark = useColorScheme() === "dark";
-  const glass = isLiquidGlassAvailable();
   if (!anchor) return null;
 
   const menuHeight = items.length * ROW;
@@ -73,21 +70,13 @@ export function MessageMenu({
             borderRadius: 22,
             borderCurve: "continuous",
             overflow: "hidden",
+            backgroundColor: dark ? "#1E2628" : "#FFFFFF",
             shadowColor: "#000",
             shadowOpacity: 0.18,
             shadowRadius: 24,
             shadowOffset: { width: 0, height: 10 },
           }}
         >
-          {glass ? (
-            <GlassView glassEffectStyle="regular" style={{ position: "absolute", inset: 0 }} />
-          ) : (
-            <BlurView
-              intensity={80}
-              tint={dark ? "dark" : "light"}
-              style={{ position: "absolute", inset: 0 }}
-            />
-          )}
           {items.map((item, index) => (
             <Pressable
               key={item.label}

@@ -1,24 +1,14 @@
-/** A chat in the list: a small glass tile in its course's colour, the title, the course and when. */
+/** A chat in the list: its course's tile, the title, the course and when. */
 import type { ThreadSummary } from "@api";
 import { Text, View } from "react-native";
 import Animated from "react-native-reanimated";
 
-import { useCourseLook } from "@/components/ui/course-glass";
-import { Icon } from "@/components/ui/icon";
+import { CourseTile } from "@/components/ui/course-tile";
 import { Tappable } from "@/components/ui/tappable";
 import { relativeTime } from "@/lib/format";
 import { enterRow } from "@/lib/motion";
 
-export function ChatRow({
-  thread,
-  index,
-  onPress,
-}: {
-  thread: ThreadSummary;
-  index: number;
-  onPress: () => void;
-}) {
-  const { icon, palette, dark } = useCourseLook(thread.courseCode);
+export function ChatRow({ thread, index, onPress }: { thread: ThreadSummary; index: number; onPress: () => void }) {
   return (
     <Animated.View entering={enterRow(index)}>
       <Tappable
@@ -28,21 +18,7 @@ export function ChatRow({
         accessibilityLabel={`${thread.title}, ${thread.courseCode}`}
         className="flex-row items-center gap-3 py-2.5"
       >
-        <View
-          style={{
-            width: 46,
-            height: 46,
-            borderRadius: 15,
-            borderCurve: "continuous",
-            alignItems: "center",
-            justifyContent: "center",
-            backgroundColor: palette.haze,
-            borderWidth: 1,
-            borderColor: dark ? "rgba(255,255,255,0.14)" : "rgba(255,255,255,0.9)",
-          }}
-        >
-          <Icon name={icon} size={19} color={palette.inkSoft} />
-        </View>
+        <CourseTile code={thread.courseCode} size={46} />
         <View className="flex-1">
           <Text className="text-[16px] font-semibold text-foreground" numberOfLines={1}>
             {thread.title}

@@ -1,21 +1,22 @@
 /**
- * The course pill in a chat's header. On a new chat it opens a "Switch class"
- * menu; once the chat has a message it is greyed out and can't be changed.
+ * The course pill in a chat's header. It opens a "Switch class" menu of the
+ * student's courses. It is greyed out only while a message is on its way.
  */
 import type { StudentCourseSummary } from "@api";
 import { router } from "expo-router";
 import { Menu, Separator } from "heroui-native";
 import { Text, View } from "react-native";
 
-import { useCourseLook } from "@/components/ui/course-glass";
 import { Icon } from "@/components/ui/icon";
 import { haptics } from "@/lib/haptics";
+
+import { useCoursePalette } from "./chat-course";
 import { useStudentCourses } from "@/lib/queries";
 
 type Props = {
   courseId?: string;
   courseCode: string;
-  /** True once the chat has started: the pill is greyed out and does nothing. */
+  /** True while a message is sending: the pill is greyed out and does nothing. */
   locked: boolean;
   onSwitch: (course: StudentCourseSummary) => void;
 };
@@ -25,7 +26,7 @@ export function ClassSwitcher({ locked, ...rest }: Props) {
     return (
       <View
         className="flex-row items-center gap-1.5 rounded-full bg-surface-secondary px-3 py-1.5 opacity-60"
-        accessibilityLabel={`Class ${rest.courseCode}. Can't be changed after the chat has started.`}
+        accessibilityLabel={`Class ${rest.courseCode}. Can't switch class while a message is sending.`}
         accessibilityState={{ disabled: true }}
       >
         <Text className="text-[13px] font-semibold text-muted">{rest.courseCode}</Text>
@@ -40,12 +41,13 @@ export function ClassSwitcher({ locked, ...rest }: Props) {
 function SwitchMenu({ courseId, courseCode, onSwitch }: Omit<Props, "locked">) {
   const { data } = useStudentCourses();
   const courses = data?.courses ?? [];
-  const { palette } = useCourseLook(courseCode);
+  const palette = useCoursePalette(courseCode);
 
   return (
     <Menu>
       <Menu.Trigger
         className="flex-row items-center gap-1.5 rounded-full border px-3 py-1.5"
+        // In the course's colours, like its tile and pill elsewhere.
         style={{ backgroundColor: palette.haze, borderColor: palette.strong }}
         accessibilityRole="button"
         accessibilityLabel={`Class ${courseCode}. Switch class`}

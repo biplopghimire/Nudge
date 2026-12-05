@@ -1,7 +1,8 @@
 /**
  * The student's chat sidebar: slides in from the left over a chat and lists
  * their other chats in the same class, the one shown in the chat's header.
- * Picking one opens it in place; the pencil starts a new chat in that class.
+ * Picking one closes the sidebar and swaps it in; the pencil starts a new chat
+ * in that class.
  */
 import { router } from "expo-router";
 import { SearchField, Skeleton } from "heroui-native";
@@ -15,7 +16,7 @@ import { Tappable } from "@/components/ui/tappable";
 import { courseChatGroups } from "@/lib/chat-history";
 import { relativeTime } from "@/lib/format";
 import { useThreads } from "@/lib/queries";
-import { NEW_CHAT_ID } from "@/lib/start-chat";
+import type { ChatDraft } from "@/lib/start-chat";
 
 type Props = {
   open: boolean;
@@ -25,6 +26,10 @@ type Props = {
   courseCode: string;
   /** The open chat, highlighted in the list. Null for a new chat that isn't saved yet. */
   activeId: string | null;
+  /** Show a saved chat in place of the open one. */
+  onOpenChat: (id: string) => void;
+  /** Show a new chat in this class in place of the open one. */
+  onNewChat: (draft: ChatDraft) => void;
 };
 
 export function ChatDrawer({ open, onClose, ...rest }: Props) {
@@ -35,21 +40,20 @@ export function ChatDrawer({ open, onClose, ...rest }: Props) {
   );
 }
 
-function DrawerContent({ onClose, courseId, courseCode, activeId }: Omit<Props, "open">) {
+function DrawerContent({ onClose, courseId, courseCode, activeId, onOpenChat, onNewChat }: Omit<Props, "open">) {
   const { data, isLoading } = useThreads();
   const [query, setQuery] = useState("");
   const groups = useMemo(() => courseChatGroups(data?.threads ?? [], courseId, query), [data, courseId, query]);
 
   function open(id: string) {
-    onClose();
-    if (id !== activeId) router.replace({ pathname: "/chat/[id]", params: { id } });
+    if (id === activeId) return onClose();
+    onOpenChat(id);
   }
 
   function newChat() {
-    onClose();
     // Already on an unsaved chat: it is the new chat.
-    if (activeId === null || !courseId) return;
-    router.replace({ pathname: "/chat/[id]", params: { id: NEW_CHAT_ID, courseId, courseCode, title: "New chat" } });
+    if (activeId === null || !courseId) return onClose();
+    onNewChat({ courseId, courseCode, title: "New chat" });
   }
 
   return (

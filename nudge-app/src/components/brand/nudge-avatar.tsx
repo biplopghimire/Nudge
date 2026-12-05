@@ -285,14 +285,19 @@ export function NudgeAvatar({
               fill="#FFDAE3"
             />
           </AnimatedG>
-          {/* Preserve both original head halves and their shared seam exactly. */}
+          {/* The head is two halves meeting down the middle. Each gets a thin outline in its own
+              colour so they overlap, or anti-aliasing leaves a hairline seam between them. */}
           <Path
             d="M511.614 413.328C483.129 413.328 445.148 413.328 416.662 417.126C391.342 422.823 371.085 434.217 359.691 445.612C337.535 469.033 318.545 503.849 313.481 541.83C310.316 579.811 318.545 624.122 331.205 658.937C343.866 681.093 359.691 696.918 378.681 707.679C416.662 725.404 467.303 733 511.614 733"
             fill="#FFC9D6"
+            stroke="#FFC9D6"
+            strokeWidth={3}
           />
           <Path
             d="M511.614 413.328C540.1 413.328 578.081 413.328 606.567 417.126C631.887 422.823 652.144 434.217 663.538 445.612C685.693 469.033 704.684 503.849 709.748 541.83C712.913 579.811 704.684 624.122 692.023 658.937C679.363 681.093 663.538 696.918 644.547 707.679C606.567 725.404 555.925 733 511.614 733"
             fill="#FFC9D6"
+            stroke="#FFC9D6"
+            strokeWidth={3}
           />
           <AnimatedG animatedProps={openEyes}>
             <AnimatedG animatedProps={leftEye}>

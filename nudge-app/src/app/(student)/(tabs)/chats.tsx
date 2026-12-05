@@ -20,13 +20,13 @@ import { useStudentCourses, useThreads } from "@/lib/queries";
 import { newChatCourse, startChat } from "@/lib/start-chat";
 import { type TabBarAccessory, useTabBarAccessory } from "@/lib/tab-bar-accessory";
 
-const openChat = (thread: ThreadSummary) =>
-  router.push({ pathname: "/chat/[id]", params: { id: thread.id } });
+const openChat = (thread: ThreadSummary) => router.push({ pathname: "/chat/[id]", params: { id: thread.id } });
 
 /**
- * Chats, in the same glass and course colours as Home: chips to show one course, the latest
- * chat as a large card to pick up where you left off, and the rest by day, each with a tile in
- * its course's colour. Ask Nudge floats above the tabs to start a new one.
+ * Chats, laid out like main's in the simple style: pills to show one course, the
+ * latest chat as a large card to pick up where you left off, and the rest by day,
+ * each with its course's tile. Search opens from the header, and Ask Nudge floats
+ * above the tabs to start a new chat.
  */
 export default function Chats() {
   const { data, isLoading, refetch } = useThreads();
@@ -38,7 +38,7 @@ export default function Chats() {
 
   const threads = useMemo(
     () => [...(data?.threads ?? [])].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
-    [data]
+    [data],
   );
   // Courses you're in, plus any you've chatted in, in the order you're enrolled.
   const codes = useMemo(() => {
@@ -51,7 +51,7 @@ export default function Chats() {
   const shown = threads.filter(
     (t) =>
       (!course || t.courseCode === course) &&
-      (!q || t.title.toLowerCase().includes(q) || t.courseCode.toLowerCase().includes(q))
+      (!q || t.title.toLowerCase().includes(q) || t.courseCode.toLowerCase().includes(q)),
   );
   // The latest leads as a card, unless you're searching.
   const latest = q ? null : (shown[0] ?? null);
@@ -70,6 +70,7 @@ export default function Chats() {
   const askId = askCourse?.id;
   const askCode = askCourse?.code;
   const several = (courseData?.courses.length ?? 0) > 1;
+  // Scrolling down shrinks the bar into a bubble beside the tabs (1); back at the top it's full width (0).
   const collapse = useSharedValue(0);
   const collapsed = useRef(false);
   const askBar = useMemo<TabBarAccessory | null>(
@@ -84,7 +85,7 @@ export default function Chats() {
             />
           )
         : null,
-    [askId, askCode, several, collapse]
+    [askId, askCode, several, collapse],
   );
   useTabBarAccessory("chats", askBar);
 
@@ -140,7 +141,7 @@ export default function Chats() {
         </View>
       ) : shown.length === 0 ? (
         <EmptyState
-          art={<NudgeMark size={72} state={q || course ? "idle" : "sleepy"} />}
+          art={<NudgeMark size={72} />}
           title={q ? "No chats match" : course ? `No ${course} chats yet` : "No chats yet"}
           body={q ? "Try a different word." : "Ask Nudge below to start one."}
         />
@@ -151,12 +152,7 @@ export default function Chats() {
             <View key={group}>
               <SectionLabel>{group}</SectionLabel>
               {items.map((thread) => (
-                <ChatRow
-                  key={thread.id}
-                  thread={thread}
-                  index={index++}
-                  onPress={() => openChat(thread)}
-                />
+                <ChatRow key={thread.id} thread={thread} index={index++} onPress={() => openChat(thread)} />
               ))}
             </View>
           ))}

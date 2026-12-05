@@ -18,11 +18,6 @@ const mockUseStudentCourses = jest.fn();
 jest.mock("@/lib/queries", () => ({ useStudentCourses: () => mockUseStudentCourses() }));
 jest.mock("@/lib/haptics", () => ({ haptics: { tap: jest.fn() } }));
 jest.mock("@/components/ui/icon", () => ({ Icon: () => null }));
-jest.mock("@/components/ui/course-glass", () => ({
-  useCourseLook: () => ({
-    palette: { glow: "#eee", haze: "#eee", ink: "#111", inkSoft: "#333", strong: "#000" },
-  }),
-}));
 jest.mock("expo-router", () => ({ router: { push: jest.fn() } }));
 
 // A plain stand-in for the design-system menu: always open, and pressing an item
@@ -102,7 +97,7 @@ describe("ClassSwitcher", () => {
     expect(router.push).toHaveBeenCalledWith("/join");
   });
 
-  it("is greyed out with no menu once the chat has started", async () => {
+  it("is greyed out with no menu while a message is sending", async () => {
     await render(<ClassSwitcher courseId="c272" courseCode="67-272" locked onSwitch={jest.fn()} />);
     expect(screen.getByText("67-272")).toBeTruthy();
     expect(screen.queryByText("Switch class")).toBeNull();

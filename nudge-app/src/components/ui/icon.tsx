@@ -50,6 +50,7 @@ const ICONS = {
   lock: ["lock.fill", "lock-closed"],
   flash: ["bolt.fill", "flash"],
   trending: ["chart.line.uptrend.xyaxis", "trending-up"],
+  // Course tiles, by department (see lib/course-look.ts).
   code: ["chevron.left.forwardslash.chevron.right", "code-slash"],
   function: ["function", "calculator"],
   flask: ["flask.fill", "flask"],
