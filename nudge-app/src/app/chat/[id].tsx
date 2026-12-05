@@ -245,11 +245,17 @@ export default function Chat() {
               </Text>
               {user?.role === "student" ? (
                 <ClassSwitcher
-                  courseId={chat.courseId}
+                  courseId={data?.thread.courseId ?? chat.courseId}
                   courseCode={thread.courseCode}
-                  locked={!!threadId || !!sending}
+                  locked={!!sending || !!retryingId}
                   onSwitch={(course) =>
-                    setSwitched(course.id === draft.courseId ? null : { courseId: course.id, courseCode: course.code })
+                    // A saved chat belongs to its class, so switching opens a new chat in the other one.
+                    threadId
+                      ? router.replace({
+                          pathname: "/chat/[id]",
+                          params: { id: NEW_CHAT_ID, courseId: course.id, courseCode: course.code, title: "New chat" },
+                        })
+                      : setSwitched(course.id === draft.courseId ? null : { courseId: course.id, courseCode: course.code })
                   }
                 />
               ) : (

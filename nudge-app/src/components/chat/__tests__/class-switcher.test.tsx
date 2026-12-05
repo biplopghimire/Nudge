@@ -97,7 +97,7 @@ describe("ClassSwitcher", () => {
     expect(router.push).toHaveBeenCalledWith("/join");
   });
 
-  it("is greyed out with no menu once the chat has started", async () => {
+  it("is greyed out with no menu while a message is sending", async () => {
     await render(<ClassSwitcher courseId="c272" courseCode="67-272" locked onSwitch={jest.fn()} />);
     expect(screen.getByText("67-272")).toBeTruthy();
     expect(screen.queryByText("Switch class")).toBeNull();
