@@ -1,10 +1,11 @@
 /**
  * Nudge and Canvas side by side on a dotted panel, joined by a line with a circle in the middle:
- * a faint line and a link while waiting; once Canvas is connected, the line runs from Nudge's
+ * a faint dashed line and a link while waiting; once Canvas is connected, the line runs from Nudge's
  * colour to Canvas red and the circle shows a check.
  */
 import {
   Canvas,
+  DashPathEffect,
   LinearGradient as SkiaGradient,
   Path,
   Skia,
@@ -202,7 +203,9 @@ export function CanvasLinkVisual({
                 strokeCap="round"
                 color={accent}
                 opacity={0.35}
-              />
+              >
+                <DashPathEffect intervals={[5, 6]} />
+              </Path>
             )}
           </Canvas>
           {/* Fade the dots into the panel at the top and bottom. */}
