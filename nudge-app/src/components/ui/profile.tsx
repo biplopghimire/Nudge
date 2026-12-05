@@ -27,15 +27,34 @@ export function ProfileHeader({ name, detail }: { name: string; detail: string }
   );
 }
 
-export function StatTiles({ stats }: { stats: { value: number; label: string }[] }) {
+/** A tint for a stat tile. Each one reads in light and dark mode (see global.css). */
+export type StatTone = "mint" | "sky" | "blush";
+
+/** Class names per tone, spelled out whole so Tailwind finds them. No tone keeps the neutral grey tile. */
+const STAT_TONES: Record<StatTone | "neutral", { tile: string; value: string; label: string }> = {
+  neutral: { tile: "bg-surface-secondary", value: "text-foreground", label: "text-muted" },
+  mint: { tile: "bg-mint-soft", value: "text-mint-foreground", label: "text-mint-foreground" },
+  sky: { tile: "bg-sky", value: "text-sky-foreground", label: "text-sky-foreground" },
+  blush: { tile: "bg-blush", value: "text-blush-foreground", label: "text-blush-foreground" },
+};
+
+export function StatTiles({ stats }: { stats: { value: number; label: string; tone?: StatTone }[] }) {
   return (
     <Animated.View entering={enterRow(1)} className="flex-row gap-3">
-      {stats.map((stat) => (
-        <View key={stat.label} className="flex-1 rounded-2xl bg-surface-secondary p-4" style={{ borderCurve: "continuous" }}>
-          <Text className="text-[24px] font-bold text-foreground">{stat.value}</Text>
-          <Text className="mt-1 text-[12px] leading-4 text-muted">{stat.label}</Text>
-        </View>
-      ))}
+      {stats.map((stat) => {
+        const tone = STAT_TONES[stat.tone ?? "neutral"];
+        return (
+          <View
+            key={stat.label}
+            testID={`stat-${stat.tone ?? "neutral"}`}
+            className={`flex-1 rounded-2xl p-4 ${tone.tile}`}
+            style={{ borderCurve: "continuous" }}
+          >
+            <Text className={`text-[24px] font-bold ${tone.value}`}>{stat.value}</Text>
+            <Text className={`mt-1 text-[12px] leading-4 ${tone.label}`}>{stat.label}</Text>
+          </View>
+        );
+      })}
     </Animated.View>
   );
 }
