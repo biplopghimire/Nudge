@@ -8,14 +8,12 @@ import { Icon } from "@/components/ui/icon";
 import { Badge, EmptyState, Row } from "@/components/ui/list";
 import { LargeTitle, Screen, SectionLabel } from "@/components/ui/screen";
 import { Tappable } from "@/components/ui/tappable";
-import { useAuth } from "@/lib/auth";
-import { greetingDate, initials } from "@/lib/format";
+import { greetingDate } from "@/lib/format";
 import { useStudentCourses } from "@/lib/queries";
 import { usePullToRefresh } from "@/lib/pull-to-refresh";
 import { startChat } from "@/lib/start-chat";
 
 export default function Home() {
-  const { user } = useAuth();
   const { data, isLoading, refetch } = useStudentCourses();
   const pullToRefresh = usePullToRefresh(refetch);
   const upNext = data?.upNext;
@@ -25,17 +23,6 @@ export default function Home() {
       tabBar
       refreshControl={<RefreshControl {...pullToRefresh} />}
     >
-      <View className="mb-4 flex-row items-center justify-between">
-        <NudgeMark size={40} />
-        <Tappable
-          onPress={() => router.navigate("/profile")}
-          className="h-9 w-9 items-center justify-center rounded-full bg-surface-secondary"
-          accessibilityLabel="Profile"
-        >
-          <Text className="text-[14px] font-semibold text-foreground">{initials(user?.name ?? "")}</Text>
-        </Tappable>
-      </View>
-
       <LargeTitle caption={greetingDate()} title="Ready to work?" />
 
       {isLoading ? (
