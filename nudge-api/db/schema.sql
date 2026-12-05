@@ -18,6 +18,7 @@ create table users (
 create table courses (
   id          uuid primary key default gen_random_uuid(),
   code        text not null,              -- '67-272'
+  name        text not null,              -- added: 'Application Design and Development'
   section     text not null,              -- 'Sec 1'
   semester    text not null,              -- 'Fall 2026'
   teacher_id  uuid not null references users(id),

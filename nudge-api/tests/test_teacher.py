@@ -21,9 +21,12 @@ def test_teacher_cannot_see_other_teachers_course(client, prof_h):
 
 def test_create_course_and_student_joins(client, prof_h, alex):
     course = client.post(
-        "/teacher/courses", headers=prof_h, json={"code": "67-443", "section": "A", "semester": "Fall 2026"}
+        "/teacher/courses",
+        headers=prof_h,
+        json={"name": "Mobile", "code": "67-443", "section": "A", "semester": "Fall 2026"},
     ).json()["course"]
     assert len(course["joinCode"]) == 6
+    assert course["name"] == "Mobile"
     assert course["studentCount"] == 0
 
     client.post("/student/courses/join", headers=alex, json={"joinCode": course["joinCode"]})
@@ -44,15 +47,82 @@ def test_normalize_course_code_rejects_other_formats(raw):
 
 def test_create_course_normalizes_code(client, prof_h):
     response = client.post(
-        "/teacher/courses", headers=prof_h, json={"code": "67 443", "section": "A", "semester": "Fall 2026"}
+        "/teacher/courses",
+        headers=prof_h,
+        json={"name": "Mobile", "code": "67 443", "section": "A", "semester": "Fall 2026"},
     )
     assert response.status_code == 201
     assert response.json()["course"]["code"] == "67-443"
 
 
+@pytest.mark.parametrize("name", ["", "   "])
+def test_create_course_needs_a_name(client, prof_h, name):
+    response = client.post(
+        "/teacher/courses",
+        headers=prof_h,
+        json={"name": name, "code": "67-443", "section": "A", "semester": "Fall 2026"},
+    )
+    assert response.status_code == 400
+    assert response.json()["error"] == "missing_fields"
+
+
+def test_create_course_without_name_field_is_rejected(client, prof_h):
+    response = client.post(
+        "/teacher/courses", headers=prof_h, json={"code": "67-443", "section": "A", "semester": "Fall 2026"}
+    )
+    assert response.status_code in (400, 422)
+
+
+def test_create_course_tidies_name(client, prof_h):
+    response = client.post(
+        "/teacher/courses",
+        headers=prof_h,
+        json={"name": "  Mobile   App  Design ", "code": "67-443", "section": "A", "semester": "Fall 2026"},
+    )
+    assert response.json()["course"]["name"] == "Mobile App Design"
+
+
+def test_create_course_name_too_long(client, prof_h):
+    response = client.post(
+        "/teacher/courses",
+        headers=prof_h,
+        json={"name": "x" * 121, "code": "67-443", "section": "A", "semester": "Fall 2026"},
+    )
+    assert response.status_code == 400
+    assert response.json()["error"] == "name_too_long"
+
+
+def test_courses_list_includes_names(client, prof_h, sam):
+    semesters = client.get("/teacher/courses", headers=prof_h).json()["semesters"]
+    assert semesters[0]["courses"][0]["name"] == "Application Design and Development"
+    courses = client.get("/student/courses", headers=sam).json()["courses"]
+    assert {c["name"] for c in courses} == {"Application Design and Development", "Introduction to Computer Systems"}
+
+
+def test_rename_course(client, prof_h):
+    response = client.patch(f"/teacher/courses/{C272}", headers=prof_h, json={"name": "  App   Design "})
+    assert response.status_code == 200
+    assert response.json()["course"]["name"] == "App Design"
+    assert client.get(f"/teacher/courses/{C272}", headers=prof_h).json()["course"]["name"] == "App Design"
+
+
+@pytest.mark.parametrize("name, error", [("   ", "missing_fields"), ("x" * 121, "name_too_long")])
+def test_rename_course_rejects_bad_names(client, prof_h, name, error):
+    response = client.patch(f"/teacher/courses/{C272}", headers=prof_h, json={"name": name})
+    assert response.status_code == 400
+    assert response.json()["error"] == error
+
+
+def test_cannot_rename_other_teachers_course(client, prof_h):
+    response = client.patch(f"/teacher/courses/{C213}", headers=prof_h, json={"name": "Mine now"})
+    assert response.status_code == 404
+
+
 def test_create_course_bad_code(client, prof_h):
     response = client.post(
-        "/teacher/courses", headers=prof_h, json={"code": "CS 101", "section": "A", "semester": "Fall 2026"}
+        "/teacher/courses",
+        headers=prof_h,
+        json={"name": "Mobile", "code": "CS 101", "section": "A", "semester": "Fall 2026"},
     )
     assert response.status_code == 400
     assert response.json()["error"] == "invalid_course_code"
@@ -60,7 +130,9 @@ def test_create_course_bad_code(client, prof_h):
 
 def test_create_course_bad_semester(client, prof_h):
     response = client.post(
-        "/teacher/courses", headers=prof_h, json={"code": "67-443", "section": "A", "semester": "Autumn"}
+        "/teacher/courses",
+        headers=prof_h,
+        json={"name": "Mobile", "code": "67-443", "section": "A", "semester": "Autumn"},
     )
     assert response.status_code == 400
 
@@ -71,6 +143,7 @@ def test_reuse_past_course(client, prof_h):
         headers=prof_h,
         json={
             "code": "67-272",
+            "name": "Application Design and Development",
             "section": "Sec 3",
             "semester": "Spring 2027",
             "copyFrom": {"courseId": C272_S26, "materials": True, "settings": True, "shiftDeadlines": True},

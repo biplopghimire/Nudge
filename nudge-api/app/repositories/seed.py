@@ -87,20 +87,22 @@ def default_seed(now: datetime | None = None) -> SeedData:
              notifications={"flaggedAnswers": True, "weeklyDigest": False}),
     ]
 
+    APP_DEV = "Application Design and Development"
+    SYSTEMS = "Introduction to Computer Systems"
     courses = [
-        Course(C272, "67-272", "Sec 1", "Fall 2026", PROF_H, "K7M4QX",
+        Course(C272, "67-272", APP_DEV, "Sec 1", "Fall 2026", PROF_H, "K7M4QX",
                CourseSettings(hints_only=True, use_solution_keys=True, cite_materials=True,
                               deadline_reminders=False),
                office_hours="Tue and Thu, 4:00pm to 5:30pm"),
-        Course(C272_SEC2, "67-272", "Sec 2", "Fall 2026", PROF_H, "P3VN8R",
+        Course(C272_SEC2, "67-272", APP_DEV, "Sec 2", "Fall 2026", PROF_H, "P3VN8R",
                office_hours="Tue and Thu, 4:00pm to 5:30pm"),
-        Course(C213, "15-213", "Sec A", "Fall 2026", PROF_K, "H2QW9D",
+        Course(C213, "15-213", SYSTEMS, "Sec A", "Fall 2026", PROF_K, "H2QW9D",
                office_hours="Mon and Wed, 2:00pm to 3:00pm"),
-        Course(C272_S26, "67-272", "Sec 1", "Spring 2026", PROF_H, "R8TL2M"),
-        Course("c0000000-0213-4000-8000-000000000a26", "15-213", "Sec A", "Spring 2026", PROF_H, "W4ZC7J"),
-        Course("c0000000-0272-4000-8000-000000000f25", "67-272", "Sec 1", "Fall 2025", PROF_H, "M9DK3P"),
-        Course("c0000000-0213-4000-8000-000000000f25", "15-213", "Sec A", "Fall 2025", PROF_H, "B6XN5T"),
-        Course("c0000000-0272-4000-8000-000000000a25", "67-272", "Sec 1", "Spring 2025", PROF_H, "F2HQ8V"),
+        Course(C272_S26, "67-272", APP_DEV, "Sec 1", "Spring 2026", PROF_H, "R8TL2M"),
+        Course("c0000000-0213-4000-8000-000000000a26", "15-213", SYSTEMS, "Sec A", "Spring 2026", PROF_H, "W4ZC7J"),
+        Course("c0000000-0272-4000-8000-000000000f25", "67-272", APP_DEV, "Sec 1", "Fall 2025", PROF_H, "M9DK3P"),
+        Course("c0000000-0213-4000-8000-000000000f25", "15-213", SYSTEMS, "Sec A", "Fall 2025", PROF_H, "B6XN5T"),
+        Course("c0000000-0272-4000-8000-000000000a25", "67-272", APP_DEV, "Sec 1", "Spring 2025", PROF_H, "F2HQ8V"),
     ]
 
     enrollments = [(SAM, C272), (SAM, C213), (ALEX, C272), (PRIYA, C272), (ALEX, C272_SEC2)]

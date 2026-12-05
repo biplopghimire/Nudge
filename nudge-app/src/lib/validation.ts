@@ -33,6 +33,9 @@ export function validateAuth(mode: AuthMode, { name, email, password }: AuthFiel
   return errors;
 }
 
+// Mirrors COURSE_NAME_MAX in nudge-api/app/services/teacher.py.
+export const MAX_COURSE_NAME = 120;
+
 // Mirrors normalize_course_code in nudge-api/app/services/common.py.
 // CMU-style codes only for now ("67-272"). To support other schools later, loosen this to
 // uppercase letters/digits with single spaces or dashes (e.g. "CS 101").

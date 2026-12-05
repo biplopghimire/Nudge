@@ -63,9 +63,14 @@ class CopyFrom(CamelModel):
 
 class CreateCourseRequest(CamelModel):
     code: str
+    name: str
     section: str
     semester: str
     copy_from: CopyFrom | None = None
+
+
+class UpdateCourseRequest(CamelModel):
+    name: str
 
 
 class TeacherCourseResponse(CamelModel):

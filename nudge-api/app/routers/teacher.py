@@ -30,6 +30,7 @@ from app.schemas.teacher import (
     TeacherMeResponse,
     TopicDetailResponse,
     TrendingResponse,
+    UpdateCourseRequest,
     UpdateCourseSettingsRequest,
     UpdateMaterialRequest,
     UpdateTeacherMeRequest,
@@ -66,7 +67,7 @@ def list_courses(teacher: User = Teacher, service: TeacherService = Service):
 @router.post("/courses", response_model=TeacherCourseResponse, status_code=201)
 def create_course(body: CreateCourseRequest, teacher: User = Teacher, service: TeacherService = Service):
     """Create a course and get its join code. Send copyFrom to reuse a past course."""
-    return service.create_course(teacher, body.code, body.section, body.semester, body.copy_from)
+    return service.create_course(teacher, body.code, body.name, body.section, body.semester, body.copy_from)
 
 
 @router.get("/courses/{course_id}", response_model=TeacherCourseDetailResponse)
@@ -82,6 +83,17 @@ def get_course(
     response = service.get_course(teacher, course_id)
     background.add_task(canvas.sync_if_due, course_id)
     return response
+
+
+@router.patch("/courses/{course_id}", response_model=TeacherCourseResponse)
+def update_course(
+    course_id: str,
+    body: UpdateCourseRequest,
+    teacher: User = Teacher,
+    service: TeacherService = Service,
+):
+    """Rename the course. The name can't be empty."""
+    return service.rename_course(teacher, course_id, body.name)
 
 
 @router.patch("/courses/{course_id}/settings", response_model=SettingsResponse)

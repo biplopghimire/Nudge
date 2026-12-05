@@ -219,7 +219,7 @@ export default function Courses() {
           <>
             <HomeHero
               title={group.sections.length > 1 ? group.code : courseName}
-              caption={`${group.semester} · ${section.studentCount} ${section.studentCount === 1 ? "student" : "students"}${group.isCurrent ? "" : " · Past"}`}
+              caption={`${group.name} · ${group.semester} · ${section.studentCount} ${section.studentCount === 1 ? "student" : "students"}${group.isCurrent ? "" : " · Past"}`}
               mood={mood}
               state={pullToRefresh.refreshing ? "thinking" : celebrating ? "happy" : undefined}
               accessory={accessoryFor(now)}

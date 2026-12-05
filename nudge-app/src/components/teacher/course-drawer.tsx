@@ -101,10 +101,13 @@ function DrawerContent({ onClose, selectedKey, onSelect }: Omit<Props, "open">) 
                   className={`rounded-2xl px-4 py-3 ${active ? "bg-mint-soft" : ""}`}
                   style={{ borderCurve: "continuous" }}
                   accessibilityRole="button"
-                  accessibilityLabel={`${group.code}, ${sectionsLabel(group)}`}
+                  accessibilityLabel={`${group.code} ${group.name}, ${sectionsLabel(group)}`}
                   accessibilityState={{ selected: active }}
                 >
                   <Text className="text-[18px] font-bold text-foreground">{group.code}</Text>
+                  <Text className="text-[13px] text-foreground" numberOfLines={1}>
+                    {group.name}
+                  </Text>
                   <Text className="mt-0.5 text-[13px] text-muted" numberOfLines={1}>
                     {group.isCurrent
                       ? sectionsLabel(group)

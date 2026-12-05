@@ -1,6 +1,6 @@
 /**
  * A course on student Home: a square tile in the course's colour with its
- * department icon, then its code and the next assignment due.
+ * department icon, then its code, its name and the next assignment due.
  * Tapping it starts a new chat.
  */
 import type { StudentCourseSummary } from "@api";
@@ -26,7 +26,7 @@ export function CourseCard({
         onPress={onPress}
         scale={0.98}
         accessibilityRole="button"
-        accessibilityLabel={`${course.code}${course.nextDue ? `, up next ${course.nextDue}` : ""}. Start a chat`}
+        accessibilityLabel={`${course.code} ${course.name}${course.nextDue ? `, up next ${course.nextDue}` : ""}. Start a chat`}
         className="flex-row items-start rounded-3xl bg-surface-secondary p-2.5"
         style={{ borderCurve: "continuous" }}
       >
@@ -35,8 +35,9 @@ export function CourseCard({
           <Text className="text-[17px] font-semibold leading-[21px] text-foreground" numberOfLines={1}>
             {course.code}
           </Text>
-          {/* Left blank for now: room for the course's name once the server sends it. */}
-          <View className="h-[18px]" />
+          <Text className="text-[13px] leading-[18px] text-muted" numberOfLines={1}>
+            {course.name}
+          </Text>
           <Text className="text-[13px] font-medium leading-[18px] text-foreground" numberOfLines={1}>
             {course.nextDue ? `Up next: ${course.nextDue}` : "Nothing due"}
           </Text>

@@ -28,7 +28,9 @@ def connected(client, prof_h):
 @pytest.fixture
 def new_course(client, prof_h):
     return client.post(
-        "/teacher/courses", headers=prof_h, json={"code": "67-272", "section": "C", "semester": "Fall 2026"}
+        "/teacher/courses",
+        headers=prof_h,
+        json={"name": "Mobile", "code": "67-272", "section": "C", "semester": "Fall 2026"},
     ).json()["course"]["id"]
 
 

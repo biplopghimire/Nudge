@@ -471,7 +471,7 @@ def test_badly_named_files_are_listed_with_what_they_contain():
         Chunk(f"k{page}", "c1", "m1", f"{heading}. {text}", page=page, heading=heading, embedding=ai.embed([text])[0])
         for page, heading, text in pages
     ])
-    repo.courses["c1"] = Course("c1", "15-210", "A", "Fall 2026", "t1", "AAAAAA")
+    repo.courses["c1"] = Course("c1", "15-210", "Data Structures", "A", "Fall 2026", "t1", "AAAAAA")
     seen = []
     original = ai.generate_reply
     ai.generate_reply = lambda request: seen.append(request) or original(request)

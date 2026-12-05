@@ -17,7 +17,7 @@ import { BackButton } from "@/components/ui/screen";
 import { Segmented } from "@/components/ui/segmented";
 import { Tappable } from "@/components/ui/tappable";
 import { api, ApiError } from "@/lib/api";
-import { canvasConnectResume, nudgeCourseCode } from "@/lib/canvas-connect";
+import { canvasConnectResume, nudgeCourseCode, nudgeCourseName } from "@/lib/canvas-connect";
 import {
   importedSummary,
   type PendingCanvasImport,
@@ -34,7 +34,7 @@ import {
 } from "@/lib/materials";
 import { enterUp, layoutSpring } from "@/lib/motion";
 import { keys, useCanvasConnection } from "@/lib/queries";
-import { formatCourseCode, isValidCourseCode } from "@/lib/validation";
+import { formatCourseCode, isValidCourseCode, MAX_COURSE_NAME } from "@/lib/validation";
 
 const SEMESTERS = ["Fall 2026", "Spring 2027"] as const;
 type Step = "idle" | "creating" | "uploading" | "importing";
@@ -44,6 +44,7 @@ export default function NewCourse() {
   const client = useQueryClient();
   const { toast } = useToast();
   const [code, setCode] = useState("");
+  const [name, setName] = useState("");
   const [section, setSection] = useState("Sec 1");
   const [semester, setSemester] = useState<(typeof SEMESTERS)[number]>("Fall 2026");
   // new courses start with "hints only" on (the API default)
@@ -69,11 +70,16 @@ export default function NewCourse() {
         haptics.tap();
         setCanvasImport(picked);
         setCode((current) => current.trim() || nudgeCourseCode(picked.course.courseCode));
+        setName((current) => current.trim() || nudgeCourseName(picked.course.name));
       }
     }, [])
   );
 
-  const ready = isValidCourseCode(code) && section.trim().length > 0 && step === "idle";
+  const ready =
+    isValidCourseCode(code) &&
+    name.trim().length > 0 &&
+    section.trim().length > 0 &&
+    step === "idle";
 
   async function addFiles(source: AttachChoice) {
     const picked = await pickMaterials(source);
@@ -147,6 +153,7 @@ export default function NewCourse() {
     try {
       const { course } = await api.createCourse({
         code: code.trim(),
+        name: name.trim(),
         section: section.trim(),
         semester,
       });
@@ -250,6 +257,16 @@ export default function NewCourse() {
                   placeholder="67-272"
                   keyboardType="number-pad"
                   maxLength={6}
+                />
+              </TextField>
+              <TextField>
+                <Label>Course name</Label>
+                <Input
+                  value={name}
+                  onChangeText={setName}
+                  placeholder="Application Design and Development"
+                  autoCapitalize="words"
+                  maxLength={MAX_COURSE_NAME}
                 />
               </TextField>
               <TextField>

@@ -124,6 +124,7 @@ describe("hasManyClasses", () => {
   const course = (section: string) => ({
     id: section,
     code: "67-272",
+    name: "Application Design and Development",
     section,
     semester: "Fall 2026",
     teacherName: "Prof. H",

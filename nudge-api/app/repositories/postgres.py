@@ -38,7 +38,7 @@ from app.repositories.base import OPENING_CHARS, Repository
 SETTINGS_COLUMNS = ("hints_only", "use_solution_keys", "cite_materials", "deadline_reminders")
 
 COURSE_COLUMNS = (
-    "id, code, section, semester, teacher_id, join_code, office_hours, " + ", ".join(SETTINGS_COLUMNS)
+    "id, code, name, section, semester, teacher_id, join_code, office_hours, " + ", ".join(SETTINGS_COLUMNS)
 )
 MATERIAL_COLUMNS = (
     "id, course_id, title, kind, size_bytes, storage_path, restricted, status, uploaded_at, error, "
@@ -65,6 +65,8 @@ def configure_connection(conn: Connection) -> None:
 # ---- row -> domain ----
 
 def _course(row: dict) -> Course:
+    # A course the old code made during a deploy has no name until the next migration.
+    row["name"] = row["name"] or row["code"]
     settings = CourseSettings(**{name: row.pop(name) for name in SETTINGS_COLUMNS})
     return Course(**row, settings=settings)
 
@@ -179,6 +181,7 @@ class PostgresRepository(Repository):
         params = {
             "id": course.id,
             "code": course.code,
+            "name": course.name,
             "section": course.section,
             "semester": course.semester,
             "teacher_id": course.teacher_id,
@@ -191,6 +194,9 @@ class PostgresRepository(Repository):
             params,
         )
         return course
+
+    def rename_course(self, course_id: str, name: str) -> None:
+        self._execute("update courses set name = %(name)s where id = %(id)s", {"name": name, "id": course_id})
 
     def update_course_settings(self, course_id: str, changes: dict[str, bool]) -> CourseSettings:
         changes = {k: v for k, v in changes.items() if k in SETTINGS_COLUMNS}

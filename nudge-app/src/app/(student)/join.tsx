@@ -113,7 +113,7 @@ export default function Join() {
           {"You're in!"}
         </Animated.Text>
         <Animated.Text entering={enterUp(230)} className="mt-2 text-center text-[16px] text-muted">
-          {course.code} · {course.section} with {course.teacherName}
+          {course.code} {course.name}, {course.section} with {course.teacherName}
         </Animated.Text>
       </Animated.View>
     );

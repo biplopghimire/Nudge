@@ -1,0 +1,36 @@
+{
+  "method": "PATCH",
+  "path": "/teacher/courses/{courseId}",
+  "description": "Teacher renames a course. The name is required; extra spaces are tidied and it can be at most 120 characters.",
+  "usedOn": [
+    "Teacher · Options"
+  ],
+  "types": {
+    "request": "UpdateCourseRequest",
+    "response": "UpdateCourseResponse"
+  },
+  "request": {
+    "params": {
+      "courseId": "c0000000-0272-4000-8000-000000000001"
+    },
+    "body": {
+      "name": "Application Design and Development"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "course": {
+        "id": "c0000000-0272-4000-8000-000000000001",
+        "code": "67-272",
+        "name": "Application Design and Development",
+        "section": "Sec 1",
+        "semester": "Fall 2026",
+        "teacherName": "Prof. H",
+        "joinCode": "K7M4QX",
+        "materialCount": 16,
+        "studentCount": 3
+      }
+    }
+  }
+}

@@ -48,6 +48,7 @@ export interface Assignment {
 export interface StudentCourseSummary {
   id: string;
   code: string; // "67-272"
+  name: string; // "Application Design and Development"
   section: string; // "Sec 1"
   teacherName: string;
   nextDue: string | null; // preformatted badge, e.g. "PS 4 · Thu"
@@ -58,6 +59,7 @@ export interface StudentCourseSummary {
 export interface Course {
   id: string;
   code: string;
+  name: string;
   section: string;
   semester: string; // "Fall 2026"
   teacherName: string;
@@ -362,6 +364,7 @@ export interface GetTeacherCoursesResponse {
 // POST /teacher/courses
 export interface CreateCourseRequest {
   code: string;
+  name: string; // required, at most 120 characters
   section: string;
   semester: string;
   copyFrom?: {
@@ -380,6 +383,14 @@ export interface GetTeacherCourseResponse {
   course: Course; // includes joinCode
   settings: CourseSettings;
   materials: Material[]; // includes restricted files
+}
+
+// PATCH /teacher/courses/{courseId} (rename; name is required, at most 120 characters)
+export interface UpdateCourseRequest {
+  name: string;
+}
+export interface UpdateCourseResponse {
+  course: Course; // includes joinCode
 }
 
 // PATCH /teacher/courses/{courseId}/settings (send only the switches that changed)
