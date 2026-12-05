@@ -7,9 +7,8 @@ import type { StudentCourseSummary } from "@api";
 import { Text, View } from "react-native";
 import Animated from "react-native-reanimated";
 
-import { Icon } from "@/components/ui/icon";
+import { CourseTile } from "@/components/ui/course-tile";
 import { Tappable } from "@/components/ui/tappable";
-import { courseLook } from "@/lib/course-look";
 import { enterRow } from "@/lib/motion";
 
 export function CourseCard({
@@ -21,7 +20,6 @@ export function CourseCard({
   index: number;
   onPress: () => void;
 }) {
-  const { icon, color } = courseLook(course.code);
   return (
     <Animated.View entering={enterRow(index)}>
       <Tappable
@@ -32,15 +30,7 @@ export function CourseCard({
         className="flex-row items-start rounded-3xl bg-surface-secondary p-2.5"
         style={{ borderCurve: "continuous" }}
       >
-        {/* A rounded square in the course's colour, its faded icon in the middle. */}
-        <View
-          className="h-16 w-16 items-center justify-center overflow-hidden rounded-2xl"
-          style={{ backgroundColor: color, borderCurve: "continuous" }}
-        >
-          <View style={{ opacity: 0.55 }}>
-            <Icon name={icon} size={30} color="#FFFFFF" weight="bold" />
-          </View>
-        </View>
+        <CourseTile code={course.code} />
         <View className="flex-1 px-3.5 pt-0.5">
           <Text className="text-[17px] font-semibold leading-[21px] text-foreground" numberOfLines={1}>
             {course.code}
