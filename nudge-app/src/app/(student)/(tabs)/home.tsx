@@ -2,7 +2,7 @@ import { router } from "expo-router";
 import { Button, Skeleton } from "heroui-native";
 import { RefreshControl, Text, View } from "react-native";
 
-import { NudgeMark } from "@/components/brand/nudge-avatar";
+import { NudgeAvatar, NudgeMark } from "@/components/brand/nudge-avatar";
 import { UpNextCard } from "@/components/home/up-next-card";
 import { Icon } from "@/components/ui/icon";
 import { Badge, EmptyState, Row } from "@/components/ui/list";
@@ -23,7 +23,7 @@ export default function Home() {
       tabBar
       refreshControl={<RefreshControl {...pullToRefresh} />}
     >
-      <LargeTitle caption={greetingDate()} title="Ready to work?" />
+      <LargeTitle caption={greetingDate()} title="Ready to work?" trailing={<NudgeAvatar size={64} />} />
 
       {isLoading ? (
         <Skeleton className="h-[132px] rounded-3xl" />
