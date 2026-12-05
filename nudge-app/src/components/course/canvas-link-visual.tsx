@@ -1,18 +1,8 @@
 /**
- * Nudge and Canvas side by side on a dotted panel, joined by a line. Before Canvas is connected
- * the line is dashed and waiting; once it's connected, it lights up and files flow from Canvas
- * into Nudge.
+ * Nudge and Canvas side by side on a dotted panel, with a circle between them: a link while
+ * waiting, a check once Canvas is connected.
  */
-import {
-  BlurMask,
-  Canvas,
-  Circle,
-  DashPathEffect,
-  LinearGradient as SkiaGradient,
-  Path,
-  Skia,
-  vec,
-} from "@shopify/react-native-skia";
+import { Canvas, Path, Skia } from "@shopify/react-native-skia";
 import { LinearGradient } from "expo-linear-gradient";
 import { useEffect, useMemo, useState } from "react";
 import { Image, View } from "react-native";
@@ -21,7 +11,6 @@ import Animated, {
   Easing,
   FadeIn,
   useAnimatedStyle,
-  useDerivedValue,
   useSharedValue,
   withDelay,
   withRepeat,
@@ -39,7 +28,6 @@ const DEFAULT_HEIGHT = 176;
 const TILE = 68;
 const NODE = 30;
 const DOT_GAP = 16;
-const CANVAS_RED = "#e4262a";
 
 /**
  * The white frame around each logo, lifted off the panel like the app's other cards. The frame
@@ -153,15 +141,12 @@ export function CanvasLinkVisual({
 }) {
   const [width, setWidth] = useState(0);
   const foreground = (useCSSVariable("--foreground") as string | undefined) ?? "#0f1b1d";
-  const accent = (useCSSVariable("--accent") as string | undefined) ?? "#1f5c60";
   const panel = (useCSSVariable("--surface-secondary") as string | undefined) ?? "#f3f6f5";
 
-  // Tile centres; the line runs between their inner edges.
+  // Tile centres.
   const leftX = width * 0.24;
   const rightX = width * 0.76;
   const cy = height / 2;
-  const from = rightX - TILE / 2; // files travel from Canvas...
-  const to = leftX + TILE / 2; // ...into Nudge
 
   const dots = useMemo(() => {
     const path = Skia.PathBuilder.Make();
@@ -170,32 +155,6 @@ export function CanvasLinkVisual({
     }
     return path.build();
   }, [width, height]);
-
-  const line = useMemo(() => {
-    return Skia.PathBuilder.Make().moveTo(to, cy).lineTo(from, cy).build();
-  }, [to, from, cy]);
-
-  const flow = useSharedValue(0);
-  useEffect(() => {
-    flow.value = 0;
-    flow.value = withRepeat(
-      withTiming(1, { duration: 1900, easing: Easing.inOut(Easing.quad) }),
-      -1,
-      false
-    );
-    return () => cancelAnimation(flow);
-  }, [flow]);
-
-  // Two packets, half a cycle apart, gliding from Canvas into Nudge and fading at the ends.
-  const packet = (offset: number) => {
-    "worklet";
-    const t = (flow.value + offset) % 1;
-    return { x: from + (to - from) * t, alpha: Math.sin(Math.PI * t) };
-  };
-  const ax = useDerivedValue(() => packet(0).x);
-  const aAlpha = useDerivedValue(() => (connected ? packet(0).alpha : 0));
-  const bx = useDerivedValue(() => packet(0.5).x);
-  const bAlpha = useDerivedValue(() => (connected ? packet(0.5).alpha : 0));
 
   return (
     <View
@@ -211,32 +170,6 @@ export function CanvasLinkVisual({
         <>
           <Canvas style={{ position: "absolute", width, height: height }}>
             <Path path={dots} color={foreground} opacity={0.12} />
-            {connected ? (
-              <Path path={line} style="stroke" strokeWidth={2} strokeCap="round">
-                <SkiaGradient
-                  start={vec(to, cy)}
-                  end={vec(from, cy)}
-                  colors={[accent, CANVAS_RED]}
-                />
-              </Path>
-            ) : (
-              <Path
-                path={line}
-                style="stroke"
-                strokeWidth={1.5}
-                strokeCap="round"
-                color={accent}
-                opacity={0.35}
-              >
-                <DashPathEffect intervals={[5, 6]} />
-              </Path>
-            )}
-            <Circle cx={ax} cy={cy} r={4} color={accent} opacity={aAlpha}>
-              <BlurMask blur={3} style="solid" />
-            </Circle>
-            <Circle cx={bx} cy={cy} r={4} color={accent} opacity={bAlpha}>
-              <BlurMask blur={3} style="solid" />
-            </Circle>
           </Canvas>
           {/* Fade the dots into the panel at the top and bottom. */}
           <LinearGradient
