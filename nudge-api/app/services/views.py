@@ -46,6 +46,7 @@ class Views:
         return CourseOut(
             id=course.id,
             code=course.code,
+            name=course.name,
             section=course.section,
             semester=course.semester,
             teacher_name=self._teacher_name(course),
@@ -70,6 +71,7 @@ class Views:
         return CourseSummaryOut(
             id=course.id,
             code=course.code,
+            name=course.name,
             section=course.section,
             teacher_name=self._teacher_name(course),
             next_due=next_due,

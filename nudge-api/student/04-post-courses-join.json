@@ -20,6 +20,7 @@
       "course": {
         "id": "c0000000-0272-4000-8000-000000000001",
         "code": "67-272",
+        "name": "Application Design and Development",
         "section": "Sec 1",
         "teacherName": "Prof. H",
         "nextDue": "PS 4 · Thu",

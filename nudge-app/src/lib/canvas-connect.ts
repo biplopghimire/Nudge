@@ -14,6 +14,18 @@ export function nudgeCourseCode(canvasCode: string): string {
   return match ? `${match[1]}-${match[2]}` : canvasCode.trim();
 }
 
+/**
+ * A Canvas course's name without the course number Canvas often puts in front:
+ * "67272 Application Design and Development" -> "Application Design and Development".
+ * Names without a leading number are only tidied.
+ */
+export function nudgeCourseName(canvasName: string): string {
+  const name = canvasName.replace(/\s+/g, " ").trim();
+  // An optional term ("F26 "), then the number ("67272" or "67-272") and any separator after it.
+  const rest = name.replace(/^(?:[A-Z]\d{2}\s+)?\d{2}-?\d{3}\s*[:\-–|]?\s*/, "");
+  return rest || name;
+}
+
 export function canvasSubtitle(course: CanvasCourse): string {
   return [course.term, course.role ? (ROLE_LABEL[course.role] ?? course.role) : null]
     .filter(Boolean)

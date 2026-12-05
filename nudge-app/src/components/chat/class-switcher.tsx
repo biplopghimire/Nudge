@@ -78,9 +78,9 @@ function SwitchMenu({ courseId, courseCode, onSwitch }: Omit<Props, "locked">) {
               <Menu.Item key={course.id} id={course.id}>
                 <View className="flex-1">
                   <Menu.ItemTitle>{course.code}</Menu.ItemTitle>
-                  {course.currentAssignmentTitle ? (
-                    <Menu.ItemDescription>{course.currentAssignmentTitle}</Menu.ItemDescription>
-                  ) : null}
+                  <Menu.ItemDescription>
+                    {[course.name, course.currentAssignmentTitle].filter(Boolean).join(" · ")}
+                  </Menu.ItemDescription>
                 </View>
                 <Menu.ItemIndicator />
               </Menu.Item>

@@ -40,6 +40,7 @@ class CourseSettings:
 class Course:
     id: str
     code: str
+    name: str
     section: str
     semester: str
     teacher_id: str

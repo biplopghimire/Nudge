@@ -36,6 +36,7 @@ from app.services.views import Views
 
 JOIN_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # no 0/O or 1/I
 JOIN_CODE_LENGTH = 6
+COURSE_NAME_MAX = 120
 ALLOWED_UPLOADS = {"application/pdf", "image/jpeg", "image/png", "image/heic", "image/webp"}
 MAX_UPLOAD_BYTES = 50 * 1024 * 1024
 
@@ -100,11 +101,18 @@ class TeacherService:
         return TeacherCoursesResponse(semesters=semesters)
 
     def create_course(
-        self, teacher: User, code: str, section: str, semester: str, copy_from: CopyFrom | None
+        self,
+        teacher: User,
+        code: str,
+        name: str,
+        section: str,
+        semester: str,
+        copy_from: CopyFrom | None,
     ) -> TeacherCourseResponse:
         code, section, semester = code.strip(), section.strip(), semester.strip()
-        if not code or not section or not semester:
-            raise bad_request("missing_fields", "Course code, section and semester are required.")
+        if not code or not name.strip() or not section or not semester:
+            raise bad_request("missing_fields", "Course code, name, section and semester are required.")
+        name = self._course_name(name)
         try:
             code = normalize_course_code(code)
         except ValueError:
@@ -119,6 +127,7 @@ class TeacherService:
             Course(
                 id=new_id(),
                 code=code,
+                name=name,
                 section=section,
                 semester=semester,
                 teacher_id=teacher.id,
@@ -130,6 +139,22 @@ class TeacherService:
         if source:
             self._copy_course_content(source, course, copy_from)
         return TeacherCourseResponse(course=self.views.teacher_course(course))
+
+    def rename_course(self, teacher: User, course_id: str, name: str) -> TeacherCourseResponse:
+        course = self._own_course(teacher, course_id)
+        if not name.strip():
+            raise bad_request("missing_fields", "Course name is required.")
+        course.name = self._course_name(name)
+        self.repo.rename_course(course.id, course.name)
+        return TeacherCourseResponse(course=self.views.teacher_course(course))
+
+    @staticmethod
+    def _course_name(name: str) -> str:
+        """Single spaces, trimmed, and not too long. Callers check it isn't empty."""
+        name = " ".join(name.split())
+        if len(name) > COURSE_NAME_MAX:
+            raise bad_request("name_too_long", f"Course name should be at most {COURSE_NAME_MAX} characters.")
+        return name
 
     def _new_join_code(self) -> str:
         while True:

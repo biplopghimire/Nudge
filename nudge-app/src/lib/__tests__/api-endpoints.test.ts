@@ -109,10 +109,17 @@ const cases: Case[] = [
   },
   {
     name: "create a course",
-    call: () => api.createCourse({ code: "67-272", section: "A", semester: "Fall 2026" } as never),
+    call: () => api.createCourse({ code: "67-272", name: "App Dev", section: "A", semester: "Fall 2026" }),
     method: "POST",
     path: "/teacher/courses",
-    json: { code: "67-272", section: "A", semester: "Fall 2026" },
+    json: { code: "67-272", name: "App Dev", section: "A", semester: "Fall 2026" },
+  },
+  {
+    name: "rename a course",
+    call: () => api.renameCourse("c1", "App Dev"),
+    method: "PATCH",
+    path: "/teacher/courses/c1",
+    json: { name: "App Dev" },
   },
   {
     name: "course settings",

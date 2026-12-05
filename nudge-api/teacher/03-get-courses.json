@@ -26,6 +26,7 @@
             {
               "id": "c0000000-0272-4000-8000-000000000001",
               "code": "67-272",
+              "name": "Application Design and Development",
               "section": "Sec 1",
               "semester": "Fall 2026",
               "teacherName": "Prof. H",
@@ -35,6 +36,7 @@
             {
               "id": "c0000000-0272-4000-8000-000000000002",
               "code": "67-272",
+              "name": "Application Design and Development",
               "section": "Sec 2",
               "semester": "Fall 2026",
               "teacherName": "Prof. H",
@@ -50,6 +52,7 @@
             {
               "id": "c0000000-0272-4000-8000-000000000a26",
               "code": "67-272",
+              "name": "Application Design and Development",
               "section": "Sec 1",
               "semester": "Spring 2026",
               "teacherName": "Prof. H",
@@ -59,6 +62,7 @@
             {
               "id": "c0000000-0213-4000-8000-000000000a26",
               "code": "15-213",
+              "name": "Introduction to Computer Systems",
               "section": "Sec A",
               "semester": "Spring 2026",
               "teacherName": "Prof. H",
@@ -74,6 +78,7 @@
             {
               "id": "c0000000-0272-4000-8000-000000000f25",
               "code": "67-272",
+              "name": "Application Design and Development",
               "section": "Sec 1",
               "semester": "Fall 2025",
               "teacherName": "Prof. H",
@@ -83,6 +88,7 @@
             {
               "id": "c0000000-0213-4000-8000-000000000f25",
               "code": "15-213",
+              "name": "Introduction to Computer Systems",
               "section": "Sec A",
               "semester": "Fall 2025",
               "teacherName": "Prof. H",
@@ -98,6 +104,7 @@
             {
               "id": "c0000000-0272-4000-8000-000000000a25",
               "code": "67-272",
+              "name": "Application Design and Development",
               "section": "Sec 1",
               "semester": "Spring 2025",
               "teacherName": "Prof. H",

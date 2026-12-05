@@ -127,6 +127,6 @@ def test_new_teacher_can_create_a_course(client):
     course = client.post(
         "/teacher/courses",
         headers={"Authorization": f"Bearer {token}"},
-        json={"code": "67-443", "section": "A", "semester": "Fall 2026"},
+        json={"name": "Mobile", "code": "67-443", "section": "A", "semester": "Fall 2026"},
     )
     assert course.status_code == 201

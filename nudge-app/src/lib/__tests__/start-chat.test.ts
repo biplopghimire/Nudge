@@ -7,6 +7,7 @@ jest.mock("expo-router", () => ({ router: { push: jest.fn() } }));
 const course = (id: string): StudentCourseSummary => ({
   id,
   code: id,
+  name: `Course ${id}`,
   section: "Sec 1",
   teacherName: "Dr. Kim",
   nextDue: null,

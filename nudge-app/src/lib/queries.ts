@@ -83,6 +83,28 @@ export const useTeacherCourse = (id: string) =>
   });
 
 /** Flip a course setting instantly, then confirm with the server (rolls back on failure). */
+/** Renames a course, showing the new name at once and putting the old one back if the save fails. */
+export function useRenameCourse(courseId: string) {
+  const client = useQueryClient();
+  const key = keys.teacherCourse(courseId);
+  return useMutation({
+    mutationFn: (name: string) => api.renameCourse(courseId, name),
+    onMutate: async (name) => {
+      await client.cancelQueries({ queryKey: key });
+      const previous = client.getQueryData<GetTeacherCourseResponse>(key);
+      if (previous) client.setQueryData(key, { ...previous, course: { ...previous.course, name } });
+      return { previous };
+    },
+    onError: (_error, _name, context) => {
+      if (context?.previous) client.setQueryData(key, context.previous);
+    },
+    onSettled: () => {
+      client.invalidateQueries({ queryKey: key });
+      client.invalidateQueries({ queryKey: keys.teacherCourses });
+    },
+  });
+}
+
 export function useUpdateSettings(courseId: string) {
   const client = useQueryClient();
   const key = keys.teacherCourse(courseId);

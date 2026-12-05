@@ -48,7 +48,7 @@ export default function Profile() {
 
       <SectionLabel>My courses</SectionLabel>
       {courses.data?.courses.map((course, index) => (
-        <Row key={course.id} index={index + 2} title={course.code} subtitle={`${course.section} · ${course.teacherName}`} />
+        <Row key={course.id} index={index + 2} title={course.code} subtitle={`${course.name} · ${course.section} · ${course.teacherName}`} />
       ))}
       <Tappable onPress={() => router.push("/join")} className="flex-row items-center gap-2 py-4" accessibilityRole="button">
         <Icon name="plus" size={14} color="accent" />

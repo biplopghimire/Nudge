@@ -73,6 +73,9 @@ class Repository(ABC):
     def create_course(self, course: Course) -> Course: ...
 
     @abstractmethod
+    def rename_course(self, course_id: str, name: str) -> None: ...
+
+    @abstractmethod
     def update_course_settings(self, course_id: str, changes: dict[str, bool]) -> CourseSettings:
         """`changes` uses CourseSettings field names (snake_case)."""
 

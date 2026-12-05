@@ -5,6 +5,7 @@ import { groupCourses, sectionsLabel } from "../course-groups";
 const course = (id: string, code: string, section: string, semester = "Fall 2026"): Course => ({
   id,
   code,
+  name: `Course ${code}`,
   section,
   semester,
   teacherName: "Prof. H",

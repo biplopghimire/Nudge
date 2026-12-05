@@ -42,6 +42,7 @@ import type {
   SendMessageResponse,
   StudentNotifications,
   TeacherNotifications,
+  UpdateCourseResponse,
   UpdateCourseSettingsResponse,
   UpdateMaterialRequest,
   UpdateMaterialResponse,
@@ -179,6 +180,8 @@ export const api = {
   teacherCourse: (id: string) => request<GetTeacherCourseResponse>("GET", `/teacher/courses/${id}`),
   createCourse: (body: CreateCourseRequest) =>
     request<CreateCourseResponse>("POST", "/teacher/courses", { json: body }),
+  renameCourse: (courseId: string, name: string) =>
+    request<UpdateCourseResponse>("PATCH", `/teacher/courses/${courseId}`, { json: { name } }),
   updateSettings: (courseId: string, changes: Partial<CourseSettings>) =>
     request<UpdateCourseSettingsResponse>("PATCH", `/teacher/courses/${courseId}/settings`, {
       json: changes,

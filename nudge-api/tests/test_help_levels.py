@@ -78,7 +78,7 @@ class LeakyAI(MockAIClient):
 
 def chat_with(ai, materials_and_text, settings=CourseSettings(), owner="student", assignment_id=None):
     repo = InMemoryRepository()
-    course = Course("c1", "67-272", "Sec 1", "Fall 2026", "t1", "AAAAAA", settings=settings)
+    course = Course("c1", "67-272", "App Dev", "Sec 1", "Fall 2026", "t1", "AAAAAA", settings=settings)
     for i, (m, text) in enumerate(materials_and_text):
         repo.create_material(m)
         repo.add_chunks([Chunk(f"k{i}", "c1", m.id, text, restricted=m.restricted,

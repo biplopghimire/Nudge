@@ -25,6 +25,7 @@ class UserOut(CamelModel):
 class CourseOut(CamelModel):
     id: str
     code: str
+    name: str
     section: str
     semester: str
     teacher_name: str
@@ -39,6 +40,7 @@ class TeacherCourseOut(CourseOut):
 class CourseSummaryOut(CamelModel):
     id: str
     code: str
+    name: str
     section: str
     teacher_name: str
     next_due: str | None = None

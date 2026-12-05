@@ -7,6 +7,7 @@ import { ClassSwitcher } from "../class-switcher";
 const course = (id: string, code: string, assignment: string | null): StudentCourseSummary => ({
   id,
   code,
+  name: `Course ${code}`,
   section: "Sec 1",
   teacherName: "Dr. Kim",
   nextDue: null,
@@ -69,12 +70,12 @@ beforeEach(() => {
 });
 
 describe("ClassSwitcher", () => {
-  it("lists the student's courses with their current assignment on a new chat", async () => {
+  it("lists the student's courses with their name and current assignment on a new chat", async () => {
     await render(<ClassSwitcher courseId="c272" courseCode="67-272" locked={false} onSwitch={jest.fn()} />);
     expect(screen.getByText("Switch class")).toBeTruthy();
     expect(screen.getByText("15-213")).toBeTruthy();
-    expect(screen.getByText("Problem Set 4")).toBeTruthy();
-    expect(screen.getByText("Lab 3")).toBeTruthy();
+    expect(screen.getByText("Course 67-272 · Problem Set 4")).toBeTruthy();
+    expect(screen.getByText("Course 15-213 · Lab 3")).toBeTruthy();
   });
 
   it("switches to the course that is picked", async () => {
@@ -87,7 +88,7 @@ describe("ClassSwitcher", () => {
   it("does nothing when the current course is picked again", async () => {
     const onSwitch = jest.fn();
     await render(<ClassSwitcher courseId="c272" courseCode="67-272" locked={false} onSwitch={onSwitch} />);
-    await fireEvent.press(screen.getByText("Problem Set 4"));
+    await fireEvent.press(screen.getByText("Course 67-272 · Problem Set 4"));
     expect(onSwitch).not.toHaveBeenCalled();
   });
 

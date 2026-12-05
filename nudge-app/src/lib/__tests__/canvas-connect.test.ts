@@ -4,6 +4,7 @@ import {
   canvasOrigin,
   canvasSettingsUrl,
   looksLikeCanvasToken,
+  nudgeCourseName,
 } from "../canvas-connect";
 
 describe("canvas connect helpers", () => {
@@ -43,5 +44,28 @@ describe("picking up after connecting Canvas", () => {
   it("doesn't reopen a picker for setup opened from Profile", () => {
     canvasConnectResume.connected();
     expect(canvasConnectResume.take()).toBe(false);
+  });
+});
+
+describe("nudgeCourseName", () => {
+  it("drops the course number Canvas puts in front of the name", () => {
+    expect(nudgeCourseName("67272 Application Design and Development")).toBe(
+      "Application Design and Development"
+    );
+    expect(nudgeCourseName("67-272: Application Design and Development")).toBe(
+      "Application Design and Development"
+    );
+    expect(nudgeCourseName("F26 15213 Introduction to Computer Systems")).toBe(
+      "Introduction to Computer Systems"
+    );
+  });
+
+  it("keeps names without a leading number, tidying spaces", () => {
+    expect(nudgeCourseName("  Mobile   App Design ")).toBe("Mobile App Design");
+    expect(nudgeCourseName("Applied Calculus 2")).toBe("Applied Calculus 2");
+  });
+
+  it("keeps the whole name when it is only a number", () => {
+    expect(nudgeCourseName("67272")).toBe("67272");
   });
 });

@@ -55,6 +55,13 @@ MIGRATIONS = [
     "alter table materials add column if not exists topics text[] not null default '{}'",
     "alter table materials add column if not exists label text",
     "alter table materials add column if not exists date_in_file date",
+    # Course names. Courses without one take their code until a teacher renames them; this runs
+    # on every deploy, so it also fills in courses the old code makes while the new code starts.
+    # The column stays nullable here so the old code can still create courses during a deploy;
+    # the API requires a name. Add "alter table courses alter column name set not null" in a
+    # later merge, once this code is live.
+    "alter table courses add column if not exists name text",
+    "update courses set name = code where name is null or btrim(name) = ''",
 ]
 
 

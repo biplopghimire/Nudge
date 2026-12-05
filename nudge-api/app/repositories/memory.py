@@ -94,6 +94,10 @@ class InMemoryRepository(Repository):
             self.courses[course.id] = course
             return course
 
+    def rename_course(self, course_id: str, name: str) -> None:
+        with self._lock:
+            self.courses[course_id].name = name
+
     def update_course_settings(self, course_id: str, changes: dict[str, bool]) -> CourseSettings:
         with self._lock:
             course = self.courses[course_id]
