@@ -32,12 +32,12 @@ export function CourseCard({
         className="flex-row items-start rounded-3xl bg-surface-secondary p-2.5"
         style={{ borderCurve: "continuous" }}
       >
-        {/* A rounded square in the course's colour, its faded icon in the top left. */}
+        {/* A rounded square in the course's colour, its faded icon in the middle. */}
         <View
-          className="h-16 w-16 overflow-hidden rounded-2xl"
+          className="h-16 w-16 items-center justify-center overflow-hidden rounded-2xl"
           style={{ backgroundColor: color, borderCurve: "continuous" }}
         >
-          <View style={{ position: "absolute", left: 7, top: 7, opacity: 0.55 }}>
+          <View style={{ opacity: 0.55 }}>
             <Icon name={icon} size={30} color="#FFFFFF" weight="bold" />
           </View>
         </View>
