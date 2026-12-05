@@ -51,6 +51,7 @@ def build_ai(settings: Settings) -> AIClient:
             settings.gemini_api_key,
             chat_models=settings.gemini_chat_models,
             transcribe_models=settings.gemini_transcribe_models,
+            quick_models=settings.gemini_quick_models,
             embedding_model=settings.gemini_embedding_model,
             timeout_seconds=settings.gemini_timeout_seconds,
         )

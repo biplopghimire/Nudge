@@ -578,10 +578,42 @@ def test_materials_list_prefers_the_summary_and_the_date_in_the_file():
         today=date(2026, 12, 2),
     )
     assert '- scan0042 (slides; calls itself "Lecture 10"; dated Wed Nov 4, 2026; added Tue Dec 1, 2026' in text
-    assert "  about: Slides on augmented BSTs.\n  topics: Reduced values" in text
+    assert text.endswith("  about: Slides on augmented BSTs.")
+    assert "Reduced values" not in text  # topics stay out: the list goes with every reply
     assert "ignored" not in text
     assert "  starts: Treaps\n  sections: Priorities" in text  # no summary yet: the outline instead
     assert text.index("Lecture 11") < text.index("scan0042")  # ordered by the date in the file
+
+
+def test_materials_list_keeps_each_summary_to_one_short_line():
+    from app.integrations.ai import LISTED_SUMMARY_CHARS, short_summary
+
+    assert short_summary("Slides on BSTs. Then a long part on rotations.") == "Slides on BSTs."
+    assert short_summary("Covers  e.g. treaps") == "Covers e.g. treaps"  # "e.g." isn't a sentence end
+    long = short_summary("word " * 60)
+    assert len(long) <= LISTED_SUMMARY_CHARS and long.endswith("word…")
+
+
+def test_only_student_replies_use_the_chat_models():
+    from app.integrations.ai import CheckRequest, TopicRequest
+
+    models = []
+
+    def handler(request):
+        models.append(request.url.path.rsplit("/", 1)[-1].split(":")[0])
+        payload = {"ok": True, "problem": "", "rewrite": "", "label": "", "summary": "S.", "topics": [], "date": "",
+                   "overview": "O.", "misconceptions": [], "text": "Hi", "citations": []}
+        return httpx.Response(200, json=reply_body(payload))
+
+    client = fake_gemini(handler, chat_models=["hydrogen"], quick_models=["lite"])
+    client.check_reply(CheckRequest(question="", reply="Try u = x².", help_level="practice", private_texts=[]))
+    client.summarize_material("notes.pdf", "notes", "", "text")
+    client.generate_title("How do I pick u?")
+    client.summarize_topic(TopicRequest("PS 4", []))
+    assert models == ["lite"] * 4
+    client.generate_reply(request_for([]))
+    assert models[-1] == "hydrogen"
+    assert fake_gemini(handler, chat_models=["hydrogen"]).quick_models == ["hydrogen"]  # none given: the chat list
 
 
 def test_backfill_summarizes_only_what_is_missing():

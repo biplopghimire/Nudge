@@ -29,7 +29,7 @@ and your earlier replies there were based on the course material too.
 COURSE MATERIALS lists every file in this course. SOURCES are only the passages that best matched this
 question, not everything the course has.
 Students name materials loosely ("lecture 10", "lesson 2", "range lab hw", "yesterday's lecture", "the last
-problem set"). Match what they say against COURSE MATERIALS by title, what each file calls itself, its topics and
+problem set"). Match what they say against COURSE MATERIALS by title, what each file calls itself, what it is about and
 its dates, using TODAY for words like "yesterday" or "last week", and say which material you mean. "dated" is a
 date printed in the file, the best guide to when it was taught; "added" is only when it was uploaded.
 Never say you can't see, don't have, or weren't given a course material, and never send the student to Canvas,
@@ -262,6 +262,20 @@ def _day(d: date) -> str:
     return f"{d:%a %b} {d.day}, {d.year}"
 
 
+LISTED_SUMMARY_CHARS = 140
+
+
+def short_summary(summary: str) -> str:
+    """A summary's first sentence, cut at a word to at most LISTED_SUMMARY_CHARS."""
+    text = " ".join(summary.split())
+    end = re.search(r"[.!?](?=\s+[A-Z0-9(\"]|$)", text)  # "e.g. treaps" runs on
+    if end:
+        text = text[: end.start() + 1]
+    if len(text) <= LISTED_SUMMARY_CHARS:
+        return text
+    return text[: LISTED_SUMMARY_CHARS - 1].rsplit(" ", 1)[0].rstrip(",;:") + "…"
+
+
 def format_materials(materials: list[MaterialEntry], today: date | None) -> str:
     """The course's files, newest first, so the model knows what exists and can match
     "lecture 10" or "yesterday's lecture" to one of them. Each file's first words and section
@@ -290,10 +304,9 @@ def format_materials(materials: list[MaterialEntry], today: date | None) -> str:
             details.append("still being processed, not searchable yet")
         lines.append(f"- {m.title} ({'; '.join(details)})")
         if m.summary:
-            lines.append(f"  about: {m.summary}")
-        if m.topics:
-            lines.append(f"  topics: {' | '.join(m.topics)}")
-        if m.summary or m.topics:
+            # one short line per file: this list goes with every reply, so it stays small, and
+            # search brings in the passages themselves when a question needs the detail
+            lines.append(f"  about: {short_summary(m.summary)}")
             continue  # the summary says more than the first words and headings
         if m.opening:
             lines.append(f"  starts: {m.opening}")
