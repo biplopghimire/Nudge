@@ -12,7 +12,7 @@ import { KeyboardStickyView, useReanimatedKeyboardAnimation } from "react-native
 import Animated, { FadeIn, FadeInDown, useAnimatedStyle } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { NudgeMark } from "@/components/brand/nudge-avatar";
+import { NudgeAvatar } from "@/components/brand/nudge-avatar";
 import { AttachSheet, type AttachChoice } from "@/components/chat/attach-sheet";
 import { ChatCourse, useCoursePalette } from "@/components/chat/chat-course";
 import { ChatDrawer } from "@/components/chat/chat-drawer";
@@ -347,7 +347,7 @@ function Chat({
               keyboardShouldPersistTaps="handled"
               keyboardDismissMode="interactive"
             >
-              <NudgeMark size={80} />
+              <NudgeAvatar size={104} />
               <Text className="mt-5 text-center text-[22px] font-bold tracking-tight" style={{ color: palette.ink }}>
                 What are you working on?
               </Text>
