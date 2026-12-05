@@ -2,6 +2,7 @@ import type { FlagReason, GetThreadResponse, Message } from "@api";
 import type { LegendListRef } from "@legendapp/list/react-native";
 import { KeyboardAwareLegendList, useKeyboardChatComposerInset, useKeyboardScrollToEnd } from "@legendapp/list/keyboard";
 import { useQueryClient } from "@tanstack/react-query";
+import * as Clipboard from "expo-clipboard";
 import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
@@ -20,7 +21,9 @@ import { ClassSwitcher } from "@/components/chat/class-switcher";
 import { Composer, ComposerBackdrop, type PendingAttachment } from "@/components/chat/composer";
 import { CourseGlow } from "@/components/chat/course-glow";
 import { FlagSheet } from "@/components/chat/flag-sheet";
-import { ReplyVersions, SentMessage } from "@/components/chat/messages";
+import { MessageMenu } from "@/components/chat/message-menu";
+import { type Anchor, ReplyVersions, SentMessage } from "@/components/chat/messages";
+import { NewReplyPill } from "@/components/chat/new-reply-pill";
 import { Thinking } from "@/components/chat/thinking";
 import { Badge } from "@/components/ui/list";
 import { BackButton, IconButton } from "@/components/ui/screen";
@@ -32,6 +35,7 @@ import { pendingPhoto } from "@/lib/pending-photo";
 import { keys, useThread } from "@/lib/queries";
 import { firstVersionId, groupReplies } from "@/lib/reply-versions";
 import { NEW_CHAT_ID, type ChatDraft } from "@/lib/start-chat";
+import { isThanks } from "@/lib/thanks";
 
 type Item =
   | { kind: "message"; id: string; message: Message; localUri?: string; pending?: boolean }
@@ -139,8 +143,20 @@ function Chat({
   // The version picked with a reply's 1/2 switcher, by its first version's id. Unpicked replies show their newest.
   const [picked, setPicked] = useState<Record<string, number>>({});
   const [flagId, setFlagId] = useState<string | null>(null); // the reply being reported
+  // The long-pressed message and where it is, for its menu.
+  const [menu, setMenu] = useState<{ message: Message; anchor: Anchor } | null>(null);
+  // A reply that landed while you were scrolled up, until you scroll down to it.
+  const [unseenReply, setUnseenReply] = useState(false);
 
   const listRef = useRef<LegendListRef>(null);
+  const isNearEnd = () => listRef.current?.getState().isNearEnd ?? true;
+  // The new-reply pill goes once you scroll down to the reply yourself.
+  useEffect(() => {
+    if (!unseenReply) return;
+    return listRef.current?.getState().listen("isNearEnd", (near) => {
+      if (near) setUnseenReply(false);
+    });
+  }, [unseenReply]);
   const composerRef = useRef<ComponentRef<typeof View>>(null);
   const { contentInsetEndAdjustment, onComposerLayout } = useKeyboardChatComposerInset(
     listRef,
@@ -202,6 +218,7 @@ function Chat({
         old ? { ...old, messages: [...old.messages, response.sentMessage, response.reply] } : old,
       );
       setRevealId(response.reply.id);
+      if (!isNearEnd()) setUnseenReply(true);
       // The server names a new chat after its first message, so fetch the new title.
       if (!data?.messages.length) client.invalidateQueries({ queryKey: keys.thread(id) });
       client.invalidateQueries({ queryKey: keys.threads });
@@ -232,6 +249,7 @@ function Chat({
       );
       setPicked(({ [first]: _, ...rest }) => rest); // show the new version
       setRevealId(reply.id);
+      if (!isNearEnd()) setUnseenReply(true);
       client.invalidateQueries({ queryKey: keys.threads });
     } catch (error) {
       haptics.error();
@@ -295,6 +313,26 @@ function Chat({
   // The list redraws a row only when its item or this changes, so it holds what the rows show besides their messages.
   const rowState = useMemo(() => ({ picked, retryingId, revealId }), [picked, retryingId, revealId]);
   const latestReplyId = !sending && lastMessage?.role === "nudge" ? firstVersionId(lastMessage) : null;
+  // The newest reply celebrates when it answers a thank-you, but only as it arrives, not on reopening.
+  const asked = (data?.messages ?? []).findLast((m) => m.role !== "nudge");
+  const cheerId = latestReplyId && revealId === lastMessage?.id && asked && isThanks(asked.content) ? latestReplyId : null;
+
+  const menuMessage = menu?.message;
+  const menuItems = menuMessage
+    ? [
+        {
+          label: "Copy",
+          icon: "copy" as const,
+          onPress: async () => {
+            await Clipboard.setStringAsync(menuMessage.content);
+            toast.show({ label: "Copied", variant: "default", duration: 1400 });
+          },
+        },
+        ...(menuMessage.role === "nudge" && user?.role === "student" && !menuMessage.flagged && !menuMessage.id.startsWith("local-")
+          ? [{ label: "Report", icon: "flag" as const, danger: true, onPress: () => setFlagId(menuMessage.id) }]
+          : []),
+      ]
+    : [];
 
   return (
     <ChatCourse.Provider value={shownCourseCode}>
@@ -399,9 +437,17 @@ function Chat({
                     onRetry={item.id === latestReplyId ? retry : undefined}
                     retrying={retryingId === item.id}
                     onFlag={user?.role === "student" ? (message) => setFlagId(message.id) : undefined}
+                    live={item.id === latestReplyId}
+                    cheer={item.id === cheerId}
+                    onMenu={(message, anchor) => setMenu({ message, anchor })}
                   />
                 ) : (
-                  <SentMessage message={item.message} localUri={item.localUri} pending={item.pending} />
+                  <SentMessage
+                    message={item.message}
+                    localUri={item.localUri}
+                    pending={item.pending}
+                    onMenu={item.pending ? undefined : (anchor) => setMenu({ message: item.message, anchor })}
+                  />
                 )
               }
               contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 12 }}
@@ -422,6 +468,16 @@ function Chat({
           <View style={{ paddingBottom: insets.bottom }} onLayout={onComposerLayout}>
             {/* Messages only scroll under the composer once there are some. */}
             {empty ? null : <ComposerBackdrop />}
+            {unseenReply ? (
+              <View pointerEvents="box-none" style={{ position: "absolute", left: 0, right: 0, top: -52 }}>
+                <NewReplyPill
+                  onPress={() => {
+                    setUnseenReply(false);
+                    listRef.current?.scrollToEnd({ animated: true });
+                  }}
+                />
+              </View>
+            ) : null}
             <Composer
               ref={composerRef}
               value={text}
@@ -431,12 +487,19 @@ function Chat({
               attachment={attachment}
               onRemoveAttachment={() => setAttachment(null)}
               busy={!!sending || !!retryingId}
+              placeholder={shownCourseCode ? `Ask about ${shownCourseCode}…` : undefined}
             />
           </View>
         </KeyboardStickyView>
 
         <AttachSheet isOpen={sheetOpen} onOpenChange={setSheetOpen} onChoose={choose} />
         <FlagSheet isOpen={flagId !== null} onClose={() => setFlagId(null)} onSubmit={report} />
+        <MessageMenu
+          anchor={menu?.anchor ?? null}
+          side={menu?.message.role === "nudge" ? "left" : "right"}
+          items={menuItems}
+          onClose={() => setMenu(null)}
+        />
       </View>
     </ChatCourse.Provider>
   );

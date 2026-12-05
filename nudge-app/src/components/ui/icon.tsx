@@ -18,6 +18,7 @@ const ICONS = {
   chevronDown: ["chevron.down", "chevron-down"],
   menu: ["line.3.horizontal", "menu"],
   send: ["arrow.up", "arrow-up"],
+  arrowDown: ["arrow.down", "arrow-down"],
   camera: ["camera.fill", "camera"],
   photo: ["photo.on.rectangle", "images"],
   file: ["doc.fill", "document"],

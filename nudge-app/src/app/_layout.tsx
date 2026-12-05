@@ -6,11 +6,15 @@ import { type ReactNode, useEffect, useState } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 
+import { loadAppearance, useAppearanceReady } from "@/lib/appearance";
 import { AuthProvider, useAuth } from "@/lib/auth";
+import { reportPress } from "@/lib/look-at";
 
 import "../global.css";
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
+// Light or dark as chosen in Profile, applied before anything shows.
+loadAppearance();
 
 export default function RootLayout() {
   const [queryClient] = useState(
@@ -21,7 +25,11 @@ export default function RootLayout() {
   );
 
   return (
-    <GestureHandlerRootView style={{ flex: 1 }}>
+    <GestureHandlerRootView
+      style={{ flex: 1 }}
+      // Every touch bubbles up here without being taken, so the axolotl can glance at it.
+      onTouchStart={(event) => reportPress(event.nativeEvent.pageX, event.nativeEvent.pageY)}
+    >
       <QueryClientProvider client={queryClient}>
         <KeyboardProvider>
           <HeroUINativeProvider config={{ toast: { defaultProps: { placement: "top" } } }}>
@@ -38,12 +46,14 @@ export default function RootLayout() {
 /** Each role only sees its own screens; signing in or out swaps them. */
 function Routes(): ReactNode {
   const { status, user } = useAuth();
+  const themed = useAppearanceReady();
+  const loading = status === "loading" || !themed;
 
   useEffect(() => {
-    if (status !== "loading") SplashScreen.hideAsync().catch(() => {});
-  }, [status]);
+    if (!loading) SplashScreen.hideAsync().catch(() => {});
+  }, [loading]);
 
-  if (status === "loading") return null;
+  if (loading) return null;
   const signedIn = status === "signedIn";
 
   return (

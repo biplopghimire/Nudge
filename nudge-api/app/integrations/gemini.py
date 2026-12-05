@@ -203,6 +203,7 @@ class GeminiClient(AIClient):
         api_key: str,
         chat_models: list[str],
         transcribe_models: list[str] | None = None,
+        quick_models: list[str] | None = None,  # checks, summaries, titles, trending topics
         embedding_model: str = "gemini-embedding-2",
         timeout_seconds: float = 60.0,
         transcribe_timeout_seconds: float = 180.0,
@@ -213,6 +214,7 @@ class GeminiClient(AIClient):
             raise ValueError("Give at least one Gemini chat model.")
         self.chat_models = chat_models
         self.transcribe_models = transcribe_models or chat_models
+        self.quick_models = quick_models or chat_models
         self.embedding_model = embedding_model
         self.timeout = timeout_seconds
         self.transcribe_timeout = transcribe_timeout_seconds
@@ -397,7 +399,7 @@ class GeminiClient(AIClient):
             },
         }
         try:
-            result = json.loads(_text_of(self._call(self.chat_models, "generateContent", body, self.timeout)))
+            result = json.loads(_text_of(self._call(self.quick_models, "generateContent", body, self.timeout)))
         except (GeminiError, json.JSONDecodeError, AIUnavailable) as error:
             log.warning("Reply check couldn't run: %s", error)
             return found
@@ -422,7 +424,7 @@ class GeminiClient(AIClient):
             },
         }
         try:
-            result = json.loads(_text_of(self._call(self.chat_models, "generateContent", body, self.timeout)))
+            result = json.loads(_text_of(self._call(self.quick_models, "generateContent", body, self.timeout)))
         except (GeminiError, json.JSONDecodeError) as error:
             raise AIUnavailable(f"Couldn't summarize the file: {error}") from error
 
@@ -455,7 +457,7 @@ class GeminiClient(AIClient):
             },
         }
         try:
-            result = json.loads(_text_of(self._call(self.chat_models, "generateContent", body, self.timeout)))
+            result = json.loads(_text_of(self._call(self.quick_models, "generateContent", body, self.timeout)))
         except (GeminiError, json.JSONDecodeError) as error:
             raise AIUnavailable(f"Couldn't summarize the topic: {error}") from error
 
@@ -477,7 +479,7 @@ class GeminiClient(AIClient):
             "contents": [{"role": "user", "parts": parts}],
             "generationConfig": {"temperature": 0.2},
         }
-        for model in self.chat_models:
+        for model in self.quick_models:
             try:
                 return _text_of(self._post_once(model, "generateContent", body, TITLE_TIMEOUT))
             except GeminiError as error:

@@ -5,9 +5,12 @@
  */
 import type { Material } from "@api";
 import { Image } from "expo-image";
+import { LinearGradient } from "expo-linear-gradient";
 import { Spinner } from "heroui-native";
-import { ScrollView, Text, View } from "react-native";
+import { useState } from "react";
+import { type NativeScrollEvent, ScrollView, Text, View } from "react-native";
 import Animated, { FadeIn, FadeInRight, LinearTransition } from "react-native-reanimated";
+import { useCSSVariable } from "uniwind";
 
 import { TONE } from "@/components/course/canvas-items";
 import { Icon } from "@/components/ui/icon";
@@ -29,6 +32,22 @@ export type LocalUpload = { key: string; name: string; uri: string; type: string
 const TILE = 116;
 const PICTURE = Math.round(TILE * 0.72);
 const MAX_TILES = 12;
+const EDGE = 32; // the row fades out at the card's sides, so a cut tile never ends on a hard line
+
+/** A soft edge in the card's colour over one side of the row. */
+function EdgeFade({ side, color }: { side: "left" | "right"; color: string }) {
+  const clear = `${color}00`;
+  return (
+    <LinearGradient
+      pointerEvents="none"
+      colors={side === "left" ? [color, color, clear] : [clear, color, color]}
+      locations={side === "left" ? [0, 0.3, 1] : [0, 0.7, 1]}
+      start={{ x: 0, y: 0.5 }}
+      end={{ x: 1, y: 0.5 }}
+      style={{ position: "absolute", top: 0, bottom: 0, [side]: 0, width: EDGE }}
+    />
+  );
+}
 
 function Picture({
   uri,
@@ -145,7 +164,9 @@ function RecentTile({
             accessibilityRole="button"
           >
             <Icon name="warning" size={10} color="danger" />
-            <Text className="text-[11px] font-medium text-danger">{"Couldn't read · Retry"}</Text>
+            <Text className="shrink text-[11px] font-medium text-danger" numberOfLines={1}>
+              {"Couldn't read · Retry"}
+            </Text>
           </Tappable>
         ) : (
           <Animated.View entering={FadeIn}>
@@ -155,12 +176,14 @@ function RecentTile({
                 onOpenFolder(folder.id);
               }}
               hitSlop={6}
-              className={`flex-row items-center gap-1 self-start rounded-full px-2 py-0.5 ${tone.bg}`}
+              className={`max-w-full flex-row items-center gap-1 self-start rounded-full px-2 py-0.5 ${tone.bg}`}
               accessibilityRole="button"
               accessibilityLabel={`Open ${folder.title}`}
             >
               <Icon name="check" size={9} color={tone.fg} />
-              <Text className={`text-[11px] font-semibold ${tone.text}`}>{folder.title}</Text>
+              <Text className={`shrink text-[11px] font-semibold ${tone.text}`} numberOfLines={1}>
+                {folder.title}
+              </Text>
             </Tappable>
           </Animated.View>
         )}
@@ -182,7 +205,17 @@ export function JustAdded({
   onOpenFolder: (folder: FolderId) => void;
   onDone: () => void;
 }) {
+  const card = useCSSVariable("--surface-secondary");
+  // fade a side only while there's more to scroll that way, so the first and last tiles rest clear
+  const [edges, setEdges] = useState({ left: false, right: false });
+  const [rowWidth, setRowWidth] = useState(0);
+  const measure = (x: number, viewWidth: number, contentWidth: number) => {
+    const left = x > 1;
+    const right = x + viewWidth < contentWidth - 1;
+    if (left !== edges.left || right !== edges.right) setEdges({ left, right });
+  };
   if (!recent.length && !uploads.length) return null;
+  const fade = typeof card === "string" && /^#[0-9a-f]{6}$/i.test(card) ? card : null;
   const summary = summarizeRecent(recent, uploads.length);
   const busy = summary.reading > 0;
   const shown = recent.slice(0, Math.max(0, MAX_TILES - uploads.length));
@@ -191,7 +224,7 @@ export function JustAdded({
     <Animated.View
       entering={FadeIn}
       layout={LinearTransition}
-      className="mb-4 rounded-3xl bg-surface-secondary pb-4 pt-3.5"
+      className="mb-4 overflow-hidden rounded-3xl bg-surface-secondary pb-4 pt-3.5"
     >
       <View className="flex-row items-center gap-2 px-4">
         <View className="flex-1">
@@ -226,32 +259,46 @@ export function JustAdded({
           />
         </View>
       ) : null}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerClassName="gap-3 px-4 pt-3.5"
-        accessibilityLabel="Files just added"
-      >
-        {uploads.map((upload) => (
-          <UploadingTile key={upload.key} upload={upload} />
-        ))}
-        {shown.map((material) => (
-          <RecentTile
-            key={material.id}
-            material={material}
-            onOpen={() => onOpen(material)}
-            onOpenFolder={onOpenFolder}
-          />
-        ))}
-        {more > 0 ? (
-          <View
-            style={{ width: TILE, height: PICTURE }}
-            className="items-center justify-center rounded-xl border border-dashed border-separator"
-          >
-            <Text className="text-[15px] font-semibold text-muted">{`+${more} more`}</Text>
-          </View>
+      <View>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          scrollEventThrottle={32}
+          onScroll={({ nativeEvent: e }: { nativeEvent: NativeScrollEvent }) =>
+            measure(e.contentOffset.x, e.layoutMeasurement.width, e.contentSize.width)
+          }
+          onLayout={(event) => setRowWidth(event.nativeEvent.layout.width)}
+          onContentSizeChange={(width) => measure(0, rowWidth, width)}
+          contentContainerClassName="gap-3 px-4 pt-3.5"
+          accessibilityLabel="Files just added"
+        >
+          {uploads.map((upload) => (
+            <UploadingTile key={upload.key} upload={upload} />
+          ))}
+          {shown.map((material) => (
+            <RecentTile
+              key={material.id}
+              material={material}
+              onOpen={() => onOpen(material)}
+              onOpenFolder={onOpenFolder}
+            />
+          ))}
+          {more > 0 ? (
+            <View
+              style={{ width: TILE, height: PICTURE }}
+              className="items-center justify-center rounded-xl border border-dashed border-separator"
+            >
+              <Text className="text-[15px] font-semibold text-muted">{`+${more} more`}</Text>
+            </View>
+          ) : null}
+        </ScrollView>
+        {fade ? (
+          <>
+            {edges.left ? <EdgeFade side="left" color={fade} /> : null}
+            {edges.right ? <EdgeFade side="right" color={fade} /> : null}
+          </>
         ) : null}
-      </ScrollView>
+      </View>
     </Animated.View>
   );
 }

@@ -1,10 +1,25 @@
-/** Nudge's reply text: light markdown (bold, lists) styled to match the app. */
-import { Fragment, useMemo } from "react";
+/** Nudge's reply text: light markdown (bold, lists) styled to match the app, with code as cards. */
+import { Fragment, type ReactNode, useMemo } from "react";
 import { useColorScheme, View } from "react-native";
-import { useMarkdown } from "react-native-marked";
+import { Renderer, useMarkdown } from "react-native-marked";
 import { useCSSVariable } from "uniwind";
 
 import { readableMath } from "@/lib/format";
+
+import { CodeCard } from "./code-card";
+
+/**
+ * Code blocks become course-coloured cards with a copy button. Text isn't selectable, so a long
+ * press opens the message menu instead (Copy is there).
+ */
+class ReplyRenderer extends Renderer {
+  constructor() {
+    super({ selectable: false });
+  }
+  code(text: string, language?: string): ReactNode {
+    return <CodeCard key={this.getKey()} code={text} language={language} />;
+  }
+}
 
 const color = (value: unknown, fallback: string) => (typeof value === "string" ? value : fallback);
 
@@ -25,19 +40,19 @@ export function ReplyText({ text }: { text: string }) {
       list: { marginBottom: 6 },
       link: { color: accent, textDecorationLine: "underline" as const },
       codespan: { fontFamily: "Menlo", fontSize: 14, backgroundColor: surface, color: foreground },
-      code: { backgroundColor: surface, borderRadius: 12, padding: 12, marginBottom: 8 },
-      codeText: { fontFamily: "Menlo", fontSize: 13, color: foreground },
       blockquote: { borderLeftColor: muted, borderLeftWidth: 3, paddingLeft: 10, marginBottom: 8 },
       h1: { fontSize: 20, fontWeight: "700" as const, color: foreground, marginBottom: 6 },
       h2: { fontSize: 18, fontWeight: "700" as const, color: foreground, marginBottom: 6 },
       h3: { fontSize: 17, fontWeight: "600" as const, color: foreground, marginBottom: 4 },
     }),
-    [foreground, muted, accent, surface],
+    [foreground, muted, accent, surface]
   );
 
+  const renderer = useMemo(() => new ReplyRenderer(), []);
   const elements = useMarkdown(readableMath(text).trim(), {
     colorScheme: scheme ?? undefined,
     styles,
+    renderer,
     theme: { colors: { text: foreground, link: accent, border: muted, code: surface } },
   });
 

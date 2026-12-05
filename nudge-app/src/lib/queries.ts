@@ -77,6 +77,7 @@ export const useTeacherCourse = (id: string) =>
   useQuery({
     queryKey: keys.teacherCourse(id),
     queryFn: () => api.teacherCourse(id),
+    enabled: id !== "",
     refetchInterval: (query) =>
       query.state.data?.materials.some((m) => m.status === "processing") ? 2000 : false,
   });

@@ -215,6 +215,8 @@ export function GlassFolder({
   onOpen: () => void;
 }) {
   const k = width / W;
+  // three to a row on a phone: smaller labels so they still fit
+  const compact = width < 140;
   const reduceMotion = useReducedMotion();
   const dark = folder.tone === "dark";
   const covers = coverMaterials(materials);
@@ -270,9 +272,7 @@ export function GlassFolder({
   }));
 
   return (
-    <Animated.View
-      entering={enterUp(index * 70)}
-    >
+    <Animated.View entering={enterUp(index * 70)}>
       <Pressable
         onPressIn={() => press.set(withSpring(1, springs.snappy))}
         onPressOut={() => press.set(withSpring(0, springs.bouncy))}
@@ -394,19 +394,19 @@ export function GlassFolder({
                   style={{ flex: 1 }}
                 />
               </Animated.View>
-              {fresh > 0 ? (
-                <Animated.View
-                  entering={enterPop(0, springs.bouncy)}
-                  className="absolute right-2.5 top-2.5 rounded-full bg-accent px-2 py-0.5"
-                >
-                  <Text className="text-[11px] font-bold text-accent-foreground">{`${fresh} new`}</Text>
-                </Animated.View>
-              ) : null}
-              <View style={{ position: "absolute", left: 14, right: 12, bottom: 12, gap: 5 }}>
+              <View
+                style={{
+                  position: "absolute",
+                  left: compact ? 10 : 14,
+                  right: compact ? 8 : 12,
+                  bottom: compact ? 9 : 12,
+                  gap: compact ? 3 : 5,
+                }}
+              >
                 <Text
                   numberOfLines={1}
                   style={{
-                    fontSize: 16,
+                    fontSize: compact ? 14 : 16,
                     fontWeight: "600",
                     letterSpacing: -0.2,
                     color: dark ? "#f5f5f7" : "#141416",
@@ -414,18 +414,25 @@ export function GlassFolder({
                 >
                   {folder.title}
                 </Text>
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: compact ? 4 : 6 }}>
                   <Text
+                    numberOfLines={1}
                     style={{
-                      fontSize: 12,
+                      fontSize: compact ? 11 : 12,
                       fontVariant: ["tabular-nums"],
                       color: dark ? "rgba(245,245,247,.62)" : "rgba(20,20,22,.55)",
                     }}
                   >
-                    {fileCount(materials.length)}
+                    {/* three to a row there's only room for the number; the label says "files" */}
+                    {compact ? materials.length : fileCount(materials.length)}
                   </Text>
-                  <View className={`rounded-full px-1.5 py-px ${dark ? "bg-white/15" : tone.bg}`}>
+                  <View
+                    className={`shrink rounded-full px-1.5 py-px ${dark ? "bg-white/15" : tone.bg}`}
+                  >
                     <Text
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.8}
                       className={`text-[10px] font-semibold ${dark ? "text-white" : tone.text}`}
                     >
                       {levelChip(folder.level)}
@@ -435,6 +442,19 @@ export function GlassFolder({
               </View>
             </Animated.View>
           </View>
+          {fresh > 0 ? (
+            // on the folder's tab, top right, where it never meets the title
+            <Animated.View
+              entering={enterPop(0, springs.bouncy)}
+              pointerEvents="none"
+              className="absolute rounded-full bg-accent px-2 py-0.5"
+              style={{ top: HEADROOM * k - 7, right: -3 }}
+            >
+              <Text
+                className={`${compact ? "text-[10px]" : "text-[11px]"} font-bold text-accent-foreground`}
+              >{`${fresh} new`}</Text>
+            </Animated.View>
+          ) : null}
         </Animated.View>
       </Pressable>
     </Animated.View>

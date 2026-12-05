@@ -1,9 +1,24 @@
-/** Wireframe artwork, with independently animated gills and blinking eyes. */
+/**
+ * The axolotl: the wireframe artwork, with gills, eyes and moods that move on their own.
+ *
+ * - idle: gills sway, it breathes and blinks
+ * - thinking: all of that, quicker; with `effects`, thought bubbles rise beside its head
+ * - happy: one hop; with `effects`, sparkles pop around it
+ * - still: only blinks
+ * - alert: eyes wide, and a bead of sweat (with `effects`)
+ * - sleepy: eyes shut, slow breaths, head nodding; with `effects`, z's drift up
+ * - reading: reading glasses on, eyes running along a line
+ * - shy: eyes shut tight, still breathing; for when someone types a password
+ *
+ * An `accessory` dresses it for the time of day or season, and `look` turns its eyes
+ * (-1 … 1 on each axis). Under Reduce Motion it holds the state's face and stays still.
+ */
 import { useEffect } from "react";
 import { View } from "react-native";
 import Animated, {
   cancelAnimation,
   Easing,
+  type SharedValue,
   useAnimatedProps,
   useAnimatedStyle,
   useReducedMotion,
@@ -14,66 +29,169 @@ import Animated, {
   withSpring,
   withTiming,
 } from "react-native-reanimated";
-import Svg, { G, Path } from "react-native-svg";
+import Svg, { Circle, Ellipse, G, Path, Text as SvgText } from "react-native-svg";
 
 import { springs } from "@/lib/motion";
 
-/** `still` only blinks: no gill sway, breathing or hop. */
-export type AvatarState = "idle" | "thinking" | "happy" | "still";
+export type AvatarState =
+  "idle" | "thinking" | "happy" | "still" | "alert" | "sleepy" | "reading" | "shy";
+export type AvatarAccessory = "coffee" | "nightcap" | "scarf" | "shades";
+/** Where the eyes look: -1 … 1 across and down. */
+export type AvatarLook = { x: SharedValue<number>; y: SharedValue<number> };
 
 const AnimatedG = Animated.createAnimatedComponent(G);
+const INK = "#2B2867";
+const EYE_Y = 554.5;
+const LEFT_EYE = 399.5;
+const RIGHT_EYE = 623.6;
 
-type Props = { size?: number; state?: AvatarState };
+type Props = {
+  size?: number;
+  state?: AvatarState;
+  accessory?: AvatarAccessory | null;
+  /** Draw the extras around it (thought bubbles, sparkles, sweat, z's). Off for small avatars. */
+  effects?: boolean;
+  look?: AvatarLook;
+};
 
-export function NudgeAvatar({ size = 40, state = "idle" }: Props) {
+const smoothstep = (a: number, b: number, v: number) => {
+  "worklet";
+  const t = Math.max(0, Math.min(1, (v - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+
+/** How fast each state breathes, sways and blinks, and how long its loop of extras runs. */
+const PACE: Partial<
+  Record<AvatarState, { sway: number; breathe: number; blink: number; cycle?: number }>
+> = {
+  thinking: { sway: 520, breathe: 700, blink: 1400, cycle: 2600 },
+  alert: { sway: 700, breathe: 900, blink: 4200, cycle: 1700 },
+  sleepy: { sway: 2600, breathe: 3200, blink: 0, cycle: 3000 },
+  reading: { sway: 1600, breathe: 2200, blink: 3600, cycle: 2400 },
+};
+const CALM = { sway: 1600, breathe: 2200, blink: 3200 };
+
+/** One eye: it follows `look` (and runs along a line while reading), widening when startled. */
+function useEye(
+  cx: number,
+  look: AvatarLook | undefined,
+  cycle: SharedValue<number>,
+  scanning: boolean,
+  widen: SharedValue<number>
+) {
+  return useAnimatedProps(() => {
+    const scan = scanning ? Math.sin(cycle.value * Math.PI * 2) * 0.8 : 0;
+    const lx = Math.max(-1, Math.min(1, (look ? look.x.value : 0) + scan));
+    const ly = Math.max(-1, Math.min(1, look ? look.y.value : 0)) + (scanning ? 0.35 : 0);
+    return {
+      transform: [
+        { translateX: cx + lx * 17 },
+        { translateY: EYE_Y + ly * 13 },
+        { scale: widen.value },
+        { translateX: -cx },
+        { translateY: -EYE_Y },
+      ],
+    };
+  });
+}
+
+/** The glint slides a little further than the eye, so the look reads at small sizes. */
+function useGlint(look: AvatarLook | undefined) {
+  return useAnimatedProps(() => ({
+    transform: [
+      { translateX: (look ? look.x.value : 0) * 6 },
+      { translateY: (look ? look.y.value : 0) * 5 },
+    ],
+  }));
+}
+
+export function NudgeAvatar({
+  size = 40,
+  state = "idle",
+  accessory = null,
+  effects = false,
+  look,
+}: Props) {
   const reduceMotion = useReducedMotion();
   const sway = useSharedValue(0);
   const breathe = useSharedValue(0);
   const blink = useSharedValue(1);
   const bounce = useSharedValue(0);
+  const cycle = useSharedValue(0);
+  const sparkle = useSharedValue(0);
+  const widen = useSharedValue(1);
 
   useEffect(() => {
     // Start each state from the original artwork, including reduced motion.
     sway.value = 0;
     breathe.value = 0;
-    blink.value = 1;
     bounce.value = 0;
+    cycle.value = 0;
+    sparkle.value = 0;
+    const shut = state === "sleepy" || state === "shy";
+    blink.value = shut ? 0.1 : 1;
+    widen.value = state === "alert" ? 1.16 : 1;
     if (reduceMotion) return;
-    const thinking = state === "thinking";
+    const pace = PACE[state] ?? CALM;
     const ease = Easing.inOut(Easing.sin);
-    if (state !== "still") {
-      sway.value = withRepeat(
-        withTiming(1, { duration: thinking ? 520 : 1600, easing: ease }),
-        -1,
-        true
+    if (state === "alert")
+      widen.value = withSequence(
+        withTiming(1.3, { duration: 120 }),
+        withSpring(1.16, springs.bouncy)
       );
-      breathe.value = withRepeat(
-        withTiming(1, { duration: thinking ? 700 : 2200, easing: ease }),
-        -1,
-        true
+    if (state !== "still") {
+      sway.value = withRepeat(withTiming(1, { duration: pace.sway, easing: ease }), -1, true);
+      breathe.value = withRepeat(withTiming(1, { duration: pace.breathe, easing: ease }), -1, true);
+    }
+    if (!shut) {
+      blink.value = withRepeat(
+        withSequence(
+          withDelay(pace.blink, withTiming(0.1, { duration: 90 })),
+          withTiming(1, { duration: 120 })
+        ),
+        -1
       );
     }
-    blink.value = withRepeat(
-      withSequence(
-        withDelay(thinking ? 1400 : 3200, withTiming(0.1, { duration: 90 })),
-        withTiming(1, { duration: 120 })
-      ),
-      -1
-    );
     if (state === "happy") {
-      bounce.value = withSequence(withSpring(-0.18, springs.bouncy), withSpring(0, springs.bouncy));
+      // A quick hop: up and straight back down, so it never hangs in the air.
+      bounce.value = withSequence(
+        withTiming(-0.16, { duration: 170, easing: Easing.out(Easing.quad) }),
+        withTiming(0, { duration: 190, easing: Easing.in(Easing.quad) })
+      );
+      if (effects) sparkle.value = withRepeat(withTiming(1, { duration: 1100 }), 2, false);
+    }
+    const loop = PACE[state]?.cycle ?? (accessory === "coffee" ? 2400 : undefined);
+    if (loop && (effects || state === "reading" || accessory === "coffee")) {
+      cycle.value = withRepeat(withTiming(1, { duration: loop, easing: Easing.linear }), -1, false);
     }
     return () => {
-      cancelAnimation(sway);
-      cancelAnimation(breathe);
-      cancelAnimation(blink);
-      cancelAnimation(bounce);
+      for (const value of [sway, breathe, blink, bounce, cycle, sparkle, widen])
+        cancelAnimation(value);
     };
-  }, [state, reduceMotion, sway, breathe, blink, bounce]);
+  }, [
+    state,
+    reduceMotion,
+    effects,
+    accessory,
+    sway,
+    breathe,
+    blink,
+    bounce,
+    cycle,
+    sparkle,
+    widen,
+  ]);
 
   const body = useAnimatedStyle(() => ({
     transform: [
-      { translateY: (bounce.value + (state === "thinking" ? -0.03 * breathe.value : 0)) * size },
+      {
+        translateY:
+          (bounce.value +
+            (state === "thinking" ? -0.03 * breathe.value : 0) +
+            (state === "sleepy" ? 0.025 * breathe.value : 0)) *
+          size,
+      },
+      { rotate: `${state === "sleepy" ? -5 + 3 * breathe.value : 0}deg` },
       { scale: 1 + 0.025 * breathe.value },
     ],
   }));
@@ -100,6 +218,11 @@ export function NudgeAvatar({ size = 40, state = "idle" }: Props) {
   // Swap the entire eye group (including glints) for closed lids at blink apex.
   const openEyes = useAnimatedProps(() => ({ opacity: blink.value > 0.3 ? 1 : 0 }));
   const closedEyes = useAnimatedProps(() => ({ opacity: blink.value <= 0.3 ? 1 : 0 }));
+  const reading = state === "reading";
+  const leftEye = useEye(LEFT_EYE, look, cycle, reading, widen);
+  const rightEye = useEye(RIGHT_EYE, look, cycle, reading, widen);
+  const leftGlint = useGlint(look);
+  const rightGlint = useGlint(look);
 
   return (
     <View
@@ -177,22 +300,30 @@ export function NudgeAvatar({ size = 40, state = "idle" }: Props) {
             strokeWidth={3}
           />
           <AnimatedG animatedProps={openEyes}>
-            <Path
-              d="M399.571 593.737C421.246 593.737 438.818 576.165 438.818 554.49C438.818 532.814 421.246 515.243 399.571 515.243C377.895 515.243 360.324 532.814 360.324 554.49C360.324 576.165 377.895 593.737 399.571 593.737Z"
-              fill="#2B2867"
-            />
-            <Path
-              d="M378.681 551.958C382.527 551.958 385.645 548.84 385.645 544.995C385.645 541.149 382.527 538.032 378.681 538.032C374.836 538.032 371.718 541.149 371.718 544.995C371.718 548.84 374.836 551.958 378.681 551.958Z"
-              fill="white"
-            />
-            <Path
-              d="M623.658 593.737C601.982 593.737 584.411 576.165 584.411 554.49C584.411 532.815 601.982 515.243 623.658 515.243C645.333 515.243 662.905 532.815 662.905 554.49C662.905 576.165 645.333 593.737 623.658 593.737Z"
-              fill="#2B2867"
-            />
-            <Path
-              d="M601.291 551.958C597.446 551.958 594.328 548.84 594.328 544.995C594.328 541.149 597.446 538.032 601.291 538.032C605.137 538.032 608.255 541.149 608.255 544.995C608.255 548.84 605.137 551.958 601.291 551.958Z"
-              fill="white"
-            />
+            <AnimatedG animatedProps={leftEye}>
+              <Path
+                d="M399.571 593.737C421.246 593.737 438.818 576.165 438.818 554.49C438.818 532.814 421.246 515.243 399.571 515.243C377.895 515.243 360.324 532.814 360.324 554.49C360.324 576.165 377.895 593.737 399.571 593.737Z"
+                fill="#2B2867"
+              />
+              <AnimatedG animatedProps={leftGlint}>
+                <Path
+                  d="M378.681 551.958C382.527 551.958 385.645 548.84 385.645 544.995C385.645 541.149 382.527 538.032 378.681 538.032C374.836 538.032 371.718 541.149 371.718 544.995C371.718 548.84 374.836 551.958 378.681 551.958Z"
+                  fill="white"
+                />
+              </AnimatedG>
+            </AnimatedG>
+            <AnimatedG animatedProps={rightEye}>
+              <Path
+                d="M623.658 593.737C601.982 593.737 584.411 576.165 584.411 554.49C584.411 532.815 601.982 515.243 623.658 515.243C645.333 515.243 662.905 532.815 662.905 554.49C662.905 576.165 645.333 593.737 623.658 593.737Z"
+                fill="#2B2867"
+              />
+              <AnimatedG animatedProps={rightGlint}>
+                <Path
+                  d="M601.291 551.958C597.446 551.958 594.328 548.84 594.328 544.995C594.328 541.149 597.446 538.032 601.291 538.032C605.137 538.032 608.255 541.149 608.255 544.995C608.255 548.84 605.137 551.958 601.291 551.958Z"
+                  fill="white"
+                />
+              </AnimatedG>
+            </AnimatedG>
           </AnimatedG>
           <AnimatedG animatedProps={closedEyes}>
             <Path
@@ -210,33 +341,51 @@ export function NudgeAvatar({ size = 40, state = "idle" }: Props) {
             d="M648.978 635.516C640.238 635.516 633.153 632.115 633.153 627.92C633.153 623.724 640.238 620.324 648.978 620.324C657.719 620.324 664.804 623.724 664.804 627.92C664.804 632.115 657.719 635.516 648.978 635.516Z"
             fill="#F9A8BC"
           />
-          <Path
-            d="M462 595.754C462.627 602.04 473.905 610.122 489.57 616.408C504.19 621.197 518.81 621.197 533.43 616.408C549.095 610.122 560.373 602.04 561 595.754C555.361 593.509 550.348 596.652 545.962 600.244C522.987 608.027 500.013 608.027 477.038 600.244C472.652 596.652 467.639 593.509 462 595.754Z"
-            fill="#2B2867"
-          />
-          <Path
-            d="M426.157 395.392L437.968 462.439C458.636 475.416 494.068 481.039 529.499 481.904C559.026 481.904 582.647 478.876 595.638 474.551L599.181 395.392H426.157Z"
-            fill="#3A3865"
-          />
-          <Path
-            d="M364.966 365.852L514.779 292L660.373 382.521L514.779 458.483L364.966 365.852Z"
-            fill="#2B2867"
-          />
-          <Path
-            d="M530.699 366.274C555.953 368.294 579.945 374.86 595.097 388.498C603.305 401.126 603.305 436.484 601.411 451.637C598.885 466.79 593.835 481.943 586.258 497.097"
-            strokeWidth="12"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            stroke="#F5C047"
-          />
-          <Path
-            d="M567.742 488.656L583.567 486.124L603.823 506.381L599.392 516.509L572.806 517.775L566.476 506.381L567.742 488.656Z"
-            fill="#F5C047"
-          />
-          <Path
-            d="M519.844 374.503C525.787 374.503 530.605 369.685 530.605 363.742C530.605 357.798 525.787 352.98 519.844 352.98C513.9 352.98 509.082 357.798 509.082 363.742C509.082 369.685 513.9 374.503 519.844 374.503Z"
-            fill="#F5C047"
-          />
+          {state === "alert" ? (
+            <Ellipse cx={511.5} cy={606} rx={18} ry={22} fill={INK} />
+          ) : (
+            <Path
+              d="M462 595.754C462.627 602.04 473.905 610.122 489.57 616.408C504.19 621.197 518.81 621.197 533.43 616.408C549.095 610.122 560.373 602.04 561 595.754C555.361 593.509 550.348 596.652 545.962 600.244C522.987 608.027 500.013 608.027 477.038 600.244C472.652 596.652 467.639 593.509 462 595.754Z"
+              fill="#2B2867"
+            />
+          )}
+          {accessory === "nightcap" ? (
+            <Nightcap />
+          ) : (
+            <>
+              <Path
+                d="M426.157 395.392L437.968 462.439C458.636 475.416 494.068 481.039 529.499 481.904C559.026 481.904 582.647 478.876 595.638 474.551L599.181 395.392H426.157Z"
+                fill="#3A3865"
+              />
+              <Path
+                d="M364.966 365.852L514.779 292L660.373 382.521L514.779 458.483L364.966 365.852Z"
+                fill="#2B2867"
+              />
+              <Path
+                d="M530.699 366.274C555.953 368.294 579.945 374.86 595.097 388.498C603.305 401.126 603.305 436.484 601.411 451.637C598.885 466.79 593.835 481.943 586.258 497.097"
+                strokeWidth="12"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                stroke="#F5C047"
+              />
+              <Path
+                d="M567.742 488.656L583.567 486.124L603.823 506.381L599.392 516.509L572.806 517.775L566.476 506.381L567.742 488.656Z"
+                fill="#F5C047"
+              />
+              <Path
+                d="M519.844 374.503C525.787 374.503 530.605 369.685 530.605 363.742C530.605 357.798 525.787 352.98 519.844 352.98C513.9 352.98 509.082 357.798 509.082 363.742C509.082 369.685 513.9 374.503 519.844 374.503Z"
+                fill="#F5C047"
+              />
+            </>
+          )}
+          {accessory === "scarf" ? <Scarf /> : null}
+          {accessory === "shades" && !reading ? <Shades /> : null}
+          {reading ? <ReadingGlasses /> : null}
+          {accessory === "coffee" ? <Coffee cycle={cycle} /> : null}
+          {effects && state === "thinking" ? <ThoughtBubbles cycle={cycle} /> : null}
+          {effects && state === "happy" ? <Sparkles sparkle={sparkle} /> : null}
+          {effects && state === "alert" ? <Sweat cycle={cycle} /> : null}
+          {effects && state === "sleepy" ? <Snooze cycle={cycle} /> : null}
         </Svg>
       </Animated.View>
     </View>
@@ -252,5 +401,310 @@ export function NudgeMark({ size = 56, state = "idle" }: Props) {
     >
       <NudgeAvatar size={size * 0.9} state={state} />
     </View>
+  );
+}
+
+// ---- accessories: drawn in the artwork's own coordinates ----
+
+/** Night: a floppy cap in place of the mortarboard. */
+function Nightcap() {
+  return (
+    <G>
+      <Path
+        d="M368 468C356 360 468 296 604 298C724 300 812 350 868 424C824 398 762 384 704 392C672 398 660 432 656 468Z"
+        fill="#8E96E8"
+      />
+      <Path d="M360 458Q511 414 664 458L668 500Q511 456 356 500Z" fill="#FFFFFF" />
+      <Circle cx={876} cy={436} r={34} fill="#FFFFFF" />
+    </G>
+  );
+}
+
+/** Winter: a striped scarf with a tail. */
+function Scarf() {
+  return (
+    <G>
+      <Path d="M598 722L616 830L668 820L646 708Z" fill="#D04640" />
+      <Path d="M352 668Q511 760 672 668L682 714Q511 812 342 714Z" fill="#E4574F" />
+      <Path
+        d="M420 716L414 760M480 731L476 777M545 732L547 778"
+        stroke="#FFFFFF"
+        strokeOpacity={0.55}
+        strokeWidth={10}
+        strokeLinecap="round"
+      />
+      <Path
+        d="M622 832L620 848M641 828L639 844M660 824L658 840"
+        stroke="#D04640"
+        strokeWidth={8}
+        strokeLinecap="round"
+      />
+    </G>
+  );
+}
+
+const lens = (cx: number) =>
+  `M${cx - 62} 508h124q8 0 6 10l-8 46q-6 34-50 34h-20q-44 0-50-34l-8-46q-2-10 6-10Z`;
+
+/** Summer: sunglasses. */
+function Shades() {
+  return (
+    <G>
+      <Path d={lens(LEFT_EYE)} fill="#1E2033" />
+      <Path d={lens(RIGHT_EYE)} fill="#1E2033" />
+      <Path d="M458 528Q511 512 565 528" stroke="#1E2033" strokeWidth={12} strokeLinecap="round" />
+      <Path
+        d={`M${LEFT_EYE - 44} 530l26-8M${RIGHT_EYE - 44} 530l26-8`}
+        stroke="#FFFFFF"
+        strokeOpacity={0.45}
+        strokeWidth={9}
+        strokeLinecap="round"
+      />
+    </G>
+  );
+}
+
+/** Reading files: round glasses. */
+function ReadingGlasses() {
+  return (
+    <G>
+      {[LEFT_EYE, RIGHT_EYE].map((cx) => (
+        <Circle
+          key={cx}
+          cx={cx}
+          cy={556}
+          r={58}
+          stroke={INK}
+          strokeWidth={11}
+          fill="#FFFFFF"
+          fillOpacity={0.18}
+        />
+      ))}
+      <Path d="M457 548Q511 522 566 548" stroke={INK} strokeWidth={11} strokeLinecap="round" />
+    </G>
+  );
+}
+
+/** Morning: a mug of coffee, steaming. */
+function Coffee({ cycle }: { cycle: SharedValue<number> }) {
+  const steam = useAnimatedProps(() => ({
+    opacity: Math.sin(Math.PI * cycle.value) * 0.9,
+    transform: [{ translateY: -14 * cycle.value }],
+  }));
+  return (
+    <G>
+      <AnimatedG animatedProps={steam}>
+        <Path
+          d="M684 650q-12-18 0-36q12-18 0-36M718 650q-12-18 0-36q12-18 0-36"
+          stroke="#B8C4C2"
+          strokeWidth={8}
+          strokeLinecap="round"
+        />
+      </AnimatedG>
+      <Path d="M747 690h12a22 22 0 0 1 0 44h-12" stroke={INK} strokeWidth={9} />
+      <Path
+        d="M655 668h92v72a26 26 0 0 1-26 26h-40a26 26 0 0 1-26-26Z"
+        fill="#FFFFFF"
+        stroke={INK}
+        strokeWidth={9}
+        strokeLinejoin="round"
+      />
+      <Path d="M672 714h58" stroke="#9FDCC8" strokeWidth={12} strokeLinecap="round" />
+    </G>
+  );
+}
+
+// ---- effects: around the head, while `effects` is on ----
+
+const CLOUD = [
+  { cx: 805, cy: 222, r: 52 },
+  { cx: 758, cy: 238, r: 36 },
+  { cx: 853, cy: 238, r: 38 },
+  { cx: 808, cy: 182, r: 38 },
+];
+const RISE = [
+  { cx: 676, cy: 372, r: 14 },
+  { cx: 716, cy: 318, r: 22 },
+];
+
+function ThoughtBubble({
+  index,
+  cycle,
+  children,
+}: {
+  index: number;
+  cycle: SharedValue<number>;
+  children: React.ReactNode;
+}) {
+  const props = useAnimatedProps(() => {
+    const show =
+      smoothstep(0.04 + index * 0.12, 0.14 + index * 0.12, cycle.value) *
+      (1 - smoothstep(0.88, 0.98, cycle.value));
+    return {
+      opacity: show,
+      transform: [{ translateY: -8 * Math.sin(cycle.value * Math.PI * 4 + index) }],
+    };
+  });
+  return <AnimatedG animatedProps={props}>{children}</AnimatedG>;
+}
+
+function ThinkingDot({
+  index,
+  cycle,
+  x,
+}: {
+  index: number;
+  cycle: SharedValue<number>;
+  x: number;
+}) {
+  const props = useAnimatedProps(() => ({
+    transform: [
+      { translateY: -14 * Math.max(0, Math.sin(cycle.value * Math.PI * 12 - index * 0.9)) },
+    ],
+  }));
+  return (
+    <AnimatedG animatedProps={props}>
+      <Circle cx={x} cy={230} r={9} fill={INK} />
+    </AnimatedG>
+  );
+}
+
+/** Thinking: two small bubbles, then a cloud with three dots in it. */
+function ThoughtBubbles({ cycle }: { cycle: SharedValue<number> }) {
+  return (
+    <G>
+      {RISE.map((b, i) => (
+        <ThoughtBubble key={i} index={i} cycle={cycle}>
+          <Circle cx={b.cx} cy={b.cy} r={b.r + 5} fill="#CFE3DC" />
+          <Circle cx={b.cx} cy={b.cy} r={b.r} fill="#FFFFFF" />
+        </ThoughtBubble>
+      ))}
+      <ThoughtBubble index={2} cycle={cycle}>
+        {CLOUD.map((c, i) => (
+          <Circle key={`o${i}`} cx={c.cx} cy={c.cy} r={c.r + 5} fill="#CFE3DC" />
+        ))}
+        {CLOUD.map((c, i) => (
+          <Circle key={`f${i}`} cx={c.cx} cy={c.cy} r={c.r} fill="#FFFFFF" />
+        ))}
+        {[776, 806, 836].map((x, i) => (
+          <ThinkingDot key={x} index={i} cycle={cycle} x={x} />
+        ))}
+      </ThoughtBubble>
+    </G>
+  );
+}
+
+const star = (cx: number, cy: number, r: number) =>
+  `M${cx} ${cy - r}Q${cx} ${cy} ${cx + r} ${cy}Q${cx} ${cy} ${cx} ${cy + r}Q${cx} ${cy} ${cx - r} ${cy}Q${cx} ${cy} ${cx} ${cy - r}Z`;
+const STARS = [
+  { cx: 236, cy: 330, r: 36 },
+  { cx: 812, cy: 250, r: 46 },
+  { cx: 150, cy: 770, r: 28 },
+  { cx: 884, cy: 800, r: 34 },
+];
+
+function Spark({
+  index,
+  sparkle,
+  cx,
+  cy,
+  r,
+}: {
+  index: number;
+  sparkle: SharedValue<number>;
+  cx: number;
+  cy: number;
+  r: number;
+}) {
+  const props = useAnimatedProps(() => {
+    const t = Math.max(0, Math.min(1, sparkle.value * 1.3 - index * 0.1));
+    const s = Math.sin(Math.PI * t);
+    return {
+      opacity: s,
+      transform: [
+        { translateX: cx },
+        { translateY: cy },
+        { scale: 0.4 + 0.6 * s },
+        { rotate: `${t * 90}deg` },
+        { translateX: -cx },
+        { translateY: -cy },
+      ],
+    };
+  });
+  return (
+    <AnimatedG animatedProps={props}>
+      <Path d={star(cx, cy, r)} fill="#F5C047" />
+    </AnimatedG>
+  );
+}
+
+/** Happy: sparkles pop around it, one after another. */
+function Sparkles({ sparkle }: { sparkle: SharedValue<number> }) {
+  return (
+    <G>
+      {STARS.map((s, i) => (
+        <Spark key={i} index={i} sparkle={sparkle} {...s} />
+      ))}
+    </G>
+  );
+}
+
+/** Alert: a bead of sweat slides down its forehead. */
+function Sweat({ cycle }: { cycle: SharedValue<number> }) {
+  const props = useAnimatedProps(() => {
+    const c = cycle.value;
+    return {
+      opacity: smoothstep(0, 0.12, c) * (1 - smoothstep(0.8, 1, c)),
+      transform: [{ translateX: 676 }, { translateY: 470 + 44 * c }],
+    };
+  });
+  return (
+    <AnimatedG animatedProps={props}>
+      <Path
+        d="M0 -30C8 -12 20 0 20 12A20 20 0 0 1 -20 12C-20 0 -8 -12 0 -30Z"
+        fill="#BFE6FF"
+        stroke="#6FB7E8"
+        strokeWidth={4}
+      />
+    </AnimatedG>
+  );
+}
+
+function Zed({
+  index,
+  cycle,
+  x,
+  y,
+  fontSize,
+}: {
+  index: number;
+  cycle: SharedValue<number>;
+  x: number;
+  y: number;
+  fontSize: number;
+}) {
+  const props = useAnimatedProps(() => {
+    const life = (cycle.value + index * 0.5) % 1;
+    return {
+      opacity: Math.sin(Math.PI * life),
+      transform: [{ translateX: 20 * life }, { translateY: -70 * life }],
+    };
+  });
+  return (
+    <AnimatedG animatedProps={props}>
+      <SvgText x={x} y={y} fontSize={fontSize} fontWeight="800" fill={INK}>
+        z
+      </SvgText>
+    </AnimatedG>
+  );
+}
+
+/** Sleepy: z's drift up from its head. */
+function Snooze({ cycle }: { cycle: SharedValue<number> }) {
+  return (
+    <G>
+      <Zed index={0} cycle={cycle} x={700} y={380} fontSize={84} />
+      <Zed index={1} cycle={cycle} x={770} y={300} fontSize={62} />
+    </G>
   );
 }

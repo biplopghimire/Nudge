@@ -4,11 +4,13 @@ import { type ReactNode } from "react";
 import { Text, View } from "react-native";
 import Animated from "react-native-reanimated";
 
+import { type Appearance, setAppearance, useAppearance } from "@/lib/appearance";
 import { initials } from "@/lib/format";
 import { haptics } from "@/lib/haptics";
 import { enterRow } from "@/lib/motion";
 
 import { Icon } from "./icon";
+import { Segmented } from "./segmented";
 import { Tappable } from "./tappable";
 
 export function ProfileHeader({ name, detail }: { name: string; detail: string }) {
@@ -75,5 +77,28 @@ export function SignOutRow({ onPress, children }: { onPress: () => void; childre
       <Icon name="signOut" size={16} color="danger" />
       <Text className="text-[16px] font-semibold text-danger">{children ?? "Sign out"}</Text>
     </Tappable>
+  );
+}
+
+const APPEARANCES: { value: Appearance; label: string }[] = [
+  { value: "system", label: "System" },
+  { value: "light", label: "Light" },
+  { value: "dark", label: "Dark" },
+];
+
+/** Light or dark for the whole app, or follow the phone. Switches at once and is remembered. */
+export function AppearanceRow({ index = 0 }: { index?: number }) {
+  const appearance = useAppearance();
+  return (
+    <Animated.View entering={enterRow(index)} className="py-2">
+      <Segmented
+        options={APPEARANCES}
+        value={appearance}
+        onChange={(next) => {
+          haptics.tap();
+          setAppearance(next);
+        }}
+      />
+    </Animated.View>
   );
 }
