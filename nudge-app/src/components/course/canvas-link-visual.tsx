@@ -1,8 +1,16 @@
 /**
- * Nudge and Canvas side by side on a dotted panel, with a circle between them: a link while
- * waiting, a check once Canvas is connected.
+ * Nudge and Canvas side by side on a dotted panel, joined by a line with a circle in the middle:
+ * a faint dashed line and a link while waiting; once Canvas is connected, the line runs from Nudge's
+ * colour to Canvas red and the circle shows a check.
  */
-import { Canvas, Path, Skia } from "@shopify/react-native-skia";
+import {
+  Canvas,
+  DashPathEffect,
+  LinearGradient as SkiaGradient,
+  Path,
+  Skia,
+  vec,
+} from "@shopify/react-native-skia";
 import { LinearGradient } from "expo-linear-gradient";
 import { useEffect, useMemo, useState } from "react";
 import { Image, View } from "react-native";
@@ -28,6 +36,7 @@ const DEFAULT_HEIGHT = 176;
 const TILE = 68;
 const NODE = 30;
 const DOT_GAP = 16;
+const CANVAS_RED = "#e4262a";
 
 /**
  * The white frame around each logo, lifted off the panel like the app's other cards. The frame
@@ -141,12 +150,15 @@ export function CanvasLinkVisual({
 }) {
   const [width, setWidth] = useState(0);
   const foreground = (useCSSVariable("--foreground") as string | undefined) ?? "#0f1b1d";
+  const accent = (useCSSVariable("--accent") as string | undefined) ?? "#1f5c60";
   const panel = (useCSSVariable("--surface-secondary") as string | undefined) ?? "#f3f6f5";
 
-  // Tile centres.
+  // Tile centres; the line runs between their inner edges.
   const leftX = width * 0.24;
   const rightX = width * 0.76;
   const cy = height / 2;
+  const from = leftX + TILE / 2;
+  const to = rightX - TILE / 2;
 
   const dots = useMemo(() => {
     const path = Skia.PathBuilder.Make();
@@ -155,6 +167,11 @@ export function CanvasLinkVisual({
     }
     return path.build();
   }, [width, height]);
+
+  const line = useMemo(
+    () => Skia.PathBuilder.Make().moveTo(from, cy).lineTo(to, cy).build(),
+    [from, to, cy]
+  );
 
   return (
     <View
@@ -170,6 +187,26 @@ export function CanvasLinkVisual({
         <>
           <Canvas style={{ position: "absolute", width, height: height }}>
             <Path path={dots} color={foreground} opacity={0.12} />
+            {connected ? (
+              <Path path={line} style="stroke" strokeWidth={2} strokeCap="round">
+                <SkiaGradient
+                  start={vec(from, cy)}
+                  end={vec(to, cy)}
+                  colors={[accent, CANVAS_RED]}
+                />
+              </Path>
+            ) : (
+              <Path
+                path={line}
+                style="stroke"
+                strokeWidth={1.5}
+                strokeCap="round"
+                color={accent}
+                opacity={0.35}
+              >
+                <DashPathEffect intervals={[5, 6]} />
+              </Path>
+            )}
           </Canvas>
           {/* Fade the dots into the panel at the top and bottom. */}
           <LinearGradient
