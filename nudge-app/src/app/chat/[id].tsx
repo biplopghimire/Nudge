@@ -22,6 +22,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AttachSheet, type AttachChoice } from "@/components/chat/attach-sheet";
 import { ChatCourse } from "@/components/chat/chat-course";
+import { ChatDrawer } from "@/components/chat/chat-drawer";
 import { ClassSwitcher } from "@/components/chat/class-switcher";
 import { Composer, ComposerBackdrop, type PendingAttachment } from "@/components/chat/composer";
 import { CourseGlow } from "@/components/chat/course-glow";
@@ -32,7 +33,7 @@ import { type Anchor, ReplyVersions, SentMessage } from "@/components/chat/messa
 import { NewReplyPill } from "@/components/chat/new-reply-pill";
 import { Thinking } from "@/components/chat/thinking";
 import { Badge } from "@/components/ui/list";
-import { BackButton } from "@/components/ui/screen";
+import { BackButton, IconButton } from "@/components/ui/screen";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { haptics } from "@/lib/haptics";
@@ -106,6 +107,7 @@ export default function Chat() {
   const [menu, setMenu] = useState<{ message: Message; anchor: Anchor } | null>(null);
   // A reply that landed while you were scrolled up, until you scroll down to it.
   const [unseenReply, setUnseenReply] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
 
   const listRef = useRef<LegendListRef>(null);
   const isNearEnd = () => listRef.current?.getState().isNearEnd ?? true;
@@ -367,6 +369,9 @@ export default function Chat() {
         <CourseGlow />
         <View className="flex-row items-center gap-3 px-4 pb-3 pt-1">
           <BackButton />
+          {user?.role === "student" ? (
+            <IconButton icon="menu" label="Open chat sidebar" onPress={() => setDrawerOpen(true)} />
+          ) : null}
           <View className="flex-1">
             {thread ? (
               <Animated.View entering={FadeIn} className="flex-row items-center gap-2">
@@ -517,6 +522,15 @@ export default function Chat() {
           items={menuItems}
           onClose={() => setMenu(null)}
         />
+        {user?.role === "student" ? (
+          <ChatDrawer
+            open={drawerOpen}
+            onClose={() => setDrawerOpen(false)}
+            courseId={data?.thread.courseId ?? chat.courseId}
+            courseCode={courseCode}
+            activeId={threadId}
+          />
+        ) : null}
       </View>
     </ChatCourse.Provider>
   );

@@ -5,19 +5,16 @@
  */
 import { router } from "expo-router";
 import { SearchField, Skeleton } from "heroui-native";
-import { useEffect, useMemo, useState } from "react";
-import { Modal, Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
-import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { scheduleOnRN } from "react-native-worklets";
+import { useMemo, useState } from "react";
+import { ScrollView, Text, View } from "react-native";
 
 import { NudgeMark } from "@/components/brand/nudge-avatar";
 import { Icon } from "@/components/ui/icon";
+import { SideDrawer } from "@/components/ui/side-drawer";
 import { Tappable } from "@/components/ui/tappable";
 import { useAuth } from "@/lib/auth";
 import { type CourseGroup, groupCourses, sectionsLabel } from "@/lib/course-groups";
 import { initials } from "@/lib/format";
-import { timings } from "@/lib/motion";
 import { useTeacherCourses } from "@/lib/queries";
 
 type Props = {
@@ -29,62 +26,10 @@ type Props = {
 };
 
 export function CourseDrawer({ open, onClose, selectedKey, onSelect }: Props) {
-  const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
-  const panelWidth = Math.min(320, Math.round(width * 0.8));
-  const progress = useSharedValue(0);
-  // stays mounted until the slide-out finishes
-  const [mounted, setMounted] = useState(open);
-  if (open && !mounted) setMounted(true);
-
-  useEffect(() => {
-    progress.value = open
-      ? withTiming(1, timings.base)
-      : withTiming(0, timings.fast, (finished) => {
-          if (finished) scheduleOnRN(setMounted, false);
-        });
-  }, [open, progress]);
-
-  const panelStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: -panelWidth * (1 - progress.value) }],
-  }));
-  const backdropStyle = useAnimatedStyle(() => ({ opacity: 0.45 * progress.value }));
-
   return (
-    <Modal
-      visible={mounted}
-      transparent
-      animationType="none"
-      statusBarTranslucent
-      navigationBarTranslucent
-      onRequestClose={onClose}
-    >
-      <View className="flex-1">
-        <Animated.View className="absolute inset-0 bg-black" style={backdropStyle}>
-          <Pressable
-            className="flex-1"
-            onPress={onClose}
-            accessibilityRole="button"
-            accessibilityLabel="Close sidebar"
-          />
-        </Animated.View>
-        <Animated.View
-          className="h-full rounded-r-[28px] bg-background"
-          style={[
-            {
-              width: panelWidth,
-              paddingTop: insets.top + 12,
-              paddingBottom: insets.bottom + 8,
-              borderCurve: "continuous",
-            },
-            panelStyle,
-          ]}
-          accessibilityViewIsModal
-        >
-          <DrawerContent onClose={onClose} selectedKey={selectedKey} onSelect={onSelect} />
-        </Animated.View>
-      </View>
-    </Modal>
+    <SideDrawer open={open} onClose={onClose}>
+      <DrawerContent onClose={onClose} selectedKey={selectedKey} onSelect={onSelect} />
+    </SideDrawer>
   );
 }
 
