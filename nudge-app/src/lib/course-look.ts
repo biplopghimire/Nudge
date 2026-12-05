@@ -20,6 +20,45 @@ export const HUE_COLORS: Record<Hue, string> = {
   coral: "#D85A30",
 };
 
+/**
+ * A hue's tints, from main: `glow` and `haze` are soft fills, `ink` and `inkSoft`
+ * are text on them, `strong` is the solid colour. Light mode uses pale fills and
+ * dark ink; dark mode deep fills and light ink.
+ */
+export type Palette = { glow: string; haze: string; ink: string; inkSoft: string; strong: string };
+
+const PALETTES: Record<Hue, { light: Palette; dark: Palette }> = {
+  pink: {
+    light: { glow: "#F4A3BE", haze: "#FBD3E0", ink: "#4B1528", inkSoft: "#993556", strong: "#D4537E" },
+    dark: { glow: "#993556", haze: "#72243E", ink: "#FBEAF0", inkSoft: "#F4C0D1", strong: "#D4537E" },
+  },
+  violet: {
+    light: { glow: "#B3ADF0", haze: "#DCD9FA", ink: "#26215C", inkSoft: "#534AB7", strong: "#7F77DD" },
+    dark: { glow: "#534AB7", haze: "#3C3489", ink: "#EEEDFE", inkSoft: "#CECBF6", strong: "#7F77DD" },
+  },
+  amber: {
+    light: { glow: "#F7C064", haze: "#FBE3B5", ink: "#412402", inkSoft: "#854F0B", strong: "#BA7517" },
+    dark: { glow: "#854F0B", haze: "#633806", ink: "#FAEEDA", inkSoft: "#FAC775", strong: "#BA7517" },
+  },
+  teal: {
+    light: { glow: "#7ED6B9", haze: "#C4EEDF", ink: "#04342C", inkSoft: "#0F6E56", strong: "#1D9E75" },
+    dark: { glow: "#0F6E56", haze: "#085041", ink: "#E1F5EE", inkSoft: "#9FE1CB", strong: "#1D9E75" },
+  },
+  blue: {
+    light: { glow: "#8EBFF0", haze: "#CFE3F8", ink: "#042C53", inkSoft: "#185FA5", strong: "#378ADD" },
+    dark: { glow: "#185FA5", haze: "#0C447C", ink: "#E6F1FB", inkSoft: "#B5D4F4", strong: "#378ADD" },
+  },
+  coral: {
+    light: { glow: "#F2A88C", haze: "#F9D6C8", ink: "#4A1B0C", inkSoft: "#993C1D", strong: "#D85A30" },
+    dark: { glow: "#993C1D", haze: "#712B13", ink: "#FAECE7", inkSoft: "#F5C4B3", strong: "#D85A30" },
+  },
+};
+
+/** A course's tints for light or dark mode. */
+export function coursePalette(code: string, dark: boolean): Palette {
+  return PALETTES[courseLook(code).hue][dark ? "dark" : "light"];
+}
+
 /** Icons for a department, by the number a course code starts with ("15-122" → 15). */
 const DEPARTMENTS: Record<string, IconName> = {
   "02": "code",

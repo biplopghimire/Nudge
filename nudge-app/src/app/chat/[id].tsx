@@ -14,9 +14,11 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { NudgeMark } from "@/components/brand/nudge-avatar";
 import { AttachSheet, type AttachChoice } from "@/components/chat/attach-sheet";
+import { ChatCourse, useCoursePalette } from "@/components/chat/chat-course";
 import { ChatDrawer } from "@/components/chat/chat-drawer";
 import { ClassSwitcher } from "@/components/chat/class-switcher";
 import { Composer, ComposerBackdrop, type PendingAttachment } from "@/components/chat/composer";
+import { CourseGlow } from "@/components/chat/course-glow";
 import { FlagSheet } from "@/components/chat/flag-sheet";
 import { ReplyVersions, SentMessage } from "@/components/chat/messages";
 import { Thinking } from "@/components/chat/thinking";
@@ -284,6 +286,7 @@ function Chat({
   const empty = !isLoading && items.length === 0;
   const shownCourseId = data?.thread.courseId ?? chat.courseId;
   const shownCourseCode = thread?.courseCode ?? chat.courseCode;
+  const palette = useCoursePalette(shownCourseCode);
   // Tell the sidebar which chat and class are on screen.
   useEffect(() => {
     onShown({ threadId, courseId: shownCourseId, courseCode: shownCourseCode });
@@ -294,134 +297,147 @@ function Chat({
   const latestReplyId = !sending && lastMessage?.role === "nudge" ? firstVersionId(lastMessage) : null;
 
   return (
-    <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
-      <View className="flex-row items-center gap-3 border-b border-separator px-4 pb-3 pt-1">
-        <BackButton />
-        {user?.role === "student" ? (
-          <IconButton icon="menu" label="Open chat sidebar" onPress={onOpenDrawer} />
-        ) : null}
-        <View className="flex-1">
-          {thread ? (
-            <Animated.View entering={FadeIn} className="flex-row items-center gap-2">
-              {/* For students the title takes the spare width, which pushes the class pill to the right edge. */}
-              <Text
-                className={`${user?.role === "student" ? "flex-1" : "shrink"} text-[17px] font-semibold text-foreground`}
-                numberOfLines={1}
-              >
-                {thread.title}
+    <ChatCourse.Provider value={shownCourseCode}>
+      <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
+        {/* A soft glow of the course's colour behind the header. */}
+        <CourseGlow />
+        <View className="flex-row items-center gap-3 px-4 pb-3 pt-1">
+          <BackButton />
+          {user?.role === "student" ? (
+            <IconButton icon="menu" label="Open chat sidebar" onPress={onOpenDrawer} />
+          ) : null}
+          <View className="flex-1">
+            {thread ? (
+              <Animated.View entering={FadeIn} className="flex-row items-center gap-2">
+                {/* For students the title takes the spare width, which pushes the class pill to the right edge. */}
+                <Text
+                  className={`${user?.role === "student" ? "flex-1" : "shrink"} text-[17px] font-semibold text-foreground`}
+                  numberOfLines={1}
+                >
+                  {thread.title}
+                </Text>
+                {user?.role === "student" ? (
+                  <ClassSwitcher
+                    courseId={shownCourseId}
+                    courseCode={thread.courseCode}
+                    locked={!!sending || !!retryingId}
+                    onSwitch={(course) =>
+                      // A saved chat belongs to its class, so switching opens a new chat in the other one.
+                      threadId
+                        ? onSwap({ courseId: course.id, courseCode: course.code, title: "New chat" })
+                        : setSwitched(course.id === draft.courseId ? null : { courseId: course.id, courseCode: course.code })
+                    }
+                  />
+                ) : (
+                  <Badge tone="mint">{thread.courseCode}</Badge>
+                )}
+              </Animated.View>
+            ) : (
+              // Blank while the chat loads, so a switch clears the old title first.
+              <View className="h-8" />
+            )}
+          </View>
+        </View>
+
+        {empty ? (
+          <Animated.View style={[{ flex: 1 }, emptyKeyboardSpace]}>
+            <Animated.ScrollView
+              entering={FadeIn.duration(300)}
+              contentContainerStyle={{ flexGrow: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 32, paddingVertical: 24 }}
+              keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="interactive"
+            >
+              <NudgeMark size={80} />
+              <Text className="mt-5 text-center text-[22px] font-bold tracking-tight" style={{ color: palette.ink }}>
+                What are you working on?
               </Text>
-              {user?.role === "student" ? (
-                <ClassSwitcher
-                  courseId={shownCourseId}
-                  courseCode={thread.courseCode}
-                  locked={!!sending || !!retryingId}
-                  onSwitch={(course) =>
-                    // A saved chat belongs to its class, so switching opens a new chat in the other one.
-                    threadId
-                      ? onSwap({ courseId: course.id, courseCode: course.code, title: "New chat" })
-                      : setSwitched(course.id === draft.courseId ? null : { courseId: course.id, courseCode: course.code })
-                  }
-                />
-              ) : (
-                <Badge tone="mint">{thread.courseCode}</Badge>
-              )}
-            </Animated.View>
-          ) : (
-            // Blank while the chat loads, so a switch clears the old title first.
-            <View className="h-8" />
-          )}
-        </View>
+              <Text className="mt-2 text-center text-[15px] leading-5" style={{ color: palette.inkSoft }}>
+                Ask about {thread?.courseCode ?? "your course"}, or send a photo of your work.
+              </Text>
+              <View className="mt-6 w-full gap-2">
+                {SUGGESTIONS.map((suggestion, index) => (
+                  <Animated.View key={suggestion} entering={FadeInDown.delay(120 + index * 70).springify()}>
+                    <Tappable
+                      onPress={() => send(suggestion)}
+                      className="rounded-2xl px-4 py-3.5"
+                      style={{ backgroundColor: palette.haze }}
+                      accessibilityRole="button"
+                    >
+                      <Text className="text-[15px]" style={{ color: palette.ink }}>
+                        {suggestion}
+                      </Text>
+                    </Tappable>
+                  </Animated.View>
+                ))}
+              </View>
+            </Animated.ScrollView>
+          </Animated.View>
+        ) : loading ? (
+          // Blank while the chat loads; the feed fades in once it's here.
+          <View style={{ flex: 1 }} />
+        ) : (
+          <Animated.View entering={FadeIn.duration(250)} style={{ flex: 1 }}>
+            <KeyboardAwareLegendList
+              ref={listRef}
+              data={items}
+              keyExtractor={(item) => item.id}
+              extraData={rowState}
+              estimatedItemSize={120}
+              renderItem={({ item }) =>
+                item.kind === "thinking" ? (
+                  <Thinking withPhoto={item.withPhoto} />
+                ) : item.kind === "reply" ? (
+                  <ReplyVersions
+                    versions={item.versions}
+                    picked={picked[item.id]}
+                    onPick={(index) => {
+                      setRevealId(null);
+                      setPicked((p) => ({ ...p, [item.id]: index }));
+                    }}
+                    revealId={revealId}
+                    viewerRole={user?.role ?? "student"}
+                    onRetry={item.id === latestReplyId ? retry : undefined}
+                    retrying={retryingId === item.id}
+                    onFlag={user?.role === "student" ? (message) => setFlagId(message.id) : undefined}
+                  />
+                ) : (
+                  <SentMessage message={item.message} localUri={item.localUri} pending={item.pending} />
+                )
+              }
+              contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 12 }}
+              initialScrollAtEnd
+              maintainScrollAtEnd
+              maintainVisibleContentPosition
+              anchoredEndSpace={anchorIndex !== undefined ? { anchorIndex } : undefined}
+              contentInsetEndAdjustment={contentInsetEndAdjustment}
+              freeze={freeze}
+              keyboardDismissMode="interactive"
+              keyboardOffset={insets.bottom}
+              style={{ flex: 1 }}
+            />
+          </Animated.View>
+        )}
+
+        <KeyboardStickyView offset={{ closed: 0, opened: insets.bottom }} style={empty ? undefined : { position: "absolute", left: 0, right: 0, bottom: 0 }}>
+          <View style={{ paddingBottom: insets.bottom }} onLayout={onComposerLayout}>
+            {/* Messages only scroll under the composer once there are some. */}
+            {empty ? null : <ComposerBackdrop />}
+            <Composer
+              ref={composerRef}
+              value={text}
+              onChangeText={setText}
+              onSend={() => send()}
+              onPlus={() => setSheetOpen(true)}
+              attachment={attachment}
+              onRemoveAttachment={() => setAttachment(null)}
+              busy={!!sending || !!retryingId}
+            />
+          </View>
+        </KeyboardStickyView>
+
+        <AttachSheet isOpen={sheetOpen} onOpenChange={setSheetOpen} onChoose={choose} />
+        <FlagSheet isOpen={flagId !== null} onClose={() => setFlagId(null)} onSubmit={report} />
       </View>
-
-      {empty ? (
-        <Animated.View style={[{ flex: 1 }, emptyKeyboardSpace]}>
-          <Animated.ScrollView
-            entering={FadeIn.duration(300)}
-            contentContainerStyle={{ flexGrow: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 32, paddingVertical: 24 }}
-            keyboardShouldPersistTaps="handled"
-            keyboardDismissMode="interactive"
-          >
-            <NudgeMark size={80} />
-            <Text className="mt-5 text-center text-[22px] font-bold tracking-tight text-foreground">What are you working on?</Text>
-            <Text className="mt-2 text-center text-[15px] leading-5 text-muted">
-              Ask about {thread?.courseCode ?? "your course"}, or send a photo of your work.
-            </Text>
-            <View className="mt-6 w-full gap-2">
-              {SUGGESTIONS.map((suggestion, index) => (
-                <Animated.View key={suggestion} entering={FadeInDown.delay(120 + index * 70).springify()}>
-                  <Tappable onPress={() => send(suggestion)} className="rounded-2xl bg-surface-secondary px-4 py-3.5" accessibilityRole="button">
-                    <Text className="text-[15px] text-foreground">{suggestion}</Text>
-                  </Tappable>
-                </Animated.View>
-              ))}
-            </View>
-          </Animated.ScrollView>
-        </Animated.View>
-      ) : loading ? (
-        // Blank while the chat loads; the feed fades in once it's here.
-        <View style={{ flex: 1 }} />
-      ) : (
-        <Animated.View entering={FadeIn.duration(250)} style={{ flex: 1 }}>
-          <KeyboardAwareLegendList
-            ref={listRef}
-            data={items}
-            keyExtractor={(item) => item.id}
-            extraData={rowState}
-            estimatedItemSize={120}
-            renderItem={({ item }) =>
-              item.kind === "thinking" ? (
-                <Thinking withPhoto={item.withPhoto} />
-              ) : item.kind === "reply" ? (
-                <ReplyVersions
-                  versions={item.versions}
-                  picked={picked[item.id]}
-                  onPick={(index) => {
-                    setRevealId(null);
-                    setPicked((p) => ({ ...p, [item.id]: index }));
-                  }}
-                  revealId={revealId}
-                  viewerRole={user?.role ?? "student"}
-                  onRetry={item.id === latestReplyId ? retry : undefined}
-                  retrying={retryingId === item.id}
-                  onFlag={user?.role === "student" ? (message) => setFlagId(message.id) : undefined}
-                />
-              ) : (
-                <SentMessage message={item.message} localUri={item.localUri} pending={item.pending} />
-              )
-            }
-            contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 12 }}
-            initialScrollAtEnd
-            maintainScrollAtEnd
-            maintainVisibleContentPosition
-            anchoredEndSpace={anchorIndex !== undefined ? { anchorIndex } : undefined}
-            contentInsetEndAdjustment={contentInsetEndAdjustment}
-            freeze={freeze}
-            keyboardDismissMode="interactive"
-            keyboardOffset={insets.bottom}
-            style={{ flex: 1 }}
-          />
-        </Animated.View>
-      )}
-
-      <KeyboardStickyView offset={{ closed: 0, opened: insets.bottom }} style={empty ? undefined : { position: "absolute", left: 0, right: 0, bottom: 0 }}>
-        <View style={{ paddingBottom: insets.bottom }} onLayout={onComposerLayout}>
-          {/* Messages only scroll under the composer once there are some. */}
-          {empty ? null : <ComposerBackdrop />}
-          <Composer
-            ref={composerRef}
-            value={text}
-            onChangeText={setText}
-            onSend={() => send()}
-            onPlus={() => setSheetOpen(true)}
-            attachment={attachment}
-            onRemoveAttachment={() => setAttachment(null)}
-            busy={!!sending || !!retryingId}
-          />
-        </View>
-      </KeyboardStickyView>
-
-      <AttachSheet isOpen={sheetOpen} onOpenChange={setSheetOpen} onChoose={choose} />
-      <FlagSheet isOpen={flagId !== null} onClose={() => setFlagId(null)} onSubmit={report} />
-    </View>
+    </ChatCourse.Provider>
   );
 }
