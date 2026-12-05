@@ -1,10 +1,12 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { Stack } from "expo-router";
+import { DarkTheme, DefaultTheme, Stack, type Theme, ThemeProvider } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { HeroUINativeProvider } from "heroui-native";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { useColorScheme } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
+import { useCSSVariable } from "uniwind";
 
 import { loadAppearance, useAppearanceReady } from "@/lib/appearance";
 import { AuthProvider, useAuth } from "@/lib/auth";
@@ -21,12 +23,15 @@ export default function RootLayout() {
     () =>
       new QueryClient({
         defaultOptions: { queries: { staleTime: 30_000, retry: 1 } },
-      }),
+      })
   );
+
+  const navigationTheme = useNavigationTheme();
 
   return (
     <GestureHandlerRootView
-      style={{ flex: 1 }}
+      // Painted behind every screen, so a fade between tabs never shows white in dark mode.
+      style={{ flex: 1, backgroundColor: navigationTheme.colors.background }}
       // Every touch bubbles up here without being taken, so the axolotl can glance at it.
       onTouchStart={(event) => reportPress(event.nativeEvent.pageX, event.nativeEvent.pageY)}
     >
@@ -34,13 +39,45 @@ export default function RootLayout() {
         <KeyboardProvider>
           <HeroUINativeProvider config={{ toast: { defaultProps: { placement: "top" } } }}>
             <AuthProvider>
-              <Routes />
+              <ThemeProvider value={navigationTheme}>
+                <Routes />
+              </ThemeProvider>
             </AuthProvider>
           </HeroUINativeProvider>
         </KeyboardProvider>
       </QueryClientProvider>
     </GestureHandlerRootView>
   );
+}
+
+/**
+ * React Navigation's colours, taken from the app's own light or dark palette. Without it
+ * navigation paints its stock light grey behind screens, which flashes during tab fades.
+ */
+function useNavigationTheme(): Theme {
+  const dark = useColorScheme() === "dark";
+  const background = String(useCSSVariable("--background") ?? "");
+  const foreground = String(useCSSVariable("--foreground") ?? "");
+  const surface = String(useCSSVariable("--surface") ?? "");
+  const accent = String(useCSSVariable("--accent") ?? "");
+  const border = String(useCSSVariable("--border") ?? "");
+  const danger = String(useCSSVariable("--danger") ?? "");
+
+  return useMemo(() => {
+    const base = dark ? DarkTheme : DefaultTheme;
+    return {
+      ...base,
+      colors: {
+        ...base.colors,
+        background: background || base.colors.background,
+        card: surface || base.colors.card,
+        text: foreground || base.colors.text,
+        primary: accent || base.colors.primary,
+        border: border || base.colors.border,
+        notification: danger || base.colors.notification,
+      },
+    };
+  }, [dark, background, foreground, surface, accent, border, danger]);
 }
 
 /** Each role only sees its own screens; signing in or out swaps them. */
@@ -70,7 +107,10 @@ function Routes(): ReactNode {
       </Stack.Protected>
       <Stack.Protected guard={signedIn}>
         <Stack.Screen name="chat/[id]" />
-        <Stack.Screen name="camera" options={{ presentation: "fullScreenModal", animation: "slide_from_bottom" }} />
+        <Stack.Screen
+          name="camera"
+          options={{ presentation: "fullScreenModal", animation: "slide_from_bottom" }}
+        />
       </Stack.Protected>
     </Stack>
   );
