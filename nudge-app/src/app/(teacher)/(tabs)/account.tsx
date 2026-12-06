@@ -49,9 +49,19 @@ export default function Account() {
       {me.data ? (
         <StatTiles
           stats={[
-            { value: me.data.stats.sectionsNow, label: "Sections now" },
-            { value: me.data.stats.students, label: "Students" },
-            { value: me.data.stats.semesters, label: "Semesters" },
+            {
+              value: me.data.stats.sectionsNow,
+              label: "Sections now",
+              singular: "Section now",
+              tone: "mint",
+            },
+            { value: me.data.stats.students, label: "Students", singular: "Student", tone: "sky" },
+            {
+              value: me.data.stats.semesters,
+              label: "Semesters",
+              singular: "Semester",
+              tone: "blush",
+            },
           ]}
         />
       ) : (
