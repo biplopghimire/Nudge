@@ -6,6 +6,10 @@
  * it as something Nudge found, and the glass is tinted like the source's folder (mint for
  * learning material, amber for homework). Several sources stack into one pill, the others
  * tucked under it as sheets of glass; tap it and they fan down into their own rows.
+ *
+ * The space the rows need is taken in one step, not grown frame by frame: the chat feed
+ * measures each reply, and a reply that changed height on every frame made the feed
+ * re-measure and shuffle the messages around it while the stack opened (#124).
  */
 import type { Citation, Role } from "@api";
 import { BlurView } from "expo-blur";
@@ -13,7 +17,8 @@ import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import * as WebBrowser from "expo-web-browser";
 import { Spinner, useToast } from "heroui-native";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import { useSyncLayout } from "@legendapp/list/react-native";
 import { Text, useColorScheme, View } from "react-native";
 import Animated, {
   Easing,
@@ -201,6 +206,10 @@ const GAP = 8; // between pills once they've fanned out
 const PEEK = 5; // how far each glass layer shows under the stack
 const LESS = 30; // the "Less" chip under the fanned-out pills
 
+/** How the stack opens and folds; what's under it moves the same way, so it stays clear of the pills. */
+export const SPREAD_MS = 420;
+export const SPREAD_EASING = Easing.out(Easing.cubic);
+
 /** Several sources as one pill: their pages fanned, and how many. Tap to fan them out. */
 function StackPill({ citations, onPress }: { citations: Citation[]; onPress: () => void }) {
   const shown = citations.slice(0, 3);
@@ -333,19 +342,33 @@ function Sheet({
   );
 }
 
-export function Sources({ citations, viewerRole }: { citations: Citation[]; viewerRole: Role }) {
+export function Sources({
+  citations,
+  viewerRole,
+  onOpen,
+  onFold,
+}: {
+  citations: Citation[];
+  viewerRole: Role;
+  /** Called once the open stack has taken its space, with how tall it is, so the feed can bring it into view. */
+  onOpen?: (height: number) => void;
+  /** Called as the stack starts folding back, with how much shorter the reply is about to get. */
+  onFold?: (shrink: number) => void;
+}) {
   const [spread, setSpread] = useState(false);
+  // Whether the frame holds the open stack's space. It changes once each way, as the stack
+  // starts to open or fold, and what's below glides to its new place while the pills move.
+  const [tall, setTall] = useState(false);
   const [stackWidth, setStackWidth] = useState(0);
   const progress = useSharedValue(0);
+  const syncLayout = useSyncLayout();
+  const opened = useRef(false);
   const { open, opening } = useOpen(viewerRole);
   const count = citations.length;
   const key = (c: Citation) => `${c.materialId}-${c.page}`;
 
   const closedHeight = HEIGHT + Math.min(count, 2) * PEEK;
   const openHeight = count * HEIGHT + (count - 1) * GAP + GAP + LESS;
-  const frame = useAnimatedStyle(() => ({
-    height: closedHeight + (openHeight - closedHeight) * progress.value,
-  }));
   const summary = useAnimatedStyle(() => ({
     opacity: 1 - Math.min(1, progress.value * 2.5),
     transform: [{ scale: 1 - progress.value * 0.04 }, { translateY: -progress.value * 4 }],
@@ -354,6 +377,19 @@ export function Sources({ citations, viewerRole }: { citations: Citation[]; view
     opacity: interpolate(progress.value, [0.6, 1], [0, 1], Extrapolation.CLAMP),
     transform: [{ translateY: (1 - progress.value) * -10 }],
   }));
+
+  // Tell the feed about the new height straight away rather than waiting for its next
+  // measure, then, once it has it, bring the open stack (and its "Less") into view.
+  useLayoutEffect(() => {
+    if (!opened.current && !tall) return;
+    opened.current = true;
+    syncLayout();
+    if (!tall) return;
+    const frameId = requestAnimationFrame(() => onOpen?.(openHeight));
+    return () => cancelAnimationFrame(frameId);
+    // Only a change of `tall` should resize or scroll; the rest is read as it is then.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tall]);
 
   if (!count) return null;
   if (count === 1) {
@@ -371,13 +407,17 @@ export function Sources({ citations, viewerRole }: { citations: Citation[]; view
   function toggle(next: boolean) {
     haptics.tap();
     setSpread(next);
-    progress.set(
-      withTiming(next ? 1 : 0, { duration: next ? 460 : 340, easing: Easing.out(Easing.cubic) })
-    );
+    setTall(next);
+    if (!next) onFold?.(openHeight - closedHeight);
+    progress.set(withTiming(next ? 1 : 0, { duration: SPREAD_MS, easing: SPREAD_EASING }));
   }
 
   return (
-    <Animated.View entering={FadeIn.delay(80)} className="mt-3 self-stretch" style={frame}>
+    <Animated.View
+      entering={FadeIn.delay(80)}
+      className="mt-3 self-stretch"
+      style={{ height: tall ? openHeight : closedHeight }}
+    >
       {citations.map((citation, index) => (
         <Layer key={key(citation)} index={index} progress={progress}>
           <View pointerEvents={spread ? "auto" : "none"}>

@@ -22,7 +22,7 @@ import { Composer, ComposerBackdrop, type PendingAttachment } from "@/components
 import { CourseGlow } from "@/components/chat/course-glow";
 import { FlagSheet } from "@/components/chat/flag-sheet";
 import { MessageMenu } from "@/components/chat/message-menu";
-import { type Anchor, ReplyVersions, SentMessage } from "@/components/chat/messages";
+import { type Anchor, type OnSourcesFold, ReplyVersions, SentMessage } from "@/components/chat/messages";
 import { NewReplyPill } from "@/components/chat/new-reply-pill";
 import { Suggestions } from "@/components/chat/suggestions";
 import { Thinking } from "@/components/chat/thinking";
@@ -175,6 +175,43 @@ function Chat({
     64,
   );
   const { freeze, scrollMessageToEnd } = useKeyboardScrollToEnd({ listRef });
+
+  /**
+   * A reply's sources fanned open, growing it by the rows below its text. Scroll just enough
+   * to show them and the "Less" under them, so the reply rises to make room instead of the
+   * rows opening down behind the composer. If they're already on screen, nothing moves.
+   */
+  const revealSources = useCallback((id: string, tail: number) => {
+    const list = listRef.current;
+    const state = list?.getState();
+    const index = state?.indexByKey(id);
+    if (!list || !state || index === undefined) return;
+    const size = state.sizeAtIndex(index);
+    void list.scrollIndexIntoView({
+      index,
+      itemOffset: Math.max(0, size - tail),
+      itemLength: Math.min(size, tail),
+      viewportMargin: { end: 8 },
+      animated: true,
+    });
+  }, []);
+
+  /**
+   * A reply's sources started folding back. If that would leave the feed scrolled past its new
+   * end, scroll down by that much while they fold, so the reply settles down smoothly instead
+   * of jumping once it's shorter. The reply keeps the space until the scroll is done.
+   */
+  const foldSources = useCallback<OnSourcesFold>((shrink) => {
+    const list = listRef.current;
+    const state = list?.getState();
+    if (!list || !state) return undefined;
+    const hold = Math.min(shrink, Math.ceil(shrink - state.distanceFromEnd));
+    if (hold <= 0) return undefined;
+    const scrolled = list.scrollToOffset({ offset: Math.max(0, state.scroll - hold), animated: true });
+    // Let go of the space even if the scroll never reports back.
+    const timeout = new Promise<void>((resolve) => setTimeout(resolve, 800));
+    return { hold, settled: Promise.race([scrolled, timeout]) };
+  }, []);
 
   // The composer rises with the keyboard (by its height minus the bottom inset), so the empty
   // state gives up the same space and scrolls above the composer instead of hiding behind it.
@@ -457,6 +494,8 @@ function Chat({
                     live={item.id === latestReplyId}
                     cheer={item.id === cheerId}
                     onMenu={(message, anchor) => setMenu({ message, anchor })}
+                    onSourcesOpen={(tail) => revealSources(item.id, tail)}
+                    onSourcesFold={foldSources}
                   />
                 ) : (
                   <SentMessage
