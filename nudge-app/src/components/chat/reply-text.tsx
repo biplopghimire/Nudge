@@ -4,7 +4,7 @@ import { useColorScheme, View } from "react-native";
 import { Renderer, useMarkdown } from "react-native-marked";
 import { useCSSVariable } from "uniwind";
 
-import { readableMath } from "@/lib/format";
+import { readableMath, splitRunOnLists } from "@/lib/format";
 
 import { CodeCard } from "./code-card";
 
@@ -49,7 +49,7 @@ export function ReplyText({ text }: { text: string }) {
   );
 
   const renderer = useMemo(() => new ReplyRenderer(), []);
-  const elements = useMarkdown(readableMath(text).trim(), {
+  const elements = useMarkdown(readableMath(splitRunOnLists(text)).trim(), {
     colorScheme: scheme ?? undefined,
     styles,
     renderer,
