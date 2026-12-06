@@ -10,7 +10,7 @@ import { ScrollView, Text, View } from "react-native";
 
 import { NudgeMark } from "@/components/brand/nudge-avatar";
 import { Icon } from "@/components/ui/icon";
-import { SideDrawer } from "@/components/ui/side-drawer";
+import { type EdgeDrag, SideDrawer } from "@/components/ui/side-drawer";
 import { Tappable } from "@/components/ui/tappable";
 import { useAuth } from "@/lib/auth";
 import { type CourseGroup, groupCourses, sectionsLabel } from "@/lib/course-groups";
@@ -23,17 +23,19 @@ type Props = {
   /** The course Home is showing, highlighted in the list. */
   selectedKey?: string;
   onSelect: (group: CourseGroup) => void;
+  /** Lets a swipe in from Home's left edge pull the sidebar out. */
+  edgeDrag?: EdgeDrag;
 };
 
-export function CourseDrawer({ open, onClose, selectedKey, onSelect }: Props) {
+export function CourseDrawer({ open, onClose, selectedKey, onSelect, edgeDrag }: Props) {
   return (
-    <SideDrawer open={open} onClose={onClose}>
+    <SideDrawer open={open} onClose={onClose} edgeDrag={edgeDrag}>
       <DrawerContent onClose={onClose} selectedKey={selectedKey} onSelect={onSelect} />
     </SideDrawer>
   );
 }
 
-function DrawerContent({ onClose, selectedKey, onSelect }: Omit<Props, "open">) {
+function DrawerContent({ onClose, selectedKey, onSelect }: Omit<Props, "open" | "edgeDrag">) {
   const { user } = useAuth();
   const { data, isLoading } = useTeacherCourses();
   const [query, setQuery] = useState("");
