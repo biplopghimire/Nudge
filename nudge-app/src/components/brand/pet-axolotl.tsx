@@ -1,5 +1,5 @@
 /**
- * The axolotl as something to play with, for Teacher Home's hero:
+ * The axolotl as something to play with, on Teacher Home's hero and Student Home's title:
  * - Tap it: a wiggle. Three quick taps: a spin and a hop.
  * - Pull the page down: it stretches with the pull (`stretch`, in points pulled).
  * - Switch sections: it swims out one side and back in the other (`swimKey`).
@@ -7,7 +7,7 @@
  *   touch anywhere on the screen (`useAxolotlLook`).
  * Under Reduce Motion it stays put.
  */
-import { type ComponentRef, useEffect, useRef } from "react";
+import { type ComponentRef, useEffect, useRef, useState } from "react";
 import { type GestureResponderEvent, Pressable, View } from "react-native";
 import Animated, {
   Easing,
@@ -159,6 +159,52 @@ export function useAxolotlLook(enabled = true) {
   };
 
   return { look: { x, y } satisfies AvatarLook, handlers, anchor, hold, release };
+}
+
+/** How long it stays happy after a refresh lands. */
+const CELEBRATE_MS = 900;
+
+/**
+ * The axolotl's part in pull to refresh: `pull` is how far the finger has pulled the page
+ * (for `stretch`), and `celebrating` is true for a moment after a refresh finishes. Spread
+ * `scrollHandlers` on the page's ScrollView, and call `trackPull` from its onScroll if the
+ * page needs onScroll for something else too.
+ */
+export function useAxolotlPull(refreshing: boolean) {
+  const pull = useSharedValue(0);
+  const dragging = useRef(false);
+  const [celebrating, setCelebrating] = useState(false);
+  const wasRefreshing = useRef(false);
+
+  useEffect(() => {
+    if (wasRefreshing.current && !refreshing) {
+      setCelebrating(true);
+      const timer = setTimeout(() => setCelebrating(false), CELEBRATE_MS);
+      wasRefreshing.current = false;
+      return () => clearTimeout(timer);
+    }
+    wasRefreshing.current = refreshing;
+  }, [refreshing]);
+
+  // Stretch only while the finger pulls: once it lets go, the axolotl lands at once, even
+  // while the page is held open for the refresh or springs back after it.
+  const trackPull = (offsetY: number) => {
+    if (dragging.current) pull.set(Math.max(0, -offsetY));
+  };
+  const scrollHandlers = {
+    onScrollBeginDrag: () => {
+      dragging.current = true;
+    },
+    onScrollEndDrag: () => {
+      dragging.current = false;
+      pull.set(withTiming(0, { duration: 160 }));
+    },
+    onScroll: (event: { nativeEvent: { contentOffset: { y: number } } }) =>
+      trackPull(event.nativeEvent.contentOffset.y),
+    scrollEventThrottle: 16,
+  };
+
+  return { pull, celebrating, trackPull, scrollHandlers };
 }
 
 export function PetAxolotl({
