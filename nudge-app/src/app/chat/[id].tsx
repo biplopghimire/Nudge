@@ -177,6 +177,12 @@ function Chat({
     64,
   );
   const { freeze, scrollMessageToEnd } = useKeyboardScrollToEnd({ listRef });
+  // While a reply is being reported, the keyboard belongs to the report's note: hold the feed
+  // still so it doesn't scroll behind the sheet, and let it catch up once the sheet closes.
+  const reporting = flagId !== null;
+  useEffect(() => {
+    freeze.set(reporting);
+  }, [freeze, reporting]);
 
   /**
    * A reply's sources fanned open, growing it by the rows below its text. Scroll just enough
@@ -523,7 +529,11 @@ function Chat({
         )}
 
         <AttachMenuBackdrop open={attachOpen} onClose={() => setAttachOpen(false)} />
-        <KeyboardStickyView offset={{ closed: 0, opened: insets.bottom }} style={empty ? undefined : { position: "absolute", left: 0, right: 0, bottom: 0 }}>
+        <KeyboardStickyView
+          // The composer stays put while the report sheet's note has the keyboard.
+          enabled={!reporting}
+          offset={{ closed: 0, opened: insets.bottom }}
+          style={empty ? undefined : { position: "absolute", left: 0, right: 0, bottom: 0 }}>
           <View
             style={{ paddingBottom: insets.bottom }}
             onLayout={(event) => {
