@@ -2,12 +2,14 @@ import type { Message, Role } from "@api";
 import * as Clipboard from "expo-clipboard";
 import { Image } from "expo-image";
 import { Spinner, useToast } from "heroui-native";
-import { type ComponentRef, useEffect, useRef, useState } from "react";
+import { useSyncLayout } from "@legendapp/list/react-native";
+import { type ComponentRef, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Pressable, type PressableProps, Text, View } from "react-native";
 import Animated, {
   Easing,
   FadeIn,
   FadeInUp,
+  LinearTransition,
   useAnimatedStyle,
   useDerivedValue,
   useReducedMotion,
@@ -26,7 +28,7 @@ import { spring, springs } from "@/lib/motion";
 
 import { useChatLook } from "./chat-course";
 import { ReplyText } from "./reply-text";
-import { Sources } from "./sources";
+import { Sources, SPREAD_EASING, SPREAD_MS } from "./sources";
 import { Thinking } from "./thinking";
 
 const SOURCE_LABEL = {
@@ -235,6 +237,17 @@ function ReplyAvatar({
   );
 }
 
+/**
+ * A reply's sources started folding back, so it's about to get `shrink` shorter. Near the end of
+ * the feed that would leave the feed scrolled past its end, and it would jump down. Instead the
+ * feed scrolls down by `hold` as they fold, and the reply keeps that much space under it until
+ * `settled`, so nothing jumps. Returns nothing when the feed doesn't need to move.
+ */
+export type OnSourcesFold = (shrink: number) => { hold: number; settled: Promise<void> } | undefined;
+
+/** What sits under a reply's sources: the actions row (10 margin + 32 tall) and the reply's 12 bottom padding. */
+const ACTIONS_BELOW = 54;
+
 /** Nudge's reply: avatar, text that reveals word by word, then the course files it used and the reply actions. */
 export function NudgeReply({
   message,
@@ -247,6 +260,8 @@ export function NudgeReply({
   live = false,
   cheer = false,
   onMenu,
+  onSourcesOpen,
+  onSourcesFold,
 }: {
   message: Message;
   reveal: boolean;
@@ -258,8 +273,17 @@ export function NudgeReply({
   onRetry?: () => void; // only the latest reply can be retried
   retrying?: boolean;
   onFlag?: () => void; // students only
+  /** The sources under it fanned open: `tail` is how far up from the reply's bottom they start. */
+  onSourcesOpen?: (tail: number) => void;
+  onSourcesFold?: OnSourcesFold;
 }) {
   const shown = useReveal(message.content, reveal);
+  // Space kept under the reply while the feed scrolls down to meet its folding sources (see OnSourcesFold).
+  const [hold, setHold] = useState(0);
+  const syncLayout = useSyncLayout();
+  useLayoutEffect(() => {
+    if (!hold) syncLayout();
+  }, [hold, syncLayout]);
   const done = shown.length >= message.content.length;
   const { toast } = useToast();
 
@@ -272,9 +296,21 @@ export function NudgeReply({
         </LongPressable>
         {done ? (
           <>
-            <Sources citations={message.citations} viewerRole={viewerRole} />
+            <Sources
+              citations={message.citations}
+              viewerRole={viewerRole}
+              onOpen={(height) => onSourcesOpen?.(height + ACTIONS_BELOW)}
+              onFold={(shrink) => {
+                const fold = onSourcesFold?.(shrink);
+                if (!fold) return;
+                setHold(fold.hold);
+                void fold.settled.then(() => setHold(0));
+              }}
+            />
+            {/* Glides to its new place when the sources above it open or fold. */}
             <Animated.View
               entering={FadeIn.delay(180)}
+              layout={LinearTransition.duration(SPREAD_MS).easing(SPREAD_EASING)}
               className="mt-2.5 flex-row items-center gap-1"
             >
               {version && version.count > 1 ? <VersionSwitcher {...version} /> : null}
@@ -322,6 +358,7 @@ export function NudgeReply({
                 )
               ) : null}
             </Animated.View>
+            {hold ? <View style={{ height: hold }} /> : null}
           </>
         ) : null}
       </View>
@@ -342,6 +379,8 @@ export function ReplyVersions({
   live,
   cheer,
   onMenu,
+  onSourcesOpen,
+  onSourcesFold,
 }: {
   versions: Message[]; // oldest first
   picked?: number;
@@ -354,6 +393,8 @@ export function ReplyVersions({
   live?: boolean;
   cheer?: boolean;
   onMenu?: (message: Message, anchor: Anchor) => void;
+  onSourcesOpen?: (tail: number) => void;
+  onSourcesFold?: OnSourcesFold;
 }) {
   const index = Math.min(picked ?? versions.length - 1, versions.length - 1);
   const message = versions[index];
@@ -371,6 +412,8 @@ export function ReplyVersions({
       live={live}
       cheer={cheer}
       onMenu={onMenu ? (anchor) => onMenu(message, anchor) : undefined}
+      onSourcesOpen={onSourcesOpen}
+      onSourcesFold={onSourcesFold}
     />
   );
 }
