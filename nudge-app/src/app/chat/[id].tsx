@@ -48,8 +48,12 @@ function draftMessage(threadId: string, role: Message["role"], content: string):
   return { id: `local-${now.getTime()}`, threadId, role, content, attachment: null, citations: [], createdAt: now.toISOString(), flagged: false, retryOf: null };
 }
 
-/** Which chat the screen shows: a saved one by id, or a new one from a draft. */
-type ChatTarget = { id: string } | ChatDraft;
+/**
+ * Which chat the screen shows: a saved one by id, or a new one from a draft. A saved one can
+ * bring its class along when it's already known, so the screen keeps its colours and class pill
+ * while the chat loads.
+ */
+type ChatTarget = { id: string; courseId?: string; courseCode?: string } | ChatDraft;
 /** What the sidebar needs to know about the chat on screen. */
 type ShownChat = { threadId: string | null; courseId?: string; courseCode: string };
 
@@ -68,7 +72,10 @@ export default function ChatScreen() {
 
   function swap(target: ChatTarget) {
     setDrawerOpen(false);
-    const next = "id" in target ? { id: target.id, draft: {} } : { id: NEW_CHAT_ID, draft: target };
+    const next =
+      "id" in target
+        ? { id: target.id, draft: { courseId: target.courseId, courseCode: target.courseCode } }
+        : { id: NEW_CHAT_ID, draft: target };
     setCurrent({ key: `${next.id}-${Date.now()}`, ...next });
     router.setParams({ id: next.id });
   }
@@ -90,7 +97,10 @@ export default function ChatScreen() {
           courseId={shown.courseId}
           courseCode={shown.courseCode}
           activeId={shown.threadId}
-          onOpenChat={(threadId) => swap({ id: threadId })}
+          // The sidebar only lists chats in the class on screen, so the class is already known.
+          onOpenChat={(threadId) =>
+            swap({ id: threadId, courseId: shown.courseId, courseCode: shown.courseCode })
+          }
           onNewChat={swap}
         />
       ) : null}
@@ -338,37 +348,50 @@ function Chat({
           {user?.role === "student" ? (
             <IconButton icon="menu" label="Open chat sidebar" onPress={onOpenDrawer} />
           ) : null}
-          <View className="flex-1">
-            {thread ? (
-              <Animated.View entering={FadeIn} className="flex-row items-center gap-2">
-                {/* For students the title takes the spare width, which pushes the class pill to the right edge. */}
-                <Text
-                  className={`${user?.role === "student" ? "flex-1" : "shrink"} text-[17px] font-semibold text-foreground`}
-                  numberOfLines={1}
-                >
-                  {thread.title}
-                </Text>
-                {user?.role === "student" ? (
-                  <ClassSwitcher
-                    courseId={shownCourseId}
-                    courseCode={thread.courseCode}
-                    locked={!!sending || !!retryingId}
-                    onSwitch={(course) =>
-                      // A saved chat belongs to its class, so switching opens a new chat in the other one.
-                      threadId
-                        ? onSwap({ courseId: course.id, courseCode: course.code, title: "New chat" })
-                        : setSwitched(course.id === draft.courseId ? null : { courseId: course.id, courseCode: course.code })
-                    }
-                  />
-                ) : (
+          {user?.role === "student" ? (
+            // The title takes the spare width, which pushes the class pill to the right edge. Only
+            // the title waits for the chat to load; the class pill stays put when the class is known.
+            <View className="flex-1 flex-row items-center gap-2">
+              <View className="h-8 flex-1 justify-center">
+                {thread ? (
+                  <Animated.Text
+                    entering={FadeIn}
+                    className="text-[17px] font-semibold text-foreground"
+                    numberOfLines={1}
+                  >
+                    {thread.title}
+                  </Animated.Text>
+                ) : null}
+              </View>
+              {shownCourseCode ? (
+                <ClassSwitcher
+                  courseId={shownCourseId}
+                  courseCode={shownCourseCode}
+                  locked={!!sending || !!retryingId}
+                  onSwitch={(course) =>
+                    // A saved chat belongs to its class, so switching opens a new chat in the other one.
+                    threadId
+                      ? onSwap({ courseId: course.id, courseCode: course.code, title: "New chat" })
+                      : setSwitched(course.id === draft.courseId ? null : { courseId: course.id, courseCode: course.code })
+                  }
+                />
+              ) : null}
+            </View>
+          ) : (
+            <View className="flex-1">
+              {thread ? (
+                <Animated.View entering={FadeIn} className="flex-row items-center gap-2">
+                  <Text className="shrink text-[17px] font-semibold text-foreground" numberOfLines={1}>
+                    {thread.title}
+                  </Text>
                   <Badge tone="mint">{thread.courseCode}</Badge>
-                )}
-              </Animated.View>
-            ) : (
-              // Blank while the chat loads, so a switch clears the old title first.
-              <View className="h-8" />
-            )}
-          </View>
+                </Animated.View>
+              ) : (
+                // Blank while the chat loads, so a switch clears the old title first.
+                <View className="h-8" />
+              )}
+            </View>
+          )}
         </View>
 
         {empty ? (
