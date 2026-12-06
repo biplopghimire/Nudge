@@ -9,6 +9,7 @@ import { api } from "./api";
 
 export const keys = {
   studentCourses: ["student", "courses"] as const,
+  studentCourse: (id: string) => ["student", "course", id] as const,
   studentMe: ["student", "me"] as const,
   teacherCourses: ["teacher", "courses"] as const,
   teacherCourse: (id: string) => ["teacher", "course", id] as const,
@@ -27,6 +28,14 @@ export const keys = {
 
 export const useStudentCourses = () =>
   useQuery({ queryKey: keys.studentCourses, queryFn: api.studentCourses });
+
+/** One of the student's courses with its files (never solution keys). */
+export const useStudentCourse = (id: string | undefined) =>
+  useQuery({
+    queryKey: keys.studentCourse(id ?? ""),
+    queryFn: () => api.studentCourse(id!),
+    enabled: !!id,
+  });
 
 export const useStudentMe = () => useQuery({ queryKey: keys.studentMe, queryFn: api.studentMe });
 

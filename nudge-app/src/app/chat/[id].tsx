@@ -10,7 +10,7 @@ import { useToast } from "heroui-native";
 import { type ComponentRef, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Text, View } from "react-native";
 import { KeyboardStickyView, useReanimatedKeyboardAnimation } from "react-native-keyboard-controller";
-import Animated, { FadeIn, FadeInDown, useAnimatedStyle } from "react-native-reanimated";
+import Animated, { FadeIn, useAnimatedStyle } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { NudgeAvatar } from "@/components/brand/nudge-avatar";
@@ -24,10 +24,10 @@ import { FlagSheet } from "@/components/chat/flag-sheet";
 import { MessageMenu } from "@/components/chat/message-menu";
 import { type Anchor, ReplyVersions, SentMessage } from "@/components/chat/messages";
 import { NewReplyPill } from "@/components/chat/new-reply-pill";
+import { Suggestions } from "@/components/chat/suggestions";
 import { Thinking } from "@/components/chat/thinking";
 import { Badge } from "@/components/ui/list";
 import { BackButton, IconButton } from "@/components/ui/screen";
-import { Tappable } from "@/components/ui/tappable";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { haptics } from "@/lib/haptics";
@@ -47,12 +47,6 @@ function draftMessage(threadId: string, role: Message["role"], content: string):
   const now = new Date();
   return { id: `local-${now.getTime()}`, threadId, role, content, attachment: null, citations: [], createdAt: now.toISOString(), flagged: false, retryOf: null };
 }
-
-const SUGGESTIONS = [
-  "Explain the main idea from the last lecture",
-  "Where in the slides is this covered?",
-  "I'm stuck. Can you give me a hint?",
-];
 
 /** Which chat the screen shows: a saved one by id, or a new one from a draft. */
 type ChatTarget = { id: string } | ChatDraft;
@@ -392,22 +386,13 @@ function Chat({
               <Text className="mt-2 text-center text-[15px] leading-5" style={{ color: palette.inkSoft }}>
                 Ask about {thread?.courseCode ?? "your course"}, or send a photo of your work.
               </Text>
-              <View className="mt-6 w-full gap-2">
-                {SUGGESTIONS.map((suggestion, index) => (
-                  <Animated.View key={suggestion} entering={FadeInDown.delay(120 + index * 70).springify()}>
-                    <Tappable
-                      onPress={() => send(suggestion)}
-                      className="rounded-2xl px-4 py-3.5"
-                      style={{ backgroundColor: palette.haze }}
-                      accessibilityRole="button"
-                    >
-                      <Text className="text-[15px]" style={{ color: palette.ink }}>
-                        {suggestion}
-                      </Text>
-                    </Tappable>
-                  </Animated.View>
-                ))}
-              </View>
+              <Suggestions
+                student={user?.role === "student"}
+                courseId={shownCourseId}
+                assignmentTitle={!switched && chat.assignmentId ? chat.title : undefined}
+                palette={palette}
+                onPick={send}
+              />
             </Animated.ScrollView>
           </Animated.View>
         ) : loading ? (
