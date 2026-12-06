@@ -14,7 +14,8 @@ import Animated, { FadeIn, useAnimatedStyle } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { NudgeAvatar } from "@/components/brand/nudge-avatar";
-import { AttachSheet, type AttachChoice } from "@/components/chat/attach-sheet";
+import { AttachMenu, AttachMenuBackdrop } from "@/components/chat/attach-menu";
+import type { AttachChoice } from "@/components/chat/attach-sheet";
 import { ChatCourse, useCoursePalette } from "@/components/chat/chat-course";
 import { ChatDrawer } from "@/components/chat/chat-drawer";
 import { ClassSwitcher } from "@/components/chat/class-switcher";
@@ -146,7 +147,8 @@ function Chat({
 
   const [text, setText] = useState("");
   const [attachment, setAttachment] = useState<PendingAttachment | null>(null);
-  const [sheetOpen, setSheetOpen] = useState(false);
+  const [attachOpen, setAttachOpen] = useState(false); // the + menu
+  const [composerHeight, setComposerHeight] = useState(0); // with the bottom inset, for the + menu to sit above
   const [sending, setSending] = useState<{ message: Message; localUri?: string } | null>(null);
   const [revealId, setRevealId] = useState<string | null>(null);
   const [anchorIndex, setAnchorIndex] = useState<number | undefined>(undefined);
@@ -520,8 +522,15 @@ function Chat({
           </Animated.View>
         )}
 
+        <AttachMenuBackdrop open={attachOpen} onClose={() => setAttachOpen(false)} />
         <KeyboardStickyView offset={{ closed: 0, opened: insets.bottom }} style={empty ? undefined : { position: "absolute", left: 0, right: 0, bottom: 0 }}>
-          <View style={{ paddingBottom: insets.bottom }} onLayout={onComposerLayout}>
+          <View
+            style={{ paddingBottom: insets.bottom }}
+            onLayout={(event) => {
+              onComposerLayout(event);
+              setComposerHeight(event.nativeEvent.layout.height);
+            }}
+          >
             {/* Messages only scroll under the composer once there are some. */}
             {empty ? null : <ComposerBackdrop />}
             {unseenReply ? (
@@ -539,16 +548,18 @@ function Chat({
               value={text}
               onChangeText={setText}
               onSend={() => send()}
-              onPlus={() => setSheetOpen(true)}
+              onPlus={() => setAttachOpen((open) => !open)}
+              menuOpen={attachOpen}
               attachment={attachment}
               onRemoveAttachment={() => setAttachment(null)}
               busy={!!sending || !!retryingId}
               placeholder={shownCourseCode ? `Ask about ${shownCourseCode}…` : undefined}
             />
+            {/* After the composer, so the card draws over it and its frosted strip. */}
+            <AttachMenu open={attachOpen} above={composerHeight} onClose={() => setAttachOpen(false)} onChoose={choose} />
           </View>
         </KeyboardStickyView>
 
-        <AttachSheet isOpen={sheetOpen} onOpenChange={setSheetOpen} onChoose={choose} />
         <FlagSheet isOpen={flagId !== null} onClose={() => setFlagId(null)} onSubmit={report} />
         <MessageMenu
           anchor={menu?.anchor ?? null}
