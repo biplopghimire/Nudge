@@ -1,5 +1,5 @@
 import type { FlagReason } from "@api";
-import { BottomSheet, Button, Input, Spinner, TextField } from "heroui-native";
+import { BottomSheet, Button, Input, Spinner, TextField, useBottomSheetAwareHandlers } from "heroui-native";
 import { useState } from "react";
 import { Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -52,7 +52,15 @@ export function FlagSheet({
     <BottomSheet isOpen={isOpen} onOpenChange={(open) => !open && close()}>
       <BottomSheet.Portal>
         <BottomSheet.Overlay />
-        <BottomSheet.Content detached bottomInset={insets.bottom + 10} className="mx-3" backgroundClassName="rounded-[30px]">
+        <BottomSheet.Content
+          detached
+          bottomInset={insets.bottom + 10}
+          className="mx-3"
+          backgroundClassName="rounded-[30px]"
+          // Rise above the keyboard while the note is typed, and settle back once it closes.
+          keyboardBehavior="interactive"
+          keyboardBlurBehavior="restore"
+        >
           <View className="gap-1 px-1 pb-2">
             <Text className="text-[19px] font-bold text-foreground">Report this answer</Text>
             <Text className="mb-2 text-[14px] text-muted">Your teacher will see it and can post a correction.</Text>
@@ -73,9 +81,7 @@ export function FlagSheet({
                 </Tappable>
               );
             })}
-            <TextField className="mt-2">
-              <Input value={note} onChangeText={setNote} placeholder="Add a note (optional)" multiline maxLength={500} />
-            </TextField>
+            <NoteField value={note} onChangeText={setNote} />
             <Button size="lg" className="mt-4 rounded-full" onPress={submit} isDisabled={sending}>
               {sending ? <Spinner size="sm" color="accent-foreground" /> : <Button.Label>Send report</Button.Label>}
             </Button>
@@ -83,5 +89,26 @@ export function FlagSheet({
         </BottomSheet.Content>
       </BottomSheet.Portal>
     </BottomSheet>
+  );
+}
+
+/**
+ * The optional note. Inside the sheet so it can tell the sheet when it's focused: the sheet only
+ * moves with the keyboard for inputs it knows about, and would otherwise sit behind it.
+ */
+function NoteField({ value, onChangeText }: { value: string; onChangeText: (text: string) => void }) {
+  const { onFocus, onBlur } = useBottomSheetAwareHandlers();
+  return (
+    <TextField className="mt-2">
+      <Input
+        value={value}
+        onChangeText={onChangeText}
+        onFocus={onFocus}
+        onBlur={onBlur}
+        placeholder="Add a note (optional)"
+        multiline
+        maxLength={500}
+      />
+    </TextField>
   );
 }

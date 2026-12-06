@@ -43,7 +43,8 @@ jest.mock("heroui-native", () => {
   function Input(props: any) {
     return <TextInput {...props} />;
   }
-  return { BottomSheet, Button, Input, Spinner: Nothing, TextField: Pass };
+  const useBottomSheetAwareHandlers = () => ({ onFocus: () => {}, onBlur: () => {} });
+  return { BottomSheet, Button, Input, Spinner: Nothing, TextField: Pass, useBottomSheetAwareHandlers };
 });
 
 describe("FlagSheet", () => {
