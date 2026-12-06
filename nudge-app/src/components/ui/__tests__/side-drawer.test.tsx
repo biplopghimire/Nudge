@@ -65,6 +65,10 @@ const swipe = (pan: PanConfig, translationX: number, velocityX = 0, canceled = f
   pan.onDeactivate?.({ translationX, velocityX, canceled });
 };
 
+// The first render of a Modal can take over Jest's default 5s on a busy machine running the
+// whole suite, which timed this file out now and then. Give it more room.
+jest.setTimeout(20_000);
+
 beforeEach(() => {
   mockPans = [];
 });

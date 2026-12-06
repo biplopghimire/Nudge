@@ -23,7 +23,7 @@ jest.mock("../tappable", () => {
 });
 
 describe("StatTiles", () => {
-  it("keeps the neutral grey tile when no tone is given (the teacher Account tab)", async () => {
+  it("keeps the neutral grey tile when no tone is given", async () => {
     await render(<StatTiles stats={[{ value: 4, label: "Courses" }]} />);
     const tile = screen.getByTestId("stat-neutral");
     expect(tile.props.className).toContain("bg-surface-secondary");
@@ -47,5 +47,24 @@ describe("StatTiles", () => {
     expect(screen.getByText("1").props.className).toContain("text-mint-foreground");
     expect(screen.getByText("Problems worked on").props.className).toContain("text-sky-foreground");
     expect(screen.getByText("3").props.className).toContain("text-blush-foreground");
+  });
+
+  it("uses the singular label for a count of 1, and the plural otherwise", async () => {
+    await render(
+      <StatTiles
+        stats={[
+          { value: 1, label: "Semesters", singular: "Semester", tone: "blush" },
+          { value: 0, label: "Students", singular: "Student", tone: "sky" },
+          { value: 2, label: "Sections now", singular: "Section now", tone: "mint" },
+          { value: 1, label: "Courses" },
+        ]}
+      />,
+    );
+    expect(screen.getByText("Semester")).toBeTruthy();
+    expect(screen.queryByText("Semesters")).toBeNull();
+    expect(screen.getByText("Students")).toBeTruthy();
+    expect(screen.getByText("Sections now")).toBeTruthy();
+    // Without a singular form, the label is shown as given.
+    expect(screen.getByText("Courses")).toBeTruthy();
   });
 });

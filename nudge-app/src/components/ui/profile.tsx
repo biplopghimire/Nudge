@@ -38,7 +38,16 @@ const STAT_TONES: Record<StatTone | "neutral", { tile: string; value: string; la
   blush: { tile: "bg-blush", value: "text-blush-foreground", label: "text-blush-foreground" },
 };
 
-export function StatTiles({ stats }: { stats: { value: number; label: string; tone?: StatTone }[] }) {
+export type Stat = {
+  value: number;
+  /** Plural, shown for every count but 1: "Students". */
+  label: string;
+  /** Shown when the count is exactly 1: "Student". */
+  singular?: string;
+  tone?: StatTone;
+};
+
+export function StatTiles({ stats }: { stats: Stat[] }) {
   return (
     <Animated.View entering={enterRow(1)} className="flex-row gap-3">
       {stats.map((stat) => {
@@ -51,7 +60,9 @@ export function StatTiles({ stats }: { stats: { value: number; label: string; to
             style={{ borderCurve: "continuous" }}
           >
             <Text className={`text-[24px] font-bold ${tone.value}`}>{stat.value}</Text>
-            <Text className={`mt-1 text-[12px] leading-4 ${tone.label}`}>{stat.label}</Text>
+            <Text className={`mt-1 text-[12px] leading-4 ${tone.label}`}>
+              {stat.value === 1 && stat.singular ? stat.singular : stat.label}
+            </Text>
           </View>
         );
       })}

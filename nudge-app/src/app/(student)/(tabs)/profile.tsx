@@ -32,9 +32,9 @@ export default function Profile() {
       {me.data ? (
         <StatTiles
           stats={[
-            { value: me.data.stats.questionsAsked, label: "Questions asked", tone: "mint" },
-            { value: me.data.stats.problemsSolved, label: "Problems worked on", tone: "sky" },
-            { value: me.data.stats.photosChecked, label: "Photos checked", tone: "blush" },
+            { value: me.data.stats.questionsAsked, label: "Questions asked", singular: "Question asked", tone: "mint" },
+            { value: me.data.stats.problemsSolved, label: "Problems worked on", singular: "Problem worked on", tone: "sky" },
+            { value: me.data.stats.photosChecked, label: "Photos checked", singular: "Photo checked", tone: "blush" },
           ]}
         />
       ) : (
