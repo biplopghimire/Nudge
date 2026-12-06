@@ -1,11 +1,12 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { Button, Skeleton } from "heroui-native";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { RefreshControl, Text, View } from "react-native";
-import { useSharedValue, withSpring, withTiming } from "react-native-reanimated";
+import { useSharedValue, withSpring } from "react-native-reanimated";
 
 import { NudgeMark } from "@/components/brand/nudge-avatar";
+import { useAxolotlPull } from "@/components/brand/pet-axolotl";
 import { AskBar } from "@/components/home/ask-bar";
 import { CourseDrawer } from "@/components/teacher/course-drawer";
 import { CourseWorkspace } from "@/components/teacher/course-workspace";
@@ -37,8 +38,6 @@ import { startChat } from "@/lib/start-chat";
 
 /** How many of the teacher's latest chats Home shows. */
 const RECENT_CHATS = 3;
-/** How long the axolotl celebrates after a refresh lands. */
-const CELEBRATE_MS = 900;
 
 /**
  * Teacher Home is the course picked in the sidebar (first current one to start), one section
@@ -79,20 +78,8 @@ export default function Courses() {
   );
 
   // The axolotl stretches with the pull, thinks while it refreshes, and hops when it lands.
-  const pull = useSharedValue(0);
-  const dragging = useRef(false);
+  const { pull, celebrating, trackPull, scrollHandlers } = useAxolotlPull(pullToRefresh.refreshing);
   const addFilesRef = useRef<(() => void) | null>(null);
-  const [celebrating, setCelebrating] = useState(false);
-  const wasRefreshing = useRef(false);
-  useEffect(() => {
-    if (wasRefreshing.current && !pullToRefresh.refreshing) {
-      setCelebrating(true);
-      const timer = setTimeout(() => setCelebrating(false), CELEBRATE_MS);
-      wasRefreshing.current = false;
-      return () => clearTimeout(timer);
-    }
-    wasRefreshing.current = pullToRefresh.refreshing;
-  }, [pullToRefresh.refreshing]);
 
   const askCourseId = section?.id;
   const askCourseCode = group?.code;
@@ -139,18 +126,10 @@ export default function Courses() {
       <Screen
         tabBar
         refreshControl={<RefreshControl {...pullToRefresh} tintColor="transparent" />}
-        // Stretch only while the finger pulls: once it lets go, the axolotl lands at once, even
-        // while the page is held open for the refresh or springs back after it.
-        onScrollBeginDrag={() => {
-          dragging.current = true;
-        }}
-        onScrollEndDrag={() => {
-          dragging.current = false;
-          pull.set(withTiming(0, { duration: 160 }));
-        }}
+        {...scrollHandlers}
         onScroll={(event) => {
           const y = event.nativeEvent.contentOffset.y;
-          if (dragging.current) pull.set(Math.max(0, -y));
+          trackPull(y);
           // A little hysteresis, so it doesn't flicker right at the line.
           const next = collapsed.current ? y > 24 : y > 56;
           if (next !== collapsed.current) {
@@ -158,7 +137,6 @@ export default function Courses() {
             collapse.set(withSpring(next ? 1 : 0, springs.smooth));
           }
         }}
-        scrollEventThrottle={16}
       >
         <View className="mb-4 flex-row items-center gap-2">
           <IconButton icon="menu" label="Open course sidebar" onPress={() => setDrawerOpen(true)} />

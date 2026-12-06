@@ -2,13 +2,15 @@ import { router } from "expo-router";
 import { Button, Skeleton } from "heroui-native";
 import { RefreshControl, Text, View } from "react-native";
 
-import { NudgeAvatar, NudgeMark } from "@/components/brand/nudge-avatar";
+import { NudgeMark } from "@/components/brand/nudge-avatar";
+import { PetAxolotl, useAxolotlLook, useAxolotlPull } from "@/components/brand/pet-axolotl";
 import { CourseCard } from "@/components/home/course-card";
 import { UpNextCard } from "@/components/home/up-next-card";
 import { Icon } from "@/components/ui/icon";
 import { EmptyState } from "@/components/ui/list";
 import { LargeTitle, Screen, SectionLabel } from "@/components/ui/screen";
 import { Tappable } from "@/components/ui/tappable";
+import { accessoryFor, studentMood } from "@/lib/axolotl-mood";
 import { greetingDate } from "@/lib/format";
 import { useStudentCourses } from "@/lib/queries";
 import { usePullToRefresh } from "@/lib/pull-to-refresh";
@@ -18,15 +20,42 @@ export default function Home() {
   const { data, isLoading, refetch } = useStudentCourses();
   const pullToRefresh = usePullToRefresh(refetch);
   const upNext = data?.upNext;
+  // The axolotl plays along like Teacher Home's: it wiggles when tapped, spins on three quick
+  // taps, watches touches, stretches with the pull, thinks while refreshing and hops when done.
+  const { look, handlers, anchor } = useAxolotlLook();
+  const { pull, celebrating, scrollHandlers } = useAxolotlPull(pullToRefresh.refreshing);
+  const now = new Date();
+  const mood = studentMood({
+    upNext: upNext ?? null,
+    hasCourses: !!data && data.courses.length > 0,
+    now,
+  });
 
   return (
     <Screen
       tabBar
-      refreshControl={<RefreshControl {...pullToRefresh} />}
+      // The axolotl thinks while it refreshes, so the spinner stays hidden.
+      refreshControl={<RefreshControl {...pullToRefresh} tintColor="transparent" />}
+      {...scrollHandlers}
     >
       {/* A little extra room above the title now that the top row is gone. */}
       <View className="h-6" />
-      <LargeTitle caption={greetingDate()} title="Ready to work?" trailing={<NudgeAvatar size={76} />} />
+      <LargeTitle
+        caption={greetingDate()}
+        title="Ready to work?"
+        trailing={
+          <View {...handlers}>
+            <PetAxolotl
+              size={76}
+              state={pullToRefresh.refreshing ? "thinking" : celebrating ? "happy" : mood.state}
+              accessory={accessoryFor(now)}
+              look={look}
+              stretch={pull}
+              anchor={anchor}
+            />
+          </View>
+        }
+      />
 
       {isLoading ? (
         <Skeleton className="h-[132px] rounded-3xl" />
