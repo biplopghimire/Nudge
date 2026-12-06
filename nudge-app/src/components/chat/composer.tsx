@@ -22,13 +22,15 @@ type Props = {
   onRemoveAttachment: () => void;
   busy: boolean;
   placeholder?: string;
+  /** The + menu is open: the + turns into an × that closes it. */
+  menuOpen?: boolean;
 };
 
 /** The composer's frosted backdrop; see BottomBackdrop. */
 export const ComposerBackdrop = BottomBackdrop;
 
 export const Composer = forwardRef<ComponentRef<typeof View>, Props>(function Composer(
-  { value, onChangeText, onSend, onPlus, attachment, onRemoveAttachment, busy, placeholder = "Ask Nudge…" },
+  { value, onChangeText, onSend, onPlus, attachment, onRemoveAttachment, busy, placeholder = "Ask Nudge…", menuOpen = false },
   ref,
 ) {
   const canSend = (value.trim().length > 0 || attachment !== null) && !busy;
@@ -38,6 +40,11 @@ export const Composer = forwardRef<ComponentRef<typeof View>, Props>(function Co
   const sendStyle = useAnimatedStyle(() => ({
     transform: [{ scale: withSpring(canSend ? 1 : 0.82, springs.bouncy) }],
     opacity: withSpring(canSend ? 1 : 0.35, springs.snappy),
+  }));
+
+  // A quarter turn of the + is an ×.
+  const plusStyle = useAnimatedStyle(() => ({
+    transform: [{ rotate: withSpring(menuOpen ? "45deg" : "0deg", springs.snappy) }],
   }));
 
   return (
@@ -72,10 +79,13 @@ export const Composer = forwardRef<ComponentRef<typeof View>, Props>(function Co
         <View className="flex-row items-end gap-2 p-2">
           <Tappable
             onPress={onPlus}
-            className="h-9 w-9 items-center justify-center rounded-full bg-surface-secondary"
-            accessibilityLabel="Add a photo or file"
+            className={`h-9 w-9 items-center justify-center rounded-full ${menuOpen ? "bg-accent" : "bg-surface-secondary"}`}
+            accessibilityLabel={menuOpen ? "Close attach menu" : "Add a photo or file"}
+            accessibilityState={{ expanded: menuOpen }}
           >
-            <Icon name="plus" size={16} color="foreground" />
+            <Animated.View style={plusStyle}>
+              <Icon name="plus" size={16} color={menuOpen ? "accent-foreground" : "foreground"} weight={menuOpen ? "bold" : undefined} />
+            </Animated.View>
           </Tappable>
           <TextInput
             value={value}
