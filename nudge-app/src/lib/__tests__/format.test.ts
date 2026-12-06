@@ -6,6 +6,7 @@ import {
   initials,
   readableMath,
   relativeTime,
+  splitRunOnLists,
   topicMaterialSubtitle,
   trendingSubtitle,
 } from "../format";
@@ -98,6 +99,30 @@ describe("readableMath", () => {
 
   it("leaves text without math alone", () => {
     expect(readableMath("Costs 5 dollars")).toBe("Costs 5 dollars");
+  });
+});
+
+describe("splitRunOnLists", () => {
+  it("puts numbered steps that ran together on their own lines", () => {
+    expect(splitRunOnLists("To get G(s): 1. Form (sI - A). 2. Invert it. 3. Multiply by B.")).toBe(
+      "To get G(s):\n\n1. Form (sI - A).\n2. Invert it.\n3. Multiply by B."
+    );
+  });
+
+  it("splits a line that starts the run, and counts on from its number", () => {
+    expect(splitRunOnLists("1. Form it 2) Invert it")).toBe("1. Form it\n2) Invert it");
+    expect(splitRunOnLists("Next:\n3. Multiply 4. Add")).toBe("Next:\n3. Multiply\n4. Add");
+  });
+
+  it("leaves real lists, lone numbers and code alone", () => {
+    const list = "1. Form it\n2. Invert it";
+    expect(splitRunOnLists(list)).toBe(list);
+    expect(splitRunOnLists("Step 1. is the hard one, then 3. later")).toBe(
+      "Step 1. is the hard one, then 3. later"
+    );
+    expect(splitRunOnLists("Version 1.5 and 2.0")).toBe("Version 1.5 and 2.0");
+    const code = "```\nx = 1. 2. 3.\n```\nafter 1. a 2. b";
+    expect(splitRunOnLists(code)).toBe("```\nx = 1. 2. 3.\n```\nafter\n\n1. a\n2. b");
   });
 });
 

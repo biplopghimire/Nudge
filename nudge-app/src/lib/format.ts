@@ -72,6 +72,45 @@ export function readableMath(text: string) {
     );
 }
 
+/**
+ * Puts numbered steps that ran together on one line ("1. Form (sI – A) 2. Invert it") back on
+ * lines of their own, so they render as a list. Only steps counting up by one are split, and
+ * code blocks are left alone.
+ */
+export function splitRunOnLists(text: string) {
+  let inCode = false;
+  return text
+    .split("\n")
+    .map((line) => {
+      if (/^\s*(```|~~~)/.test(line)) {
+        inCode = !inCode;
+        return line;
+      }
+      return inCode ? line : splitRunOnSteps(line);
+    })
+    .join("\n");
+}
+
+function splitRunOnSteps(line: string) {
+  // A line that already starts a step counts on from it; otherwise the run has to start at 1.
+  const first = Number(/^\s*(\d+)[.)]\s/.exec(line)?.[1] ?? 1);
+  const cuts: number[] = [];
+  let from = 0;
+  for (let n = first; ; n++) {
+    const marker = new RegExp(`(^|\\s)${n}[.)]\\s`, "g");
+    marker.lastIndex = from;
+    const match = marker.exec(line);
+    if (!match) break;
+    const at = match.index + match[1].length;
+    cuts.push(at);
+    from = at + String(n).length + 1;
+  }
+  if (cuts.length < 2) return line;
+  const lead = line.slice(0, cuts[0]).trimEnd();
+  const steps = cuts.map((at, i) => line.slice(at, cuts[i + 1]).trim());
+  return [...(lead ? [lead, ""] : []), ...steps].join("\n");
+}
+
 function startOfDay(date: Date) {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
 }

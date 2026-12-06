@@ -37,6 +37,13 @@ import { firstVersionId, groupReplies } from "@/lib/reply-versions";
 import { NEW_CHAT_ID, type ChatDraft } from "@/lib/start-chat";
 import { isThanks } from "@/lib/thanks";
 
+/**
+ * Keep to the end when rows are added or the list resizes, but not while a row grows: a reply
+ * revealing word by word would otherwise ask for a scroll on every frame, fighting the space
+ * that keeps your question at the top, and a long reply ended up drawn cut off (#126).
+ */
+const FOLLOW_END = { on: { dataChange: true, layout: true, footerLayout: true } } as const;
+
 type Item =
   | { kind: "message"; id: string; message: Message; localUri?: string; pending?: boolean }
   | { kind: "reply"; id: string; versions: Message[] } // every version a retry made, oldest first
@@ -429,6 +436,8 @@ function Chat({
               keyExtractor={(item) => item.id}
               extraData={rowState}
               estimatedItemSize={120}
+              // Replies run far taller than questions, so each kind keeps its own size estimate.
+              getItemType={(item) => item.kind}
               renderItem={({ item }) =>
                 item.kind === "thinking" ? (
                   <Thinking withPhoto={item.withPhoto} />
@@ -460,7 +469,7 @@ function Chat({
               }
               contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 12 }}
               initialScrollAtEnd
-              maintainScrollAtEnd
+              maintainScrollAtEnd={FOLLOW_END}
               maintainVisibleContentPosition
               anchoredEndSpace={anchorIndex !== undefined ? { anchorIndex } : undefined}
               contentInsetEndAdjustment={contentInsetEndAdjustment}

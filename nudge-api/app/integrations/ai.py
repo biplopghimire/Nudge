@@ -93,12 +93,13 @@ that solves it.
 SOLUTION KEYS (always): it must not reveal, quote or paraphrase the PRIVATE text, and must not mention that an
 answer key, solution, rubric or expected answer exists.
 If it breaks a rule, rewrite it so it helps the student the right way (a guiding question or hint for
-practice), in the same friendly tone, without mentioning rules.
+practice), in the same friendly tone, without mentioning rules. Keep its markdown: each list item on its own line.
 Return JSON: {"ok": true or false, "problem": a short reason or "", "rewrite": the fixed reply or ""}.
 """
 OUTPUT_RULE = """\
 Return JSON: {"reply": the message to show, "sources": the numbers of the SOURCES you relied on}.
 Do not write source numbers or file names in brackets inside the reply; the app shows them as chips.
+The reply is markdown: put each numbered or bulleted item on its own line, with a line break before it.
 """
 TITLE_RULES = """\
 Name a study chat from the first message sent in it, which may be or include a photo or PDF of the student's work.
