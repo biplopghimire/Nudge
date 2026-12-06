@@ -3,6 +3,7 @@ import { router } from "expo-router";
 import { Button, Skeleton } from "heroui-native";
 import { useMemo, useRef, useState } from "react";
 import { RefreshControl, Text, View } from "react-native";
+import { GestureDetector } from "react-native-gesture-handler";
 import { useSharedValue, withSpring } from "react-native-reanimated";
 
 import { NudgeMark } from "@/components/brand/nudge-avatar";
@@ -18,6 +19,7 @@ import { ACCESSORY_RISE, PILL_HEIGHT } from "@/components/ui/tab-bar";
 import { EmptyState, Row } from "@/components/ui/list";
 import { IconButton, Screen, SectionLabel } from "@/components/ui/screen";
 import { Segmented } from "@/components/ui/segmented";
+import { useEdgeSwipe } from "@/components/ui/side-drawer";
 import { Tappable } from "@/components/ui/tappable";
 import { accessoryFor, homeMood } from "@/lib/axolotl-mood";
 import { groupCourses } from "@/lib/course-groups";
@@ -48,6 +50,8 @@ const RECENT_CHATS = 3;
 export default function Courses() {
   const client = useQueryClient();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  // A swipe in from the left edge pulls the sidebar out too.
+  const edgeSwipe = useEdgeSwipe(() => setDrawerOpen(true));
   const selectedId = useSelectedCourse();
   const { data, isLoading, refetch } = useTeacherCourses();
   const reports = useReports();
@@ -122,160 +126,167 @@ export default function Courses() {
     router.push({ pathname: "/reports", params: { courseIds: section.id, course: courseName } });
 
   return (
-    <View className="flex-1 bg-background">
-      <Screen
-        tabBar
-        refreshControl={<RefreshControl {...pullToRefresh} tintColor="transparent" />}
-        {...scrollHandlers}
-        onScroll={(event) => {
-          const y = event.nativeEvent.contentOffset.y;
-          trackPull(y);
-          // A little hysteresis, so it doesn't flicker right at the line.
-          const next = collapsed.current ? y > 24 : y > 56;
-          if (next !== collapsed.current) {
-            collapsed.current = next;
-            collapse.set(withSpring(next ? 1 : 0, springs.smooth));
-          }
-        }}
-      >
-        <View className="mb-4 flex-row items-center gap-2">
-          <IconButton icon="menu" label="Open course sidebar" onPress={() => setDrawerOpen(true)} />
-          <View style={{ flexGrow: 1 }} />
-          {joinCode && section ? (
-            <Tappable
-              onPress={() =>
-                router.push({
-                  pathname: "/course/[id]/share",
-                  params: {
-                    id: section.id,
-                    code: joinCode,
-                    name: courseName,
-                    ...(materials && materials.length === 0 ? { noMaterials: "1" } : {}),
-                  },
-                })
-              }
-              hitSlop={6}
-              className="h-10 flex-row items-center gap-2 rounded-full bg-surface-secondary px-4"
-              accessibilityRole="button"
-              accessibilityLabel={`Join code ${joinCode}. Share it`}
-            >
-              <Text className="text-[15px] font-bold tracking-[2px] text-foreground">
-                {joinCode}
-              </Text>
-              <Icon name="share" size={13} color="accent" />
-            </Tappable>
-          ) : null}
-          {section ? (
+    <GestureDetector gesture={edgeSwipe.gesture}>
+      <View className="flex-1 bg-background">
+        <Screen
+          tabBar
+          refreshControl={<RefreshControl {...pullToRefresh} tintColor="transparent" />}
+          {...scrollHandlers}
+          onScroll={(event) => {
+            const y = event.nativeEvent.contentOffset.y;
+            trackPull(y);
+            // A little hysteresis, so it doesn't flicker right at the line.
+            const next = collapsed.current ? y > 24 : y > 56;
+            if (next !== collapsed.current) {
+              collapsed.current = next;
+              collapse.set(withSpring(next ? 1 : 0, springs.smooth));
+            }
+          }}
+        >
+          <View className="mb-4 flex-row items-center gap-2">
             <IconButton
-              icon="sliders"
-              label="Options"
-              onPress={() =>
-                router.push({ pathname: "/course/[id]/options", params: { id: section.id } })
-              }
+              icon="menu"
+              label="Open course sidebar"
+              onPress={() => setDrawerOpen(true)}
             />
-          ) : null}
-        </View>
-
-        {isLoading ? (
-          <Skeleton className="h-48 rounded-[32px]" />
-        ) : !group || !section ? (
-          <>
-            <EmptyState
-              art={<NudgeMark size={72} />}
-              title="Set up your first course"
-              body="Add your slides and notes, then share the join code with your class."
-            />
-            <Button
-              size="lg"
-              className="mt-8 rounded-full"
-              onPress={() => router.push("/course/new")}
-            >
-              <Button.Label>New course</Button.Label>
-            </Button>
-          </>
-        ) : (
-          <>
-            <HomeHero
-              title={group.sections.length > 1 ? group.code : courseName}
-              subtitle={group.name}
-              caption={`${group.semester} · ${section.studentCount} ${section.studentCount === 1 ? "student" : "students"}${group.isCurrent ? "" : " · Past"}`}
-              mood={mood}
-              state={pullToRefresh.refreshing ? "thinking" : celebrating ? "happy" : undefined}
-              accessory={accessoryFor(now)}
-              stretch={pull}
-              swimKey={section.id}
-              onBubble={
-                mood.action === "reports"
-                  ? openReports
-                  : mood.action === "add"
-                    ? () => addFilesRef.current?.()
-                    : undefined
-              }
-            />
-            {group.sections.length > 1 ? (
-              <View className="mt-4">
-                <Segmented
-                  options={group.sections.map((s) => ({ value: s.id, label: s.section }))}
-                  value={section.id}
-                  onChange={selectCourse}
-                />
-              </View>
+            <View style={{ flexGrow: 1 }} />
+            {joinCode && section ? (
+              <Tappable
+                onPress={() =>
+                  router.push({
+                    pathname: "/course/[id]/share",
+                    params: {
+                      id: section.id,
+                      code: joinCode,
+                      name: courseName,
+                      ...(materials && materials.length === 0 ? { noMaterials: "1" } : {}),
+                    },
+                  })
+                }
+                hitSlop={6}
+                className="h-10 flex-row items-center gap-2 rounded-full bg-surface-secondary px-4"
+                accessibilityRole="button"
+                accessibilityLabel={`Join code ${joinCode}. Share it`}
+              >
+                <Text className="text-[15px] font-bold tracking-[2px] text-foreground">
+                  {joinCode}
+                </Text>
+                <Icon name="share" size={13} color="accent" />
+              </Tappable>
             ) : null}
-
-            <CourseWorkspace key={section.id} id={section.id} addFilesRef={addFilesRef}>
-              <TrendingBubbles
-                topics={topics}
-                isLoading={trending.isLoading}
-                isError={trending.isError}
+            {section ? (
+              <IconButton
+                icon="sliders"
+                label="Options"
+                onPress={() =>
+                  router.push({ pathname: "/course/[id]/options", params: { id: section.id } })
+                }
               />
-            </CourseWorkspace>
+            ) : null}
+          </View>
 
-            {recentChats.length > 0 ? (
-              <>
-                <SectionLabel>Your chats</SectionLabel>
-                {recentChats.map((thread, index) => (
-                  <Row
-                    key={thread.id}
-                    index={index + 1}
-                    title={thread.title}
-                    trailing={
-                      <Text className="text-[12px] text-muted">
-                        {relativeTime(thread.updatedAt)}
-                      </Text>
-                    }
-                    divider={index < recentChats.length - 1}
-                    chevron={false}
-                    onPress={() =>
-                      router.push({ pathname: "/chat/[id]", params: { id: thread.id } })
-                    }
+          {isLoading ? (
+            <Skeleton className="h-48 rounded-[32px]" />
+          ) : !group || !section ? (
+            <>
+              <EmptyState
+                art={<NudgeMark size={72} />}
+                title="Set up your first course"
+                body="Add your slides and notes, then share the join code with your class."
+              />
+              <Button
+                size="lg"
+                className="mt-8 rounded-full"
+                onPress={() => router.push("/course/new")}
+              >
+                <Button.Label>New course</Button.Label>
+              </Button>
+            </>
+          ) : (
+            <>
+              <HomeHero
+                title={group.sections.length > 1 ? group.code : courseName}
+                subtitle={group.name}
+                caption={`${group.semester} · ${section.studentCount} ${section.studentCount === 1 ? "student" : "students"}${group.isCurrent ? "" : " · Past"}`}
+                mood={mood}
+                state={pullToRefresh.refreshing ? "thinking" : celebrating ? "happy" : undefined}
+                accessory={accessoryFor(now)}
+                stretch={pull}
+                swimKey={section.id}
+                onBubble={
+                  mood.action === "reports"
+                    ? openReports
+                    : mood.action === "add"
+                      ? () => addFilesRef.current?.()
+                      : undefined
+                }
+              />
+              {group.sections.length > 1 ? (
+                <View className="mt-4">
+                  <Segmented
+                    options={group.sections.map((s) => ({ value: s.id, label: s.section }))}
+                    value={section.id}
+                    onChange={selectCourse}
                   />
-                ))}
-              </>
-            ) : null}
+                </View>
+              ) : null}
 
-            {/* Flagged answers that are all read stay a tap away; unread ones lead in the hero. */}
-            {unread === 0 && courseReports.length > 0 ? (
-              <View className="mt-6">
-                <ReportsRow
-                  reportCount={courseReports.length}
-                  unread={0}
-                  courseIds={[section.id]}
-                  course={courseName}
+              <CourseWorkspace key={section.id} id={section.id} addFilesRef={addFilesRef}>
+                <TrendingBubbles
+                  topics={topics}
+                  isLoading={trending.isLoading}
+                  isError={trending.isError}
                 />
-              </View>
-            ) : null}
-            {/* Room for Ask Nudge above the tabs, so the page's end is never under it. */}
-            <View style={{ height: PILL_HEIGHT + ACCESSORY_RISE }} />
-          </>
-        )}
+              </CourseWorkspace>
 
-        <CourseDrawer
-          open={drawerOpen}
-          onClose={() => setDrawerOpen(false)}
-          selectedKey={group?.key}
-          onSelect={(next) => selectCourse(next.sections[0].id)}
-        />
-      </Screen>
-    </View>
+              {recentChats.length > 0 ? (
+                <>
+                  <SectionLabel>Your chats</SectionLabel>
+                  {recentChats.map((thread, index) => (
+                    <Row
+                      key={thread.id}
+                      index={index + 1}
+                      title={thread.title}
+                      trailing={
+                        <Text className="text-[12px] text-muted">
+                          {relativeTime(thread.updatedAt)}
+                        </Text>
+                      }
+                      divider={index < recentChats.length - 1}
+                      chevron={false}
+                      onPress={() =>
+                        router.push({ pathname: "/chat/[id]", params: { id: thread.id } })
+                      }
+                    />
+                  ))}
+                </>
+              ) : null}
+
+              {/* Flagged answers that are all read stay a tap away; unread ones lead in the hero. */}
+              {unread === 0 && courseReports.length > 0 ? (
+                <View className="mt-6">
+                  <ReportsRow
+                    reportCount={courseReports.length}
+                    unread={0}
+                    courseIds={[section.id]}
+                    course={courseName}
+                  />
+                </View>
+              ) : null}
+              {/* Room for Ask Nudge above the tabs, so the page's end is never under it. */}
+              <View style={{ height: PILL_HEIGHT + ACCESSORY_RISE }} />
+            </>
+          )}
+
+          <CourseDrawer
+            open={drawerOpen}
+            onClose={() => setDrawerOpen(false)}
+            selectedKey={group?.key}
+            onSelect={(next) => selectCourse(next.sections[0].id)}
+            edgeDrag={edgeSwipe.edgeDrag}
+          />
+        </Screen>
+      </View>
+    </GestureDetector>
   );
 }
