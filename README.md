@@ -7,6 +7,8 @@ giving hints only instead of final answers, and see what their students are aski
 
 Built for 67-443 Mobile App Development, Fall 2026, Carnegie Mellon University.
 
+<img width="1800" height="1080" alt="team09_poster" src="https://github.com/user-attachments/assets/dbc406a3-7835-4e0a-a8f4-f996be5c7c39" />
+
 ## Setup
 
 Run Nudge on your iPhone with the **Expo Go** app. There is no Xcode project to build and **no Team ID or bundle ID to
