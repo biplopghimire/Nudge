@@ -55,7 +55,7 @@ Nudge has two roles: teacher and student. Data on the live backend is shared by 
 
 | Role | Email | Password |
 |---|---|---|
-| Teacher | `demoteacher@gmail.com` | `password` |
+| Teacher | `profh@andrew.cmu.edu` | `password` |
 | Student | `demostudent@gmail.com` | `password` |
 
 **Start with the demo accounts.** They come ready to use: the demo teacher has a course already set up with its
