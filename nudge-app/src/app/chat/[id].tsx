@@ -446,8 +446,10 @@ function Chat({
           )}
         </View>
 
+        {/* Each state has its own key, so the feed never reuses the empty state's view: Reanimated
+            would leave the keyboard margin on it, a blank box over the first reply (#138). */}
         {empty ? (
-          <Animated.View style={[{ flex: 1 }, emptyKeyboardSpace]}>
+          <Animated.View key="empty" style={[{ flex: 1 }, emptyKeyboardSpace]}>
             <Animated.ScrollView
               entering={FadeIn.duration(300)}
               contentContainerStyle={{ flexGrow: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 32, paddingVertical: 24 }}
@@ -472,9 +474,9 @@ function Chat({
           </Animated.View>
         ) : loading ? (
           // Blank while the chat loads; the feed fades in once it's here.
-          <View style={{ flex: 1 }} />
+          <View key="loading" style={{ flex: 1 }} />
         ) : (
-          <Animated.View entering={FadeIn.duration(250)} style={{ flex: 1 }}>
+          <Animated.View key="feed" entering={FadeIn.duration(250)} style={{ flex: 1 }}>
             <KeyboardAwareLegendList
               ref={listRef}
               data={items}
