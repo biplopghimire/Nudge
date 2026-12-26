@@ -1,9 +1,9 @@
 /**
  * The questions a new chat offers. For a student they name the class's latest lecture, a
- * topic from it and the current assignment; anyone else (and a class with nothing yet) gets
+ * topic from another file and the current assignment; anyone else (and a class with nothing yet) gets
  * general questions. Tapping one sends it.
  */
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Text, View } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
 
@@ -46,9 +46,11 @@ function ClassSuggestions({
   const current = courses.data?.courses.find((c) => c.id === courseId)?.currentAssignmentTitle;
   const materials = course.data?.materials;
   const title = assignmentTitle ?? current;
+  // Picked once, so the questions don't change when the class's files reload.
+  const [pick] = useState(Math.random);
   const suggestions = useMemo(
-    () => chatSuggestions({ materials, assignmentTitle: title, today: localDay(new Date()) }),
-    [materials, title]
+    () => chatSuggestions({ materials, assignmentTitle: title, today: localDay(new Date()), pick }),
+    [materials, title, pick]
   );
   // Wait for the class's files rather than showing general questions that then change.
   if (courseId && course.isPending) return <View className="mt-6 w-full" />;

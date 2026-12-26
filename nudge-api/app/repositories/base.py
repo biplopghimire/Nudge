@@ -122,7 +122,7 @@ class Repository(ABC):
 
     @abstractmethod
     def set_material_summary(self, material_id: str, summary: MaterialSummary) -> None:
-        """Save the AI's description of a file (summary, topics, label, date in the file)."""
+        """Save the AI's description of a file (summary, topics, label, date, course content)."""
 
     # ---- assignments ----
 

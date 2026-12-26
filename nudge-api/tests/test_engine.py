@@ -541,7 +541,7 @@ def test_gemini_summary_reads_label_topics_and_date():
         bodies.append(json.loads(request.content))
         return httpx.Response(200, json=reply_body({
             "label": "Lecture 10", "summary": "Slides on  augmented BSTs.",
-            "topics": ["Reduced values", " ", "Range queries"], "date": "2026-11-04",
+            "topics": ["Reduced values", " ", "Range queries"], "date": "2026-11-04", "courseContent": True,
         }))
 
     from datetime import date
@@ -551,6 +551,7 @@ def test_gemini_summary_reads_label_topics_and_date():
     assert summary.summary == "Slides on augmented BSTs."
     assert summary.topics == ["Reduced values", "Range queries"]
     assert summary.label == "Lecture 10" and summary.date_in_file == date(2026, 11, 4)
+    assert summary.course_content is True
     prompt = bodies[0]["contents"][0]["parts"][0]["text"]
     assert "COURSE TERM: Fall 2026" in prompt and "cut off" in prompt and len(prompt) < 61_000
 
@@ -561,6 +562,24 @@ def test_gemini_summary_without_a_date_or_label():
 
     summary = fake_gemini(handler, chat_models=["m"]).summarize_material("notes.pdf", "notes", "", "text")
     assert summary.label is None and summary.date_in_file is None
+    assert summary.course_content is None  # not judged, rather than guessed
+
+
+def test_a_flyer_is_marked_as_not_course_content_whatever_its_kind(tmp_path):
+    def handler(request):
+        return httpx.Response(200, json=reply_body({
+            "label": "Innovation Challenge", "summary": "A flyer.", "topics": ["Prizes"], "date": "",
+            "courseContent": False,
+        }))
+
+    flyer = fake_gemini(handler, chat_models=["m"]).summarize_material("x.pdf", "slides", "", "text")
+
+    class FlyerAI(MockAIClient):
+        def summarize_material(self, *args):
+            return flyer
+
+    material = ingest_lecture(tmp_path, FlyerAI()).get_material("m7")  # uploaded as slides
+    assert material.kind == "slides" and material.course_content is False
 
 
 def test_materials_list_prefers_the_summary_and_the_date_in_the_file():
@@ -621,16 +640,20 @@ def test_backfill_summarizes_only_what_is_missing():
 
     repo, ai = InMemoryRepository(), MockAIClient()
     for mid, kwargs in {"new": {}, "done": {"summary": "Already summarized."}, "key": {"restricted": True},
-                        "busy": {"status": "processing"}}.items():
+                        "busy": {"status": "processing"},
+                        "judged": {"summary": "A flyer.", "course_content": False}}.items():
         repo.create_material(Material(mid, C272, f"{mid}.pdf", "notes", 1, "x", status=kwargs.pop("status", "ready"),
                                       **kwargs))
         repo.add_chunks([Chunk(f"c-{mid}", C272, mid, f"{mid}, page 1 (Intro). Some text", page=1,
                                heading=f"{mid}, page 1 (Intro)")])
 
-    assert summarize_missing(repo, ai, [repo.get_material(m) for m in ("new", "done", "key", "busy")]) == (1, 0)
+    files = [repo.get_material(m) for m in ("new", "done", "key", "busy", "judged")]
+    assert summarize_missing(repo, ai, files) == (2, 0)
     assert repo.get_material("new").summary == "Some text"
     assert repo.get_material("new").topics == ["Intro"]
-    assert repo.get_material("done").summary == "Already summarized."
+    done = repo.get_material("done")  # judged now, but a summary it had (maybe a teacher's) stays
+    assert (done.summary, done.topics, done.course_content) == ("Already summarized.", [], True)
+    assert repo.get_material("judged").course_content is False
     assert repo.get_material("key").summary is None and repo.get_material("busy").summary is None
 
 
@@ -694,6 +717,7 @@ def test_backfill_needs_a_database(monkeypatch):
 
 
 def test_backfill_reports_failures():
+    from app.domain import MaterialSummary
     from scripts.summarize_materials import summarize_missing
 
     class BrokenAI(MockAIClient):
@@ -705,3 +729,12 @@ def test_backfill_reports_failures():
     repo.create_material(Material("m2", C272, "empty.pdf", "notes", 1, "x", status="ready"))
     repo.add_chunks([Chunk("k1", C272, "m1", "text", page=1)])
     assert summarize_missing(repo, BrokenAI(), [repo.get_material("m1"), repo.get_material("m2")]) == (0, 1)
+
+    class UnsureAI(MockAIClient):
+        def summarize_material(self, *args):
+            return MaterialSummary("New summary.")
+
+    repo.get_material("m1").summary = "Old summary."
+    for ai in (BrokenAI(), UnsureAI()):
+        assert summarize_missing(repo, ai, [repo.get_material("m1")]) == (0, 1)
+    assert repo.get_material("m1").summary == "Old summary."

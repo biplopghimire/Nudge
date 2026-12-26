@@ -199,6 +199,9 @@ builds the Dockerfile with Cloud Build and deploys). Check it with `python -m sc
 
 To use Cloud Storage from your laptop, set `NUDGE_STORAGE=gcs`; it acts as `nudge-backend` through your gcloud login.
 
+`python -m scripts.summarize_materials` fills in what the AI knows about files read before a field was added (their
+summary, and whether they're course content). Until it's run, starter questions skip those files.
+
 Real credentials go in `nudge-api/.env`, which git ignores.
 
 ## Endpoints
