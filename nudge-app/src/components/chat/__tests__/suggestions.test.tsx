@@ -68,6 +68,18 @@ describe("Suggestions", () => {
     expect(onPick).toHaveBeenCalledWith("I'm stuck on Problem Set 4. Can you give me a hint?");
   });
 
+  it("cuts a long question off on the card only, and sends all of it", async () => {
+    const topics = ["Application Programming Interfaces (APIs) and the many ways to design them"];
+    const materials = [{ ...LECTURE, topics }];
+    mockCourse.mockReturnValue({ isPending: false, data: { course: {}, materials } });
+    const onPick = jest.fn();
+    await render(<Suggestions student courseId="c1" palette={PALETTE} onPick={onPick} />);
+    const card = screen.getByText(/^Help me understand/);
+    expect(card.props.numberOfLines).toBe(2);
+    await fireEvent.press(card);
+    expect(onPick).toHaveBeenCalledWith(`Help me understand ${topics[0]}`);
+  });
+
   it("uses the assignment the chat was started from", async () => {
     await render(
       <Suggestions

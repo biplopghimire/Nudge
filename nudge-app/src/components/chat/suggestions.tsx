@@ -1,7 +1,7 @@
 /**
  * The questions a new chat offers. For a student they name the class's latest lecture, a
  * topic from another file and the current assignment; anyone else (and a class with nothing yet) gets
- * general questions. Tapping one sends it.
+ * general questions. Tapping one sends it in full, even when the card cuts it off.
  */
 import { useMemo, useState } from "react";
 import { Text, View } from "react-native";
@@ -72,7 +72,7 @@ function SuggestionList({
             style={{ backgroundColor: palette.haze }}
             accessibilityRole="button"
           >
-            <Text className="text-[15px]" style={{ color: palette.ink }}>
+            <Text className="text-[15px]" style={{ color: palette.ink }} numberOfLines={2}>
               {suggestion}
             </Text>
           </Tappable>
