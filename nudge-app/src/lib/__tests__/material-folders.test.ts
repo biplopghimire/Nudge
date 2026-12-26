@@ -32,6 +32,7 @@ const material = (id: string, extra: Partial<Material> = {}): Material => ({
   summary: null,
   topics: [],
   dateInFile: null,
+  courseContent: true,
   thumbnailPath: `/materials/thumbnails/${id}`,
   filePath: `/materials/files/${id}`,
   ...extra,

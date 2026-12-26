@@ -129,8 +129,12 @@ so go by the text. Use only the text given.
 - topics: 3 to 8 main topics, as short phrases in the course's own terms, in the order they come up.
 - date: the date the file shows for when it was given or is due (like a date on a title slide), as YYYY-MM-DD.
   If it shows a day and month but no year, use the year from COURSE TERM. "" if it shows no such date.
+- courseContent: true if the file teaches or practices the course's subject, like lecture slides, notes, readings,
+  worked examples, whiteboard photos and homework. false for anything else, like flyers, event or contest posters,
+  announcements, ads, sign-up forms and course logistics, even when its theme is close to the course's. Judge only
+  by the text: files are often misfiled, so FILE NAME and TYPE don't count.
 Write math with plain Unicode symbols, like x², eˣ, ∫ x cos(x²) dx. Never use LaTeX, ^ or $ signs.
-Return JSON: {"label": "...", "summary": "...", "topics": ["..."], "date": "..."}.
+Return JSON: {"label": "...", "summary": "...", "topics": ["..."], "date": "...", "courseContent": true}.
 """
 SUMMARY_TOPICS_MAX = 8
 
@@ -463,6 +467,7 @@ class MockAIClient(AIClient):
             summary=" ".join(words[:20]) + (" ..." if len(words) > 20 else ""),
             topics=topics[:SUMMARY_TOPICS_MAX],
             label=None,
+            course_content=True,
         )
 
     def summarize_topic(self, request: TopicRequest) -> TopicSummary:

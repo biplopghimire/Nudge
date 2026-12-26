@@ -45,6 +45,7 @@ const LECTURE = {
   summary: null,
   topics: ["integration by parts"],
   dateInFile: null,
+  courseContent: true,
   thumbnailPath: null,
   filePath: null,
 };

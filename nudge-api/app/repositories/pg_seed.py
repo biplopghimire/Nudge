@@ -35,7 +35,10 @@ def insert_seed(
         if material.summary or material.topics or material.label or material.date_in_file:
             repo.set_material_summary(
                 material.id,
-                MaterialSummary(material.summary, material.topics, material.label, material.date_in_file),
+                MaterialSummary(
+                    material.summary, material.topics, material.label, material.date_in_file,
+                    material.course_content,
+                ),
             )
     for assignment in seed.assignments:
         repo.create_assignment(assignment)

@@ -106,6 +106,7 @@ class Views:
             summary=material.summary,
             topics=list(material.topics),
             date_in_file=material.date_in_file,
+            course_content=material.course_content,
             **self._links(material),
         )
 

@@ -286,6 +286,7 @@ class TeacherService:
                     topics=list(dict.fromkeys(t for t in topics if t)),
                     label=text("label", material.label),
                     date_in_file=changes.date_in_file if "date_in_file" in sent else material.date_in_file,
+                    course_content=material.course_content,
                 ),
             )
         return self.material_response(material.id)

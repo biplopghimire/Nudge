@@ -26,6 +26,7 @@ const material = (extra: Partial<Material> = {}): Material => ({
   summary: "Slides on augmented BSTs.",
   topics: ["Reduced values", "Range queries"],
   dateInFile: "2026-11-04",
+  courseContent: true,
   thumbnailPath: null,
   filePath: null,
   ...extra,

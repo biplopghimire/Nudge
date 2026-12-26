@@ -108,6 +108,9 @@ export interface Material {
   summary: string | null; // 1-2 sentences on what it is and covers
   topics: string[];
   dateInFile: string | null; // "2026-11-04": a lecture or due date printed in it
+  // Whether it teaches the course's subject, judged by the AI from its text: false for flyers and
+  // announcements, whatever their kind. Null until judged. Starter questions only use true.
+  courseContent: boolean | null;
   // Signed links that open without logging in, for a few hours. Prefix with the API URL.
   thumbnailPath: string | null; // a JPEG of the first page (PDFs and photos only)
   filePath: string | null; // the whole file

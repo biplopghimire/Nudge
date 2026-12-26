@@ -77,6 +77,9 @@ class MaterialOut(CamelModel):
     summary: str | None = None  # 1-2 sentences on what it is and covers
     topics: list[str] = []
     date_in_file: date | None = None  # a lecture or due date printed in it, for "yesterday's lecture"
+    # Whether it teaches the course's subject, judged by the AI from its text: false for flyers and
+    # announcements, whatever their kind. Null until judged. Starter questions only use true.
+    course_content: bool | None = None
     # Links that open without logging in, for a few hours: the first page as a JPEG
     # (PDFs and photos only) and the whole file.
     thumbnail_path: str | None = None

@@ -55,6 +55,7 @@ MIGRATIONS = [
     "alter table materials add column if not exists topics text[] not null default '{}'",
     "alter table materials add column if not exists label text",
     "alter table materials add column if not exists date_in_file date",
+    "alter table materials add column if not exists course_content boolean",
     # Course names. Courses without one take their code until a teacher renames them; this runs
     # on every deploy, so it also fills in courses the old code makes while the new code starts.
     # The column stays nullable here so the old code can still create courses during a deploy;

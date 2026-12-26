@@ -252,6 +252,7 @@ class InMemoryRepository(Repository):
             material = self.materials[material_id]
             material.summary, material.topics = summary.summary, list(summary.topics)
             material.label, material.date_in_file = summary.label, summary.date_in_file
+            material.course_content = summary.course_content
 
     def delete_chunks(self, material_id: str) -> None:
         with self._lock:

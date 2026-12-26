@@ -42,7 +42,8 @@ COURSE_COLUMNS = (
 )
 MATERIAL_COLUMNS = (
     "id, course_id, title, kind, size_bytes, storage_path, restricted, status, uploaded_at, error, "
-    "progress, stage, processing_started_at, help_level, summary, topics, label, date_in_file"
+    "progress, stage, processing_started_at, help_level, summary, topics, label, date_in_file, "
+    "course_content"
 )
 CHUNK_COLUMNS = "id, course_id, material_id, content, page, heading, restricted"
 THREAD_COLUMNS = "id, user_id, course_id, title, updated_at, assignment_id, owner_role"
@@ -255,10 +256,10 @@ class PostgresRepository(Repository):
 
     def set_material_summary(self, material_id: str, summary: MaterialSummary) -> None:
         self._execute(
-            "update materials set summary = %(s)s, topics = %(t)s, label = %(l)s, date_in_file = %(d)s "
-            "where id = %(id)s",
+            "update materials set summary = %(s)s, topics = %(t)s, label = %(l)s, date_in_file = %(d)s, "
+            "course_content = %(c)s where id = %(id)s",
             {"s": summary.summary, "t": list(summary.topics), "l": summary.label, "d": summary.date_in_file,
-             "id": material_id},
+             "c": summary.course_content, "id": material_id},
         )
 
     def set_material_help(self, material_id: str, help_level: str | None, restricted: bool) -> None:

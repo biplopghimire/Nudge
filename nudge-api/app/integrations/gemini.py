@@ -104,8 +104,9 @@ SUMMARY_SCHEMA = {
         "summary": {"type": "string"},
         "topics": {"type": "array", "items": {"type": "string"}},
         "date": {"type": "string"},
+        "courseContent": {"type": "boolean"},
     },
-    "required": ["label", "summary", "topics", "date"],
+    "required": ["label", "summary", "topics", "date", "courseContent"],
 }
 SUMMARY_TEXT_CHARS = 60_000  # of a file's text sent to be summarized (about 15k tokens)
 TOPIC_TEXT_CHARS = 400  # of each question and reply sent for a topic summary
@@ -433,11 +434,13 @@ class GeminiClient(AIClient):
             raise AIUnavailable("The file summary came back empty")
         topics = [" ".join(str(t).split()) for t in result.get("topics") or []]
         label = " ".join(str(result.get("label") or "").split())[:60]
+        course_content = result.get("courseContent")
         return MaterialSummary(
             summary=summary,
             topics=[t for t in topics if t][:SUMMARY_TOPICS_MAX],
             label=label or None,
             date_in_file=_parse_date(result.get("date")),
+            course_content=course_content if isinstance(course_content, bool) else None,
         )
 
     def summarize_topic(self, request: TopicRequest) -> TopicSummary:

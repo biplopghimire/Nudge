@@ -72,6 +72,9 @@ class Material:
     topics: list[str] = field(default_factory=list)
     label: str | None = None         # what the file calls itself: 'Lecture 10', 'Homework 3'
     date_in_file: date | None = None  # a lecture or due date printed in the file
+    # Whether it teaches the course's subject, judged from its text (a flyer doesn't, whatever its kind).
+    # None until judged.
+    course_content: bool | None = None
 
 
 @dataclass
@@ -103,6 +106,7 @@ class MaterialSummary:
     topics: list[str] = field(default_factory=list)
     label: str | None = None
     date_in_file: date | None = None
+    course_content: bool | None = None
 
 
 @dataclass

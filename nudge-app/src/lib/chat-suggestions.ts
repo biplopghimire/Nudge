@@ -1,13 +1,13 @@
 /**
  * The questions a new chat suggests, built from what the class already has: its latest
- * lecture, a topic from it, and the assignment students are on now. Any slot without data
+ * lecture, a topic from another file, and the assignment students are on now. Any slot without data
  * falls back to a general question, so there are always three.
  */
 import type { Material } from "@api";
 
 export const GENERIC_SUGGESTIONS = [
   "Explain the main idea from the last lecture",
-  "Where in the slides is this covered?",
+  "What are the main topics in this class so far?",
   "I'm stuck. Can you give me a hint?",
 ] as const;
 
@@ -24,18 +24,26 @@ type Input = {
   assignmentTitle?: string | null;
   /** "2026-12-05": lectures dated after this are ignored. */
   today: string;
+  /** From 0 up to 1: which other file the topic comes from. Keep it the same while a chat is open. */
+  pick?: number;
 };
 
-export function chatSuggestions({ materials = [], assignmentTitle, today }: Input): string[] {
-  const lecture = latestLecture(materials, today);
-  const topic = lecture?.topics.find((t) => t.trim());
+export function chatSuggestions({
+  materials = [],
+  assignmentTitle,
+  today,
+  pick = 0,
+}: Input): string[] {
+  const files = classMaterial(materials, today);
+  const lecture = latestLecture(files);
+  const topic = otherTopic(files, lecture, pick);
   const assignment = assignmentTitle?.trim();
 
   const suggestions = [
     lecture
       ? `Explain the main idea from ${shorten(lectureName(lecture))}`
       : GENERIC_SUGGESTIONS[0],
-    topic ? `Help me understand ${shorten(topic.trim())}` : GENERIC_SUGGESTIONS[1],
+    topic ? `Help me understand ${shorten(topic)}` : GENERIC_SUGGESTIONS[1],
     assignment && !ASSESSMENT.test(assignment)
       ? `I'm stuck on ${shorten(assignment)}. Can you give me a hint?`
       : GENERIC_SUGGESTIONS[2],
@@ -44,17 +52,43 @@ export function chatSuggestions({ materials = [], assignmentTitle, today }: Inpu
 }
 
 /**
- * The newest lecture-type file that's been read: the latest date printed in one, up to today,
- * or else the last one uploaded.
+ * Files a student can ask to have explained: read, explainable (not homework or a quiz), not dated
+ * after today, and judged from their text to teach the course. The folder isn't enough, since a
+ * flyer can be filed under any of them; a file that hasn't been judged yet is left out.
  */
-function latestLecture(materials: readonly Material[], today: string): Material | undefined {
-  const lectures = materials.filter(
-    (m) => m.helpLevel === "learning" && m.status === "ready" && !m.restricted
+function classMaterial(materials: readonly Material[], today: string): Material[] {
+  return materials.filter(
+    (m) =>
+      m.courseContent === true &&
+      m.helpLevel === "learning" &&
+      m.status === "ready" &&
+      !m.restricted &&
+      !(m.dateInFile && m.dateInFile > today)
   );
-  const dated = lectures
-    .filter((m) => m.dateInFile && m.dateInFile <= today)
-    .sort((a, b) => (a.dateInFile! < b.dateInFile! ? -1 : a.dateInFile! > b.dateInFile! ? 1 : 0));
-  return dated.at(-1) ?? lectures.at(-1);
+}
+
+/**
+ * The newest file: the one with the latest date printed in it, unless files without a date were
+ * uploaded after it. Then it's the last of those, so one dated lecture doesn't stick all term.
+ */
+function latestLecture(lectures: readonly Material[]): Material | undefined {
+  let dated = -1;
+  lectures.forEach((m, i) => {
+    if (m.dateInFile && (dated < 0 || m.dateInFile >= lectures[dated].dateInFile!)) dated = i;
+  });
+  return lectures.slice(dated + 1).findLast((m) => !m.dateInFile) ?? lectures[dated];
+}
+
+const firstTopic = (material?: Material) => material?.topics.find((t) => t.trim())?.trim();
+
+/** A topic from a file other than the lecture, for variety, or from the lecture if it's the only one. */
+function otherTopic(
+  files: readonly Material[],
+  lecture: Material | undefined,
+  pick: number
+): string | undefined {
+  const others = files.filter((m) => m !== lecture && firstTopic(m));
+  return firstTopic(others[Math.floor(pick * others.length)] ?? lecture);
 }
 
 /** What the file calls itself ("Lecture 10"), or its file name without the extension. */

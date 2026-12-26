@@ -55,6 +55,7 @@ create table materials (
   topics      text[] not null default '{}', -- added: its main topics, in order
   label       text,                       -- added: what the file calls itself, like 'Lecture 10'
   date_in_file date,                      -- added: a lecture or due date printed in the file
+  course_content boolean,                 -- added: false for flyers and announcements; null until the AI judges it
   uploaded_at timestamptz not null default now()
 );
 

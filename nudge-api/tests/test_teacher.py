@@ -428,6 +428,7 @@ def test_teacher_edits_only_what_they_send(client, prof_h):
 
     cleared = client.patch(url, headers=prof_h, json={"summary": "", "dateInFile": None}).json()["material"]
     assert cleared["summary"] is None and cleared["dateInFile"] is None
+    assert cleared["courseContent"] is True  # editing the description doesn't change what the file is
     assert cleared["label"] == "Lecture 6b"
 
 
