@@ -63,6 +63,15 @@ MIGRATIONS = [
     # later merge, once this code is live.
     "alter table courses add column if not exists name text",
     "update courses set name = code where name is null or btrim(name) = ''",
+    """create table if not exists pending_signups (
+  email       text primary key,           -- lowercase
+  name        text not null,
+  role        text not null check (role in ('student', 'teacher')),
+  password_hash text,
+  code_hash   text not null,              -- scrypt hash of the 6-digit code
+  sent_at     timestamptz not null,       -- the code expires 10 minutes later
+  attempts    integer not null default 0
+);""",
 ]
 
 

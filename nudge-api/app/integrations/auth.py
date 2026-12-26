@@ -13,6 +13,31 @@ import jwt
 
 from app.domain import User
 
+SCRYPT_N, SCRYPT_R, SCRYPT_P = 2**14, 8, 1
+
+
+def _scrypt(secret: str, salt: bytes, n: int, r: int, p: int) -> bytes:
+    return hashlib.scrypt(secret.encode(), salt=salt, n=n, r=r, p=p, dklen=32)
+
+
+def scrypt_hash(secret: str) -> str:
+    """A salted hash of a password or an emailed code."""
+    salt = secrets.token_bytes(16)
+    digest = _scrypt(secret, salt, SCRYPT_N, SCRYPT_R, SCRYPT_P)
+    encode = lambda b: base64.b64encode(b).decode()  # noqa: E731
+    return f"scrypt${SCRYPT_N}${SCRYPT_R}${SCRYPT_P}${encode(salt)}${encode(digest)}"
+
+
+def scrypt_matches(secret: str, hashed: str | None) -> bool:
+    try:
+        scheme, n, r, p, salt, digest = (hashed or "").split("$")
+    except ValueError:
+        return False
+    if scheme != "scrypt":
+        return False
+    actual = _scrypt(secret, base64.b64decode(salt), int(n), int(r), int(p))
+    return hmac.compare_digest(actual, base64.b64decode(digest))
+
 
 class AuthProvider(ABC):
     @abstractmethod
@@ -50,32 +75,17 @@ class MockAuthProvider(AuthProvider):
 class JWTAuthProvider(AuthProvider):
     """scrypt password hashes and HS256-signed tokens whose subject is the user id."""
 
-    N, R, P = 2**14, 8, 1
-
     def __init__(self, secret: str, token_days: int = 30):
         if len(secret) < 32:
             raise ValueError("The token secret must be at least 32 characters.")
         self.secret = secret
         self.lifetime = timedelta(days=token_days)
 
-    def _scrypt(self, password: str, salt: bytes, n: int, r: int, p: int) -> bytes:
-        return hashlib.scrypt(password.encode(), salt=salt, n=n, r=r, p=p, dklen=32)
-
     def hash_password(self, password: str) -> str:
-        salt = secrets.token_bytes(16)
-        digest = self._scrypt(password, salt, self.N, self.R, self.P)
-        encode = lambda b: base64.b64encode(b).decode()  # noqa: E731
-        return f"scrypt${self.N}${self.R}${self.P}${encode(salt)}${encode(digest)}"
+        return scrypt_hash(password)
 
     def verify_password(self, password: str, password_hash: str | None) -> bool:
-        try:
-            scheme, n, r, p, salt, digest = (password_hash or "").split("$")
-        except ValueError:
-            return False
-        if scheme != "scrypt":
-            return False
-        actual = self._scrypt(password, base64.b64decode(salt), int(n), int(r), int(p))
-        return hmac.compare_digest(actual, base64.b64decode(digest))
+        return scrypt_matches(password, password_hash)
 
     def issue_token(self, user: User) -> str:
         now = datetime.now(UTC)

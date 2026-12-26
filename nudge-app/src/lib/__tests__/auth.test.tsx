@@ -13,13 +13,14 @@ jest.mock("expo-secure-store", () => ({
   deleteItemAsync: jest.fn(),
 }));
 jest.mock("../api", () => ({
-  api: { login: jest.fn(), signup: jest.fn() },
+  api: { login: jest.fn(), signup: jest.fn(), verifyEmail: jest.fn() },
   setSession: jest.fn(),
 }));
 
 const store = jest.mocked(SecureStore);
 const login = jest.mocked(api.login);
 const signup = jest.mocked(api.signup);
+const verifyEmail = jest.mocked(api.verifyEmail);
 
 const ada: User = { id: "u1", name: "Ada", email: "ada@cmu.edu", role: "student" };
 
@@ -78,13 +79,20 @@ describe("AuthProvider", () => {
     );
   });
 
-  it("signs up with a trimmed name and email", async () => {
-    signup.mockResolvedValue({ token: "new", user: ada });
+  it("signs up with a trimmed name and email, and signs in once the code is verified", async () => {
+    signup.mockResolvedValue({ email: "ada@cmu.edu", resendInSeconds: 60 });
+    verifyEmail.mockResolvedValue({ token: "new", user: ada });
     const { result } = await setup();
     await waitFor(() => expect(result.current.status).toBe("signedOut"));
 
     await act(() => result.current.signUp(" Ada ", " ada@cmu.edu", "pw", "student"));
     expect(signup).toHaveBeenCalledWith("Ada", "ada@cmu.edu", "pw", "student");
+    expect(result.current.status).toBe("signedOut");
+    expect(store.setItemAsync).not.toHaveBeenCalled();
+
+    await act(() => result.current.verifyEmail("ada@cmu.edu", "pw", "123456"));
+    expect(verifyEmail).toHaveBeenCalledWith("ada@cmu.edu", "pw", "123456");
+    expect(result.current.status).toBe("signedIn");
     expect(result.current.user).toEqual(ada);
   });
 

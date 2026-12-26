@@ -5,11 +5,12 @@ no longer match.
 """
 
 import json
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
 
-from tests.conftest import ALEX, PROF_H, SAM, login
+from tests.conftest import ALEX, PROF_H, SAM, emailed_code, login
 
 EXAMPLES_DIR = Path(__file__).resolve().parent.parent
 EXAMPLES = sorted(
@@ -52,6 +53,14 @@ def call_example(client, example: dict):
 
     if path == "/auth/signup":
         return client.post(path, json={**request["body"], "password": "long enough"})
+    if path in ("/auth/verify", "/auth/resend"):
+        body = {**request["body"], "password": "long enough"}
+        signup = {"name": "Jordan Rivera", "email": body["email"], "password": body["password"], "role": "student"}
+        assert client.post("/auth/signup", json=signup).status_code == 202
+        if path == "/auth/resend":
+            client.app.state.container.repo.set_code_sent_at(body["email"], datetime.now(UTC) - timedelta(minutes=2))
+            return client.post(path, json=body)
+        return client.post(path, json={**body, "code": emailed_code(client)})
     if path.startswith("/auth"):
         return client.post(path, json={"email": SAM, "password": "x"})
 

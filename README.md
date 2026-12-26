@@ -70,6 +70,7 @@ materials, and the demo student has already joined it.
 
 **Then create a course and import from Canvas.** Either add a new course to the demo teacher, or tap
 **Create account** on the welcome screen to make a new teacher and a new student, which also tests signing up.
+   Nudge emails a 6-digit code to finish signing up, and students need an `@andrew.cmu.edu` address.
 
 1. **Create a course** from the Courses tab. We recommend **Import from Canvas** on the new-course screen: it brings in
    a Canvas course's syllabus, files and deadlines in one step, so Nudge has real material to answer from.
@@ -180,7 +181,7 @@ what they changed.
 
 - **Agentic help for coding classes:** read a student's GitHub repo, run the tests, confirm what's causing the bug,
   then guide the student to it.
-- **Ready for a real class:** verified school email at sign-up, a class roster for joining, password reset, usage
+- **Ready for a real class:** a class roster for joining, password reset, usage
   limits per student and course, and separate production and development backends.
 - **Notifications that are sent,** offline access, and the remaining stretch goals: shorter answers, a data-saving
   mode, answers in other languages and better scanning.
@@ -329,7 +330,7 @@ The backend is a FastAPI app in [`nudge-api/`](nudge-api/), live at
 **https://nudge-api-214919077406.us-east1.run.app** with interactive docs at
 [`/docs`](https://nudge-api-214919077406.us-east1.run.app/docs).
 
-Every request except sign in and sign up sends `Authorization: Bearer {token}`. Students use `/student/...` and
+Every request except the `/auth` ones sends `Authorization: Bearer {token}`. Students use `/student/...` and
 teachers use `/teacher/...`; each rejects the other role's token. The chat endpoints under `/threads` accept either role
 and check access inside: students can open chats in courses they're enrolled in, teachers in courses they teach.
 
@@ -338,7 +339,9 @@ and check access inside: students can open chats in courses they're enrolled in,
 | Method | Path | Description |
 |---|---|---|
 | POST | `/auth/login` | Sign in as a student or teacher |
-| POST | `/auth/signup` | Create a student or teacher account and sign in |
+| POST | `/auth/signup` | Start a sign-up: emails a 6-digit code (students need an `@andrew.cmu.edu` address) |
+| POST | `/auth/verify` | Enter the code: creates the account and signs in |
+| POST | `/auth/resend` | Email a new code, at most once a minute |
 
 **Chats** (both roles)
 
@@ -405,6 +408,7 @@ Postgres with pgvector; the full schema is [`nudge-api/db/schema.sql`](nudge-api
 | Table | What it holds |
 |---|---|
 | `users` | Students and teachers: name, email, role, password hash, notification switches |
+| `pending_signups` | Sign-ups waiting for their emailed code (stored as a hash). The `users` row is made once it's entered |
 | `courses` | Course code, section, semester, teacher, join code, office hours and the course settings (`hints_only`, `use_solution_keys`, `cite_materials`, `deadline_reminders`) |
 | `enrollments` | Which students are in which courses |
 | `materials` | Uploaded files: title, kind, size, storage path, `restricted` (solution keys), processing status and progress, help level, and the AI's summary, topics, label and date |

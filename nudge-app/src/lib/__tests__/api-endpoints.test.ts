@@ -39,6 +39,20 @@ const cases: Case[] = [
     path: "/auth/signup",
     json: { name: "Sam", email: "s@x.edu", password: "pw", role: "student" },
   },
+  {
+    name: "verify email",
+    call: () => api.verifyEmail("s@x.edu", "pw", "123456"),
+    method: "POST",
+    path: "/auth/verify",
+    json: { email: "s@x.edu", password: "pw", code: "123456" },
+  },
+  {
+    name: "resend the code",
+    call: () => api.resendCode("s@x.edu", "pw"),
+    method: "POST",
+    path: "/auth/resend",
+    json: { email: "s@x.edu", password: "pw" },
+  },
   { name: "all threads", call: () => api.threads(), method: "GET", path: "/threads" },
   {
     name: "create a thread",
@@ -109,7 +123,8 @@ const cases: Case[] = [
   },
   {
     name: "create a course",
-    call: () => api.createCourse({ code: "67-272", name: "App Dev", section: "A", semester: "Fall 2026" }),
+    call: () =>
+      api.createCourse({ code: "67-272", name: "App Dev", section: "A", semester: "Fall 2026" }),
     method: "POST",
     path: "/teacher/courses",
     json: { code: "67-272", name: "App Dev", section: "A", semester: "Fall 2026" },

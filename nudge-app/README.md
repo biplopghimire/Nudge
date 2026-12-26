@@ -44,7 +44,7 @@ Everything runs in Expo Go (no custom native build needed).
 ```
 src/
   app/                  screens (Expo Router)
-    (auth)/welcome      sign in / create account
+    (auth)/welcome      sign in / create account / enter the emailed code
     (student)/(tabs)/   home, chats, profile;  (student)/join
     (teacher)/(tabs)/   courses, account;  (teacher)/course/new, [id], [id]/options, [id]/share
     chat/[id]           the chat (both roles);  camera

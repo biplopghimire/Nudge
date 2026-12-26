@@ -14,7 +14,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(
         title="Nudge API",
         description="Backend for Nudge. Mock mode: " + ", ".join(
-            f"{name}={getattr(settings, name)}" for name in ("repository", "ai", "storage", "auth")
+            f"{name}={getattr(settings, name)}" for name in ("repository", "ai", "storage", "auth", "email")
         ),
     )
     app.state.container = Container.build(settings)

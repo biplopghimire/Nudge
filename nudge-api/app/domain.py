@@ -29,6 +29,18 @@ class User:
 
 
 @dataclass
+class PendingSignup:
+    """A sign-up whose email isn't verified yet. It becomes a User once the emailed code is entered."""
+    email: str  # lowercase
+    name: str
+    role: Role
+    password_hash: str | None
+    code_hash: str
+    sent_at: datetime
+    attempts: int = 0  # codes tried since the last one was sent
+
+
+@dataclass
 class CourseSettings:
     hints_only: bool = True
     use_solution_keys: bool = False

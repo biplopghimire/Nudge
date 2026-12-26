@@ -1,13 +1,13 @@
 {
   "method": "POST",
   "path": "/auth/signup",
-  "description": "Create a student or teacher account and sign in. Same response as login. Errors: 400 for a missing name, invalid email or a password under 8 characters; 409 email_taken if the email already has an account.",
+  "description": "Start a student or teacher sign-up by emailing a 6-digit code. No account exists until the code is sent to /auth/verify. Signing up again within a minute with the same password updates the name and role and keeps the code. Errors: 400 for a missing name, invalid email, a student email that isn't @andrew.cmu.edu or a password under 8 characters; 409 email_taken if the email already has an account; 429 code_just_sent if a code went out in the last minute; 503 email_failed if the email couldn't be sent.",
   "usedOn": [
     "Sign in (create account)"
   ],
   "types": {
     "request": "SignupRequest",
-    "response": "LoginResponse"
+    "response": "CodeSentResponse"
   },
   "request": {
     "body": {
@@ -18,15 +18,10 @@
     }
   },
   "response": {
-    "status": 201,
+    "status": 202,
     "body": {
-      "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
-      "user": {
-        "id": "5f1c2d3e-8a9b-4c7d-9e0f-123456789abc",
-        "name": "Jordan Rivera",
-        "email": "jrivera@andrew.cmu.edu",
-        "role": "student"
-      }
+      "email": "jrivera@andrew.cmu.edu",
+      "resendInSeconds": 60
     }
   },
   "errorExample": {

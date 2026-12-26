@@ -3,8 +3,9 @@
 #
 #     bash nudge-api/scripts/deploy.sh
 #
-# The first run stores three secrets in Secret Manager (read from nudge-api/.env,
-# never printed): the Supabase URL, the Gemini key and a new login-token secret.
+# The first run stores five secrets in Secret Manager (read from nudge-api/.env,
+# never printed): the Supabase URL, the Gemini key, the Resend key and sender address
+# (for sign-up codes) and a new login-token secret.
 # Later runs reuse them and only redeploy the code. To change a secret:
 #     printf '%s' "new value" | gcloud secrets versions add nudge-gemini-api-key --data-file=-
 #
@@ -41,9 +42,16 @@ else
   fi
   [[ -n "$GEMINI_KEY" ]] || { echo "Set NUDGE_GEMINI_API_KEY in nudge-api/.env first."; exit 1; }
 
+  RESEND_KEY="$(env_value NUDGE_RESEND_API_KEY)"
+  EMAIL_FROM="$(env_value NUDGE_EMAIL_FROM)"
+  [[ -n "$RESEND_KEY" && -n "$EMAIL_FROM" ]] || {
+    echo "Set NUDGE_RESEND_API_KEY and NUDGE_EMAIL_FROM in nudge-api/.env first."; exit 1; }
+
   echo "1/2 Secrets"
   printf '%s' "$DATABASE_URL" | create_secret nudge-database-url
   printf '%s' "$GEMINI_KEY" | create_secret nudge-gemini-api-key
+  printf '%s' "$RESEND_KEY" | create_secret nudge-resend-api-key
+  printf '%s' "$EMAIL_FROM" | create_secret nudge-email-from
   python3 -c "import secrets, sys; sys.stdout.write(secrets.token_urlsafe(48))" | create_secret nudge-jwt-secret
 fi
 
@@ -57,8 +65,8 @@ gcloud run deploy "$SERVICE" \
   --allow-unauthenticated \
   --no-cpu-throttling --cpu 1 --memory 1Gi --timeout 300 \
   --min-instances 0 --max-instances 2 \
-  --set-env-vars "NUDGE_REPOSITORY=postgres,NUDGE_AI=gemini,NUDGE_STORAGE=gcs,NUDGE_AUTH=jwt,NUDGE_CANVAS=live" \
-  --set-secrets "NUDGE_DATABASE_URL=nudge-database-url:latest,NUDGE_GEMINI_API_KEY=nudge-gemini-api-key:latest,NUDGE_JWT_SECRET=nudge-jwt-secret:latest"
+  --set-env-vars "NUDGE_REPOSITORY=postgres,NUDGE_AI=gemini,NUDGE_STORAGE=gcs,NUDGE_AUTH=jwt,NUDGE_CANVAS=live,NUDGE_EMAIL=resend" \
+  --set-secrets "NUDGE_DATABASE_URL=nudge-database-url:latest,NUDGE_GEMINI_API_KEY=nudge-gemini-api-key:latest,NUDGE_JWT_SECRET=nudge-jwt-secret:latest,NUDGE_RESEND_API_KEY=nudge-resend-api-key:latest,NUDGE_EMAIL_FROM=nudge-email-from:latest"
 
 # A preview deploy (--no-traffic --tag name) pins traffic to the old revision;
 # send it all to the one just deployed.

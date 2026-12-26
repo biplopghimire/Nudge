@@ -45,6 +45,25 @@ describe("CodeInput", () => {
     expect(onComplete).toHaveBeenCalledWith("MATH10");
   });
 
+  it("keeps only digits for an emailed code, even when pasted with a space", async () => {
+    const onChange = jest.fn();
+    const onComplete = jest.fn();
+    await render(
+      <CodeInput
+        kind="digits"
+        label="Email code"
+        value=""
+        onChange={onChange}
+        onComplete={onComplete}
+      />
+    );
+    const input = screen.getByLabelText("Email code, 0 of 6 characters entered");
+    expect(input.props.maxLength).toBeUndefined();
+    await fireEvent.changeText(input, "123 456");
+    expect(onChange).toHaveBeenCalledWith("123456");
+    expect(onComplete).toHaveBeenCalledWith("123456");
+  });
+
   it("draws each character in its own box", async () => {
     await setup("AB3");
     expect(screen.getByText("A")).toBeTruthy();

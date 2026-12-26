@@ -8,6 +8,7 @@ Postgres when NUDGE_TEST_DATABASE_URL is set, for example:
 
 import copy
 import os
+import re
 
 import httpx
 import pytest
@@ -69,6 +70,11 @@ def login(client: TestClient, email: str) -> dict[str, str]:
     response = client.post("/auth/login", json={"email": email, "password": "anything"})
     assert response.status_code == 200, response.text
     return {"Authorization": f"Bearer {response.json()['token']}"}
+
+
+def emailed_code(client: TestClient) -> str:
+    """The 6-digit code in the last email the mock sender got."""
+    return re.search(r"\b\d{6}\b", client.app.state.container.email.sent[-1].text).group()
 
 
 @pytest.fixture

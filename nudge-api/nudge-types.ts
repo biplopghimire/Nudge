@@ -241,12 +241,29 @@ export interface LoginResponse {
   user: User;
 }
 
-// POST /auth/signup (responds 201 with a LoginResponse)
+// POST /auth/signup (responds 202 with a CodeSentResponse: /auth/verify creates the account)
 export interface SignupRequest {
   name: string;
   email: string;
   password: string; // at least 8 characters
-  role: Role;
+  role: Role; // students need an @andrew.cmu.edu email
+}
+export interface CodeSentResponse {
+  email: string;
+  resendInSeconds: number; // how long until another code can be sent
+}
+
+// POST /auth/verify (responds 201 with a LoginResponse)
+export interface VerifyEmailRequest {
+  email: string;
+  password: string; // the one from the sign-up
+  code: string; // the 6 digits from the email
+}
+
+// POST /auth/resend (responds 202 with a CodeSentResponse)
+export interface ResendCodeRequest {
+  email: string;
+  password: string;
 }
 
 // GET /threads?q=
