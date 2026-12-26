@@ -150,14 +150,16 @@ describe("chatSuggestions", () => {
     }
   );
 
-  it("cuts long names off so the cards stay short", () => {
+  it("keeps long names whole, since tapping a card sends its question", () => {
     const materials = [
       material({
         label: "Lecture 12",
-        topics: ["the fundamental theorem of calculus and its many applications"],
+        topics: ["the fundamental theorem of\ncalculus and its many applications"],
       }),
     ];
     const [, topic] = chatSuggestions({ materials, today: TODAY });
-    expect(topic).toBe("Help me understand the fundamental theorem of calculus and…");
+    expect(topic).toBe(
+      "Help me understand the fundamental theorem of calculus and its many applications"
+    );
   });
 });

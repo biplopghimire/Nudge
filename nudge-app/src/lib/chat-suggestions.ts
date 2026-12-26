@@ -11,9 +11,6 @@ export const GENERIC_SUGGESTIONS = [
   "I'm stuck. Can you give me a hint?",
 ] as const;
 
-/** Longest name a suggestion quotes before it's cut off, so the cards stay short. */
-const MAX_NAME = 40;
-
 /** Quizzes and exams: Nudge won't help solve them, so it doesn't offer a hint on one. */
 const ASSESSMENT = /\b(quiz|quizzes|exam|exams|midterm|final|test)\b/i;
 
@@ -41,11 +38,11 @@ export function chatSuggestions({
 
   const suggestions = [
     lecture
-      ? `Explain the main idea from ${shorten(lectureName(lecture))}`
+      ? `Explain the main idea from ${oneLine(lectureName(lecture))}`
       : GENERIC_SUGGESTIONS[0],
-    topic ? `Help me understand ${shorten(topic)}` : GENERIC_SUGGESTIONS[1],
+    topic ? `Help me understand ${oneLine(topic)}` : GENERIC_SUGGESTIONS[1],
     assignment && !ASSESSMENT.test(assignment)
-      ? `I'm stuck on ${shorten(assignment)}. Can you give me a hint?`
+      ? `I'm stuck on ${oneLine(assignment)}. Can you give me a hint?`
       : GENERIC_SUGGESTIONS[2],
   ];
   return [...new Set(suggestions)];
@@ -102,7 +99,7 @@ export function localDay(date: Date): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
-function shorten(text: string): string {
-  const clean = text.replace(/\s+/g, " ");
-  return clean.length <= MAX_NAME ? clean : `${clean.slice(0, MAX_NAME - 1).trimEnd()}…`;
+/** One line, whatever breaks the file's text had. Never cut short: tapping a card sends its question. */
+function oneLine(text: string): string {
+  return text.replace(/\s+/g, " ");
 }
