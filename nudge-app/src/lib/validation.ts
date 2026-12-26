@@ -1,13 +1,21 @@
+import type { Role } from "@api";
+
 // Mirrors the checks in nudge-api/app/services/auth.py so people see problems before the request is sent.
 export const MIN_PASSWORD = 8;
 export const MAX_NAME = 100;
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+// No dots or plus signs, which could give one inbox several accounts.
+const ANDREW_EMAIL = /^[a-z0-9_-]+@andrew\.cmu\.edu$/i;
 
 export type AuthMode = "signIn" | "signUp";
 export type AuthFields = { name: string; email: string; password: string };
 export type AuthErrors = Partial<Record<keyof AuthFields, string>>;
 
-export function validateAuth(mode: AuthMode, { name, email, password }: AuthFields): AuthErrors {
+export function validateAuth(
+  mode: AuthMode,
+  { name, email, password }: AuthFields,
+  role: Role
+): AuthErrors {
   const errors: AuthErrors = {};
 
   if (mode === "signUp") {
@@ -20,6 +28,8 @@ export function validateAuth(mode: AuthMode, { name, email, password }: AuthFiel
   if (!trimmedEmail) errors.email = "Enter your email address.";
   else if (!EMAIL.test(trimmedEmail))
     errors.email = "Enter a valid email address, like you@andrew.cmu.edu.";
+  else if (mode === "signUp" && role === "student" && !ANDREW_EMAIL.test(trimmedEmail))
+    errors.email = "Students sign up with their Andrew email, like you@andrew.cmu.edu.";
 
   if (!password)
     errors.password =

@@ -27,6 +27,8 @@ from app.domain import (
     MaterialStatus,
     MaterialSummary,
     Message,
+    PendingSignup,
+    Role,
     Thread,
     User,
 )
@@ -53,6 +55,31 @@ class Repository(ABC):
     @abstractmethod
     def update_user_notifications(self, user_id: str, changes: dict[str, bool]) -> dict[str, bool]:
         """Merge `changes` into users.notifications and return the full result."""
+
+    # ---- sign-ups waiting for their code (one per email, always lowercase) ----
+
+    @abstractmethod
+    def get_pending_signup(self, email: str) -> PendingSignup | None: ...
+
+    @abstractmethod
+    def save_pending_signup(self, pending: PendingSignup, last_sent_before: datetime) -> bool:
+        """Insert or replace the email's pending sign-up, unless its last code was sent after
+        `last_sent_before`. Check and write are one step, so two requests at once can't both
+        send a code. Also drops sign-ups abandoned over a day ago. Returns whether it was saved."""
+
+    @abstractmethod
+    def update_pending_signup(self, email: str, name: str, role: Role) -> None: ...
+
+    @abstractmethod
+    def set_code_sent_at(self, email: str, sent_at: datetime) -> None: ...
+
+    @abstractmethod
+    def claim_code_attempt(self, email: str, max_attempts: int) -> PendingSignup | None:
+        """Count one attempt and return the updated record, or None if there are none left."""
+
+    @abstractmethod
+    def delete_pending_signup(self, email: str, code_hash: str) -> bool:
+        """Remove it if it still has this code. Returns whether this call removed it."""
 
     # ---- courses ----
 

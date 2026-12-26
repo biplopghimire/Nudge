@@ -1,6 +1,15 @@
-import { formatCourseCode, isValidCourseCode, MAX_NAME, validateAuth } from "../validation";
+import {
+  type AuthFields,
+  type AuthMode,
+  formatCourseCode,
+  isValidCourseCode,
+  MAX_NAME,
+  validateAuth as validate,
+} from "../validation";
 
 const valid = { name: "Sam Lee", email: "sam@andrew.cmu.edu", password: "longenough" };
+
+const validateAuth = (mode: AuthMode, fields: AuthFields) => validate(mode, fields, "student");
 
 describe("validateAuth", () => {
   it("accepts a complete sign-up", () => {
@@ -42,6 +51,19 @@ describe("validateAuth", () => {
         password: "Enter your password.",
       }
     );
+  });
+
+  it("requires a plain Andrew email from students signing up", () => {
+    for (const email of ["sam@gmail.com", "sam@cmu.edu", "sam+2@andrew.cmu.edu"]) {
+      expect(validateAuth("signUp", { ...valid, email }).email).toMatch(/Andrew email/);
+    }
+    expect(validateAuth("signUp", { ...valid, email: " Sam@Andrew.CMU.edu " })).toEqual({});
+  });
+
+  it("lets teachers sign up, and existing accounts sign in, with any email", () => {
+    const fields = { ...valid, email: "sam@gmail.com" };
+    expect(validate("signUp", fields, "teacher")).toEqual({});
+    expect(validateAuth("signIn", fields)).toEqual({});
   });
 });
 

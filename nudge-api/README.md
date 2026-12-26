@@ -7,7 +7,8 @@ FastAPI backend for Nudge. All endpoints below are implemented. The Nudge engine
 **https://nudge-api-214919077406.us-east1.run.app** ([docs](https://nudge-api-214919077406.us-east1.run.app/docs))
 
 Runs on Google Cloud Run (`us-east1`) as the `nudge-backend` service account, with Supabase Postgres + pgvector,
-Gemini, the private `nudge-course-files` bucket and real login. Sign up with `POST /auth/signup`.
+Gemini, the private `nudge-course-files` bucket and real login. Sign up with `POST /auth/signup`, then
+`POST /auth/verify` with the emailed code.
 
 ## Run it
 
@@ -44,6 +45,7 @@ That runs on mocks (in-memory data, canned AI replies). To run the real engine l
 
 With `NUDGE_AUTH=mock` (the default) any non-empty password works and the token is `mock-{userId}`.
 With `NUDGE_AUTH=jwt` they use `NUDGE_SEED_PASSWORD`, and new accounts come from `POST /auth/signup`.
+With `NUDGE_EMAIL=mock` (the default) no email is sent: the sign-up code is printed in the server's console.
 
 | Email | Role | Notes |
 |---|---|---|
@@ -85,6 +87,7 @@ app/
     gemini.py        Gemini: embeddings, PDF transcription, replies; timeouts and model fallback
     storage.py       file storage: in-memory mock, local disk, Google Cloud Storage
     auth.py
+    email.py         sign-up codes: Resend, or a mock that prints to the console
     canvas.py        Canvas LMS: courses, syllabus, files, assignments (read only), and a mock course
     secrets.py       encrypts stored Canvas tokens
 db/schema.sql        Postgres tables (Part 3 plus the columns the API needs)
@@ -113,7 +116,11 @@ setting is on, never reveal solution keys). Gemini returns the reply and which s
 citation chips. Solution keys are only searched when a student sends their own work.
 
 **Accounts** (`NUDGE_AUTH=jwt`): passwords are stored as salted scrypt hashes, and login returns a token signed with
-`NUDGE_JWT_SECRET` that lasts 30 days. `POST /auth/signup` creates student or teacher accounts.
+`NUDGE_JWT_SECRET` that lasts 30 days. `POST /auth/signup` saves a pending sign-up and emails a 6-digit code;
+the account is created when `POST /auth/verify` gets the code back. Students need an `@andrew.cmu.edu` address (no
+`+` or dots, so one inbox is one account); teachers can use any address. Only a scrypt hash of the code is stored. It
+lasts 10 minutes, allows 5 tries, and can be resent once a minute. Accounts made before this didn't need a code and
+still work.
 
 **Reliability:** every Gemini call has a timeout. When a model is overloaded (503) or times out, the next model in the
 list is tried, then the whole list once more. If all fail, the API answers `503 nudge_busy` and nothing is saved.
@@ -194,6 +201,15 @@ deploys (`.github/workflows/deploy.yml`). Watch it on the repo's Actions tab, or
 "Run workflow". Deploys don't change the database: run `scripts.db` against production yourself before merging a
 change to `db/schema.sql`.
 
+**Sign-up emails** go through [Resend](https://resend.com) (free: 100 emails a day, 3,000 a month). One-time setup, needed
+before the first deploy with `NUDGE_EMAIL=resend` (it fails, and the old version stays live, until both secrets exist):
+
+1. In Resend, add a domain the team owns and put the DNS records it shows (SPF and DKIM) at the domain's DNS provider.
+   Wait until Resend says it's verified, then make an API key with sending access only.
+2. Store the key and the sender address: `printf '%s' "the key" | gcloud secrets create nudge-resend-api-key --project nudge-513020 --data-file=-`
+   and `printf '%s' "Nudge <codes@your-domain>" | gcloud secrets create nudge-email-from --project nudge-513020 --data-file=-`
+3. After deploying, sign up with a real `@andrew.cmu.edu` address and check the code arrives, and not in spam.
+
 To deploy from your laptop instead: `bash scripts/deploy.sh` (stores the secrets in Secret Manager the first time,
 builds the Dockerfile with Cloud Build and deploys). Check it with `python -m scripts.smoke https://nudge-api-214919077406.us-east1.run.app`.
 
@@ -210,14 +226,16 @@ Each JSON file has the method, path, the screens that use it, the TypeScript typ
 
 The types are in [`nudge-types.ts`](nudge-types.ts). Each example response is one filled-in instance of the type named in its `types.response` field, and field names match exactly.
 
-Every request except login and sign-up sends `Authorization: Bearer {token}`. After login, students use `/student/...` and teachers use `/teacher/...`; these reject the other role's token. The chat endpoints under `/threads` accept either role and check the role inside: students can use threads in courses they are enrolled in, teachers in courses they teach. Each thread records its `ownerRole`.
+Every request except the `/auth` ones sends `Authorization: Bearer {token}`. After login, students use `/student/...` and teachers use `/teacher/...`; these reject the other role's token. The chat endpoints under `/threads` accept either role and check the role inside: students can use threads in courses they are enrolled in, teachers in courses they teach. Each thread records its `ownerRole`.
 
 ## Shared
 
 | Method | Path | What it does | File |
 |---|---|---|---|
 | POST | `/auth/login` | Sign in as a student or teacher. | [01](shared/01-post-auth-login.json) |
-| POST | `/auth/signup` | Create a student or teacher account and sign in. | [06](shared/06-post-auth-signup.json) |
+| POST | `/auth/signup` | Start a student or teacher sign-up by emailing a 6-digit code. | [06](shared/06-post-auth-signup.json) |
+| POST | `/auth/verify` | Finish a sign-up with the code: creates the account and signs in. | [08](shared/08-post-auth-verify.json) |
+| POST | `/auth/resend` | Email a new code, at most once a minute. | [09](shared/09-post-auth-resend.json) |
 | GET | `/threads` | List your past chats, newest first (`?q=` to search by title). | [02](shared/02-get-threads.json) |
 | POST | `/threads` | Start a new chat in a course, optionally tied to an assignment. | [03](shared/03-post-threads.json) |
 | GET | `/threads/{threadId}` | Get one chat and all its messages, including Nudge's citations. | [04](shared/04-get-thread.json) |

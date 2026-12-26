@@ -13,6 +13,22 @@ class LoginResponse(CamelModel):
     user: UserOut
 
 
+class CodeSentResponse(CamelModel):
+    email: str
+    resend_in_seconds: int
+
+
+class ResendCodeRequest(CamelModel):
+    email: str
+    password: str
+
+
+class VerifyEmailRequest(CamelModel):
+    email: str
+    password: str
+    code: str
+
+
 class SignupRequest(CamelModel):
     name: str
     email: str

@@ -15,6 +15,17 @@ create table users (
   created_at  timestamptz not null default now()
 );
 
+-- added: sign-ups whose email isn't verified yet. The users row is created once the code is entered.
+create table pending_signups (
+  email       text primary key,           -- lowercase
+  name        text not null,
+  role        text not null check (role in ('student', 'teacher')),
+  password_hash text,
+  code_hash   text not null,              -- scrypt hash of the 6-digit code
+  sent_at     timestamptz not null,       -- the code expires 10 minutes later
+  attempts    integer not null default 0
+);
+
 create table courses (
   id          uuid primary key default gen_random_uuid(),
   code        text not null,              -- '67-272'

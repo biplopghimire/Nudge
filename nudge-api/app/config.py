@@ -20,6 +20,8 @@ class Settings(BaseSettings):
     auth: Literal["mock", "jwt"] = "mock"
     canvas: Literal["mock", "live"] = "mock"
 
+    email: Literal["mock", "resend"] = "mock"
+
     # Postgres (Supabase). Read as NUDGE_DATABASE_URL.
     database_url: str | None = None
     # Login tokens (NUDGE_AUTH=jwt). Make one with: python -c "import secrets; print(secrets.token_urlsafe(48))"
@@ -27,6 +29,11 @@ class Settings(BaseSettings):
     token_days: int = 30
     # Password for the example accounts loaded by scripts/db.py when NUDGE_AUTH=jwt.
     seed_password: str | None = None
+
+    # Sign-up codes (NUDGE_EMAIL=resend). email_from is an address on the domain verified in
+    # Resend, like "Nudge <codes@example.com>". "mock" prints emails to the console instead.
+    resend_api_key: str | None = None
+    email_from: str | None = None
 
     # Gemini. Models are tried in order when one is overloaded or unavailable.
     # Student replies use Gemini 4 Hydrogen: on Nudge's own tutoring cases it coached better

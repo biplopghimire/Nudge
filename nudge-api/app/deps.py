@@ -15,6 +15,7 @@ from app.domain import User
 from app.errors import forbidden
 from app.integrations.ai import AIClient, MockAIClient
 from app.integrations.auth import AuthProvider, JWTAuthProvider, MockAuthProvider
+from app.integrations.email import EmailSender, MockEmailSender, ResendEmailSender
 from app.integrations.secrets import SecretBox
 from app.integrations.storage import LocalStorage, MockStorage, StorageClient
 from app.repositories.base import Repository
@@ -76,6 +77,14 @@ def build_auth(settings: Settings) -> AuthProvider:
     return MockAuthProvider()
 
 
+def build_email(settings: Settings) -> EmailSender:
+    if settings.email == "resend":
+        if not settings.resend_api_key or not settings.email_from:
+            raise RuntimeError("Set NUDGE_RESEND_API_KEY and NUDGE_EMAIL_FROM to send email with Resend.")
+        return ResendEmailSender(settings.resend_api_key, settings.email_from)
+    return MockEmailSender()
+
+
 @dataclass
 class Container:
     settings: Settings
@@ -83,6 +92,7 @@ class Container:
     ai: AIClient
     storage: StorageClient
     auth_provider: AuthProvider
+    email: EmailSender
     secrets: SecretBox
 
     @classmethod
@@ -93,6 +103,7 @@ class Container:
             ai=build_ai(settings),
             storage=build_storage(settings),
             auth_provider=build_auth(settings),
+            email=build_email(settings),
             secrets=SecretBox(settings.canvas_secret or settings.jwt_secret),
         )
 
@@ -102,7 +113,7 @@ class Container:
 
     @property
     def auth(self) -> AuthService:
-        return AuthService(self.repo, self.auth_provider)
+        return AuthService(self.repo, self.auth_provider, self.email)
 
     @property
     def student(self) -> StudentService:

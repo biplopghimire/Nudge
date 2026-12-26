@@ -7,7 +7,7 @@ the in-memory repository.
 """
 
 import json
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import numpy as np
 from pgvector.psycopg import register_vector
@@ -30,6 +30,8 @@ from app.domain import (
     MaterialStatus,
     MaterialSummary,
     Message,
+    PendingSignup,
+    Role,
     Thread,
     User,
 )
@@ -45,6 +47,7 @@ MATERIAL_COLUMNS = (
     "progress, stage, processing_started_at, help_level, summary, topics, label, date_in_file, "
     "course_content"
 )
+PENDING_SIGNUP_COLUMNS = "email, name, role, password_hash, code_hash, sent_at, attempts"
 CHUNK_COLUMNS = "id, course_id, material_id, content, page, heading, restricted"
 THREAD_COLUMNS = "id, user_id, course_id, title, updated_at, assignment_id, owner_role"
 MESSAGE_COLUMNS = (
@@ -148,6 +151,57 @@ class PostgresRepository(Repository):
             "where id = %(id)s returning notifications",
             {"id": user_id, "changes": json.dumps(changes)},
         )
+
+    # ---- sign-ups waiting for their code ----
+
+    def get_pending_signup(self, email: str) -> PendingSignup | None:
+        row = self._one(
+            f"select {PENDING_SIGNUP_COLUMNS} from pending_signups where email = %(email)s", {"email": email}
+        )
+        return PendingSignup(**row) if row else None
+
+    def save_pending_signup(self, pending: PendingSignup, last_sent_before: datetime) -> bool:
+        self._execute(
+            "delete from pending_signups where sent_at < %(day_ago)s",
+            {"day_ago": pending.sent_at - timedelta(days=1)},
+        )
+        saved = self._one(
+            f"insert into pending_signups ({PENDING_SIGNUP_COLUMNS}) "
+            "values (%(email)s, %(name)s, %(role)s, %(password_hash)s, %(code_hash)s, %(sent_at)s, %(attempts)s) "
+            "on conflict (email) do update set name = excluded.name, role = excluded.role, "
+            "password_hash = excluded.password_hash, code_hash = excluded.code_hash, "
+            "sent_at = excluded.sent_at, attempts = excluded.attempts "
+            "where pending_signups.sent_at <= %(last_sent_before)s returning email",
+            {**pending.__dict__, "last_sent_before": last_sent_before},
+        )
+        return saved is not None
+
+    def update_pending_signup(self, email: str, name: str, role: Role) -> None:
+        self._execute(
+            "update pending_signups set name = %(name)s, role = %(role)s where email = %(email)s",
+            {"email": email, "name": name, "role": role},
+        )
+
+    def set_code_sent_at(self, email: str, sent_at: datetime) -> None:
+        self._execute(
+            "update pending_signups set sent_at = %(sent_at)s where email = %(email)s",
+            {"email": email, "sent_at": sent_at},
+        )
+
+    def claim_code_attempt(self, email: str, max_attempts: int) -> PendingSignup | None:
+        row = self._one(
+            "update pending_signups set attempts = attempts + 1 "
+            f"where email = %(email)s and attempts < %(max)s returning {PENDING_SIGNUP_COLUMNS}",
+            {"email": email, "max": max_attempts},
+        )
+        return PendingSignup(**row) if row else None
+
+    def delete_pending_signup(self, email: str, code_hash: str) -> bool:
+        row = self._one(
+            "delete from pending_signups where email = %(email)s and code_hash = %(code_hash)s returning email",
+            {"email": email, "code_hash": code_hash},
+        )
+        return row is not None
 
     # ---- courses ----
 

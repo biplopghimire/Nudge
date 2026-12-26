@@ -1,0 +1,32 @@
+{
+  "method": "POST",
+  "path": "/auth/resend",
+  "description": "Email a new code, at most once a minute. The old code stops working and the 5 tries start over. Errors: 400 signup_not_found; 429 code_just_sent; 503 email_failed.",
+  "usedOn": [
+    "Enter code"
+  ],
+  "types": {
+    "request": "ResendCodeRequest",
+    "response": "CodeSentResponse"
+  },
+  "request": {
+    "body": {
+      "email": "jrivera@andrew.cmu.edu",
+      "password": "••••••••"
+    }
+  },
+  "response": {
+    "status": 202,
+    "body": {
+      "email": "jrivera@andrew.cmu.edu",
+      "resendInSeconds": 60
+    }
+  },
+  "errorExample": {
+    "status": 429,
+    "body": {
+      "error": "code_just_sent",
+      "message": "We just sent a code to that email. Try again in 42s."
+    }
+  }
+}

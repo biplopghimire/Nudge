@@ -11,6 +11,7 @@ import type {
   CanvasLinkResponse,
   CanvasPreviewResponse,
   CanvasSyncResponse,
+  CodeSentResponse,
   ConnectCanvasRequest,
   CourseSettings,
   CreateCourseRequest,
@@ -125,7 +126,12 @@ export const api = {
   login: (email: string, password: string) =>
     request<LoginResponse>("POST", "/auth/login", { json: { email, password } }),
   signup: (name: string, email: string, password: string, role: Role) =>
-    request<LoginResponse>("POST", "/auth/signup", { json: { name, email, password, role } }),
+    request<CodeSentResponse>("POST", "/auth/signup", { json: { name, email, password, role } }),
+  /** Finish signing up with the emailed code. */
+  verifyEmail: (email: string, password: string, code: string) =>
+    request<LoginResponse>("POST", "/auth/verify", { json: { email, password, code } }),
+  resendCode: (email: string, password: string) =>
+    request<CodeSentResponse>("POST", "/auth/resend", { json: { email, password } }),
 
   // ---- chats (both roles) ----
   threads: (q?: string) =>

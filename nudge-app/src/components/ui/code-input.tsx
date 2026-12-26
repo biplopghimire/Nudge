@@ -1,5 +1,5 @@
 /**
- * Six-box code entry (join codes). One hidden TextInput holds the text; the
+ * Six-box code entry (join codes, emailed codes). One hidden TextInput holds the text; the
  * boxes just draw it, with a springy focus ring and a blinking caret.
  */
 import { type ComponentRef, forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
@@ -23,14 +23,19 @@ type Props = {
   onComplete?: (value: string) => void;
   length?: number;
   invalid?: boolean;
+  /** "digits" shows the number pad and lets iOS offer the code it just received. */
+  kind?: "text" | "digits";
+  /** What screen readers call the field. */
+  label?: string;
 };
 
 export const CodeInput = forwardRef<CodeInputHandle, Props>(function CodeInput(
-  { value, onChange, onComplete, length = 6, invalid = false },
+  { value, onChange, onComplete, length = 6, invalid = false, kind = "text", label = "Course code" },
   ref,
 ) {
   const input = useRef<ComponentRef<typeof TextInput>>(null);
   const [focused, setFocused] = useState(false);
+  const digits = kind === "digits";
   useImperativeHandle(ref, () => ({ focus: () => input.current?.focus(), blur: () => input.current?.blur() }));
 
   return (
@@ -49,19 +54,22 @@ export const CodeInput = forwardRef<CodeInputHandle, Props>(function CodeInput(
         ref={input}
         value={value}
         onChangeText={(text) => {
-          const clean = text.replace(/[^a-z0-9]/gi, "").slice(0, length);
+          const clean = text.replace(digits ? /\D/g : /[^a-z0-9]/gi, "").slice(0, length);
           onChange(clean);
           if (clean.length === length) onComplete?.(clean);
         }}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
-        maxLength={length}
+        // Digits are cut to length above instead, so pasting "123 456" keeps all six.
+        maxLength={digits ? undefined : length}
+        keyboardType={digits ? "number-pad" : "default"}
+        textContentType={digits ? "oneTimeCode" : "none"}
         autoCapitalize="characters"
         autoCorrect={false}
-        autoComplete="off"
+        autoComplete={digits ? "one-time-code" : "off"}
         spellCheck={false}
         caretHidden
-        accessibilityLabel={`Course code, ${value.length} of ${length} characters entered`}
+        accessibilityLabel={`${label}, ${value.length} of ${length} characters entered`}
         style={{ position: "absolute", inset: 0, opacity: 0.011, color: "transparent" }}
       />
     </Pressable>

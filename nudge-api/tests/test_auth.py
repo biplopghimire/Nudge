@@ -1,11 +1,16 @@
+import json
+from datetime import UTC, datetime, timedelta
+
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 
 from app.config import Settings
 from app.domain import User
 from app.integrations.auth import JWTAuthProvider
+from app.integrations.email import Email, EmailError, ResendEmailSender
 from app.main import create_app
-from tests.conftest import PROF_H
+from tests.conftest import PROF_H, emailed_code
 
 
 def test_login_returns_role(client):
@@ -61,8 +66,31 @@ def jwt_client() -> TestClient:
     return TestClient(create_app(Settings(_env_file=None, auth="jwt", jwt_secret=SECRET)))
 
 
+def verify(client, code: str | None = None, **changes):
+    body = {"email": NEW_STUDENT["email"], "password": NEW_STUDENT["password"], **changes}
+    return client.post("/auth/verify", json={**body, "code": code or emailed_code(client)})
+
+
+def resend(client, **changes):
+    body = {"email": NEW_STUDENT["email"], "password": NEW_STUDENT["password"], **changes}
+    return client.post("/auth/resend", json=body)
+
+
+def wrong_code(client) -> str:
+    return "000000" if emailed_code(client) != "000000" else "111111"
+
+
+def age_code(client, **ago) -> None:
+    client.app.state.container.repo.set_code_sent_at("jrivera@andrew.cmu.edu", datetime.now(UTC) - timedelta(**ago))
+
+
+def error_of(response) -> tuple[int, str]:
+    return response.status_code, response.json()["error"]
+
+
 def test_signup_then_login_with_real_passwords(jwt_client):
-    created = jwt_client.post("/auth/signup", json=NEW_STUDENT)
+    assert jwt_client.post("/auth/signup", json=NEW_STUDENT).status_code == 202
+    created = verify(jwt_client)
     assert created.status_code == 201
     token = created.json()["token"]
     assert created.json()["user"]["email"] == "jrivera@andrew.cmu.edu"
@@ -108,6 +136,10 @@ def test_password_hashes_are_salted():
         ({"name": " "}, "missing_name"),
         ({"email": "not-an-email"}, "invalid_email"),
         ({"password": "short"}, "weak_password"),
+        ({"email": "jrivera@gmail.com"}, "andrew_email_required"),
+        ({"email": "jrivera@cmu.edu"}, "andrew_email_required"),
+        ({"email": "jrivera@andrew.cmu.edu.evil.com"}, "andrew_email_required"),
+        ({"email": "jrivera+2@andrew.cmu.edu"}, "andrew_email_required"),
     ],
 )
 def test_signup_validation(client, change, error):
@@ -123,10 +155,173 @@ def test_signup_with_taken_email(client):
 
 
 def test_new_teacher_can_create_a_course(client):
-    token = client.post("/auth/signup", json={**NEW_STUDENT, "email": "t@cmu.edu", "role": "teacher"}).json()["token"]
+    signup = client.post("/auth/signup", json={**NEW_STUDENT, "email": "t@cmu.edu", "role": "teacher"})
+    assert signup.status_code == 202
+    token = verify(client, email="t@cmu.edu").json()["token"]
     course = client.post(
         "/teacher/courses",
         headers={"Authorization": f"Bearer {token}"},
         json={"name": "Mobile", "code": "67-443", "section": "A", "semester": "Fall 2026"},
     )
     assert course.status_code == 201
+
+
+# ---- the emailed code ----
+
+
+def test_signup_emails_a_code_and_creates_no_account_yet(client):
+    response = client.post("/auth/signup", json=NEW_STUDENT)
+    assert response.json() == {"email": "jrivera@andrew.cmu.edu", "resendInSeconds": 60}
+    container = client.app.state.container
+    assert container.email.sent[-1].to == "jrivera@andrew.cmu.edu"
+    assert container.repo.get_user_by_email("jrivera@andrew.cmu.edu") is None
+    assert emailed_code(client) not in container.repo.get_pending_signup("jrivera@andrew.cmu.edu").code_hash
+
+
+def test_unverified_signup_cannot_sign_in(jwt_client):
+    jwt_client.post("/auth/signup", json=NEW_STUDENT)
+    login = {"email": NEW_STUDENT["email"], "password": NEW_STUDENT["password"]}
+    assert error_of(jwt_client.post("/auth/login", json=login)) == (403, "email_not_verified")
+    # Only the person who knows the password hears about the sign-up.
+    assert error_of(jwt_client.post("/auth/login", json={**login, "password": "wrong"})) == (401, "invalid_login")
+
+
+def test_code_works_once(client):
+    client.post("/auth/signup", json=NEW_STUDENT)
+    code = emailed_code(client)
+    assert verify(client, code).status_code == 201
+    assert error_of(verify(client, code)) == (400, "signup_not_found")
+    assert error_of(client.post("/auth/signup", json=NEW_STUDENT)) == (409, "email_taken")
+
+
+def test_code_expires_after_ten_minutes(client):
+    client.post("/auth/signup", json=NEW_STUDENT)
+    age_code(client, minutes=10)
+    assert error_of(verify(client)) == (400, "code_expired")
+    age_code(client, minutes=9)
+    assert verify(client).status_code == 201
+
+
+def test_five_wrong_codes_lock_the_code_until_a_new_one(client):
+    client.post("/auth/signup", json=NEW_STUDENT)
+    wrong = wrong_code(client)
+    for left in ("4 tries", "3 tries", "2 tries", "1 try"):
+        response = verify(client, wrong)
+        assert error_of(response) == (400, "wrong_code")
+        assert left in response.json()["message"]
+    assert error_of(verify(client, wrong)) == (429, "too_many_attempts")
+    assert error_of(verify(client)) == (429, "too_many_attempts")  # even the right one
+
+    age_code(client, minutes=1)
+    assert resend(client).status_code == 202
+    assert verify(client).status_code == 201
+
+
+def test_the_fifth_try_can_still_be_right(client):
+    client.post("/auth/signup", json=NEW_STUDENT)
+    for _ in range(4):
+        verify(client, wrong_code(client))
+    assert verify(client).status_code == 201
+
+
+def test_resend_once_a_minute_replaces_the_code(client):
+    client.post("/auth/signup", json=NEW_STUDENT)
+    first = emailed_code(client)
+    assert error_of(resend(client)) == (429, "code_just_sent")
+    assert len(client.app.state.container.email.sent) == 1
+
+    age_code(client, seconds=61)
+    assert resend(client).json()["resendInSeconds"] == 60
+    second = emailed_code(client)
+    if first != second:
+        assert error_of(verify(client, first)) == (400, "wrong_code")
+    assert verify(client, second).status_code == 201
+
+
+def test_signing_up_again_within_a_minute_keeps_the_code_and_fixes_the_details(client):
+    client.post("/auth/signup", json=NEW_STUDENT)
+    again = client.post("/auth/signup", json={**NEW_STUDENT, "name": "Jordan R", "role": "teacher"})
+    assert again.status_code == 202
+    assert len(client.app.state.container.email.sent) == 1
+    user = verify(client).json()["user"]
+    assert (user["name"], user["role"]) == ("Jordan R", "teacher")
+
+
+def test_code_only_works_with_its_own_signups_password(jwt_client):
+    """Someone else signing up with your email can't have you verify an account with their password."""
+    jwt_client.post("/auth/signup", json={**NEW_STUDENT, "password": "someone else's"})
+    assert error_of(jwt_client.post("/auth/signup", json=NEW_STUDENT)) == (429, "code_just_sent")
+    assert error_of(verify(jwt_client)) == (400, "signup_not_found")
+    assert error_of(resend(jwt_client)) == (400, "signup_not_found")
+
+    age_code(jwt_client, minutes=1)
+    assert jwt_client.post("/auth/signup", json=NEW_STUDENT).status_code == 202
+    assert verify(jwt_client).status_code == 201
+
+
+def test_account_made_while_waiting_for_the_code(client):
+    client.post("/auth/signup", json=NEW_STUDENT)
+    client.app.state.container.repo.create_user(
+        User("b0000000-0000-4000-8000-0000000000ff", "Jordan", "jrivera@andrew.cmu.edu", "student"), "hash"
+    )
+    assert error_of(verify(client)) == (409, "email_taken")
+
+
+def test_abandoned_signups_are_dropped_after_a_day(client):
+    client.post("/auth/signup", json=NEW_STUDENT)
+    age_code(client, days=2)
+    client.post("/auth/signup", json={**NEW_STUDENT, "email": "other@andrew.cmu.edu"})
+    assert client.app.state.container.repo.get_pending_signup("jrivera@andrew.cmu.edu") is None
+
+
+def test_failed_email_can_be_retried_right_away(client, monkeypatch):
+    sender = client.app.state.container.email
+
+    def fail(email):
+        raise EmailError("down")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(sender, "send", fail)
+        assert error_of(client.post("/auth/signup", json=NEW_STUDENT)) == (503, "email_failed")
+    assert client.post("/auth/signup", json=NEW_STUDENT).status_code == 202
+    assert verify(client).status_code == 201
+
+
+# ---- Resend ----
+
+EMAIL = Email(to="a@andrew.cmu.edu", subject="Hi", text="Hello", html="<p>Hello</p>")
+
+
+def test_resend_request():
+    seen = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(200, json={"id": "1"})
+
+    ResendEmailSender("key", "Nudge <codes@x.org>", transport=httpx.MockTransport(handle)).send(EMAIL)
+    assert str(seen[0].url) == "https://api.resend.com/emails"
+    assert seen[0].headers["Authorization"] == "Bearer key"
+    assert json.loads(seen[0].content) == {
+        "from": "Nudge <codes@x.org>", "to": ["a@andrew.cmu.edu"], "subject": "Hi", "text": "Hello",
+        "html": "<p>Hello</p>",
+    }
+
+
+def test_resend_failures_raise_email_error():
+    def refuse(request):
+        return httpx.Response(403, json={"message": "domain not verified"})
+
+    def offline(request):
+        raise httpx.ConnectError("offline")
+
+    for handler in (refuse, offline):
+        with pytest.raises(EmailError):
+            ResendEmailSender("key", "x@x.org", transport=httpx.MockTransport(handler)).send(EMAIL)
+
+
+def test_resend_needs_a_key_and_sender():
+    with pytest.raises(RuntimeError, match="NUDGE_EMAIL_FROM"):
+        create_app(Settings(_env_file=None, email="resend", resend_api_key="key"))
+    app = create_app(Settings(_env_file=None, email="resend", resend_api_key="key", email_from="x@x.org"))
+    assert isinstance(app.state.container.email, ResendEmailSender)

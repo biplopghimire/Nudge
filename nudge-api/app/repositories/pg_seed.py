@@ -8,7 +8,7 @@ from app.repositories.seed import SeedData
 
 TABLES = (
     "canvas_links", "canvas_connections", "flags", "messages", "threads", "chunks", "assignments", "materials",
-    "enrollments", "trending_topics", "courses", "users",
+    "enrollments", "trending_topics", "courses", "users", "pending_signups",
 )
 
 

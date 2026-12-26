@@ -1,0 +1,38 @@
+{
+  "method": "POST",
+  "path": "/auth/verify",
+  "description": "Finish a sign-up with the code from the email: creates the account and signs in, same response as login. Send the password from the sign-up too. Codes last 10 minutes and allow 5 tries. Errors: 400 wrong_code (says how many tries are left), code_expired or signup_not_found; 429 too_many_attempts. Signing in before verifying returns 403 email_not_verified.",
+  "usedOn": [
+    "Enter code"
+  ],
+  "types": {
+    "request": "VerifyEmailRequest",
+    "response": "LoginResponse"
+  },
+  "request": {
+    "body": {
+      "email": "jrivera@andrew.cmu.edu",
+      "password": "••••••••",
+      "code": "482913"
+    }
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+      "user": {
+        "id": "5f1c2d3e-8a9b-4c7d-9e0f-123456789abc",
+        "name": "Jordan Rivera",
+        "email": "jrivera@andrew.cmu.edu",
+        "role": "student"
+      }
+    }
+  },
+  "errorExample": {
+    "status": 400,
+    "body": {
+      "error": "wrong_code",
+      "message": "That code isn't right. You have 4 tries left."
+    }
+  }
+}

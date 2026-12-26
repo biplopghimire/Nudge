@@ -9,7 +9,7 @@ import copy
 import re
 import threading
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from app.domain import (
     Assignment,
@@ -24,6 +24,8 @@ from app.domain import (
     MaterialStatus,
     MaterialSummary,
     Message,
+    PendingSignup,
+    Role,
     Thread,
     User,
 )
@@ -37,6 +39,7 @@ class InMemoryRepository(Repository):
         self._lock = threading.RLock()
         self.users = {u.id: u for u in seed.users}
         self.password_hashes: dict[str, str | None] = {}
+        self.pending_signups: dict[str, PendingSignup] = {}
         self.courses = {c.id: c for c in seed.courses}
         self.enrollments: list[tuple[str, str]] = list(seed.enrollments)
         self.materials = {m.id: m for m in seed.materials}
@@ -73,6 +76,48 @@ class InMemoryRepository(Repository):
             user = self.users[user_id]
             user.notifications = {**user.notifications, **changes}
             return dict(user.notifications)
+
+    # ---- sign-ups waiting for their code ----
+
+    def get_pending_signup(self, email: str) -> PendingSignup | None:
+        pending = self.pending_signups.get(email)
+        return replace(pending) if pending else None
+
+    def save_pending_signup(self, pending: PendingSignup, last_sent_before: datetime) -> bool:
+        with self._lock:
+            day_ago = pending.sent_at - timedelta(days=1)
+            self.pending_signups = {e: p for e, p in self.pending_signups.items() if p.sent_at >= day_ago}
+            current = self.pending_signups.get(pending.email)
+            if current and current.sent_at > last_sent_before:
+                return False
+            self.pending_signups[pending.email] = replace(pending)
+            return True
+
+    def update_pending_signup(self, email: str, name: str, role: Role) -> None:
+        with self._lock:
+            if pending := self.pending_signups.get(email):
+                pending.name, pending.role = name, role
+
+    def set_code_sent_at(self, email: str, sent_at: datetime) -> None:
+        with self._lock:
+            if pending := self.pending_signups.get(email):
+                pending.sent_at = sent_at
+
+    def claim_code_attempt(self, email: str, max_attempts: int) -> PendingSignup | None:
+        with self._lock:
+            pending = self.pending_signups.get(email)
+            if not pending or pending.attempts >= max_attempts:
+                return None
+            pending.attempts += 1
+            return replace(pending)
+
+    def delete_pending_signup(self, email: str, code_hash: str) -> bool:
+        with self._lock:
+            pending = self.pending_signups.get(email)
+            if not pending or pending.code_hash != code_hash:
+                return False
+            del self.pending_signups[email]
+            return True
 
     # ---- courses ----
 
